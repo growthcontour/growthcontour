@@ -1,0 +1,316 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('deals.board.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.kb { display: flex; gap: 12px; overflow-x: auto; align-items: flex-start; padding-bottom: 8px; }
+			.kb-col { flex: 0 0 290px; background: #f4f6f9; border: 1px solid #dee2e6; display: flex; flex-direction: column; max-height: calc(100vh - 260px); }
+			.kb-head { padding: 8px 10px; border-bottom: 3px solid var(--c, #0057B8); background: #fff; }
+			.kb-head .name { font-weight: 600; }
+			.kb-list { padding: 8px; overflow-y: auto; min-height: 80px; flex: 1 1 auto; }
+			.kb-card { background: #fff; border: 1px solid #dee2e6; padding: 8px; margin-bottom: 8px; cursor: grab; }
+			.kb-card.dragging { opacity: 0.5; }
+			.kb-card a { text-decoration: none; }
+			.kb-col.won .kb-head { --c: #198754; }
+			.kb-col.lost .kb-head, .kb-col.canceled .kb-head { --c: #6c757d; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('deals.board.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('deals.board.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/deals/"><%= i18n.__('deals.board.breadcrumb.deals') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('deals.board.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/deals/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+					<div>
+						<label class="form-label small mb-1"><%= i18n.__('deals.board.pipeline') %></label>
+						<select class="form-select rounded-0" id="f-pipeline">
+							<% pipelines.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+						</select>
+					</div>
+					<div>
+						<label class="form-label small mb-1"><%= i18n.__('deals.board.manager') %></label>
+						<select class="form-select rounded-0" id="f-user">
+							<option value=""><%= i18n.__('deals.board.all_managers') %></option>
+							<option value="<%= user.id %>"><%= i18n.__('deals.board.mine') %></option>
+							<% managers.filter((m) => m.id !== user.id).forEach((m) => { %><option value="<%= m.id %>"><%= m.name %></option><% }) %>
+						</select>
+					</div>
+					<div id="f-months-box" class="<%= tab === 'forecast' ? '' : 'd-none' %>">
+						<label class="form-label small mb-1"><%= i18n.__('deals.board.months') %></label>
+						<select class="form-select rounded-0" id="f-months"><option value="3">3</option><option value="6" selected>6</option><option value="12">12</option></select>
+					</div>
+				</div>
+
+				<ul class="nav nav-tabs" id="tabs">
+					<li class="nav-item"><button class="nav-link rounded-0 <%= tab === 'board' ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#t-board" data-tab="board"><i class="fa-solid fa-table-columns me-1"></i><%= i18n.__('deals.board.t_board') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0 <%= tab === 'forecast' ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#t-forecast" data-tab="forecast"><i class="fa-solid fa-chart-line me-1"></i><%= i18n.__('deals.board.t_forecast') %></button></li>
+				</ul>
+				<div class="tab-content border border-top-0 p-3">
+					<div class="tab-pane fade <%= tab === 'board' ? 'show active' : '' %>" id="t-board">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('deals.board.board_help') %></div>
+						<div class="kb" id="kb"></div>
+					</div>
+					<div class="tab-pane fade <%= tab === 'forecast' ? 'show active' : '' %>" id="t-forecast">
+						<div class="form-text mt-0 mb-3"><%= i18n.__('deals.board.forecast_help') %></div>
+						<div class="row g-3 mb-3">
+							<% [['open_amount', 'k_open'], ['open_weighted', 'k_weighted'], ['overdue', 'k_overdue'], ['win_rate', 'k_win_rate'], ['cycle_days', 'k_cycle'], ['avg_won', 'k_avg_won']].forEach(([k, label]) => { %>
+							<div class="col-6 col-md-4 col-xl-2"><div class="card rounded-0 h-100" style="border-left: 3px solid #0057b8"><div class="card-body py-2"><div class="small text-muted"><%= i18n.__('deals.board.' + label) %></div><div class="fs-5 fw-semibold" data-kpi="<%= k %>">—</div></div></div></div>
+							<% }) %>
+						</div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('deals.board.chart') %></div>
+							<div class="card-body p-2"><div id="ch-forecast" style="height: 340px"></div></div>
+						</div>
+						<div class="row g-3">
+							<div class="col-xl-7">
+								<div class="card border-primary rounded-0 h-100">
+									<div class="card-header text-bg-primary rounded-0"><%= i18n.__('deals.board.by_month') %></div>
+									<div id="t-months"></div>
+								</div>
+							</div>
+							<div class="col-xl-5">
+								<div class="card border-primary rounded-0 h-100">
+									<div class="card-header text-bg-primary rounded-0"><%= i18n.__('deals.board.stage_probability') %></div>
+									<div class="card-body pb-0"><div class="form-text mt-0"><%= i18n.__('deals.board.stage_probability_help') %></div></div>
+									<div id="t-stages"></div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Причина програшу -->
+		<div class="modal fade" id="m-lost" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h1 class="modal-title fs-6"><%= i18n.__('deals.board.lost_title') %></h1><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<label class="form-label"><%= i18n.__('deals.board.lost_reason') %></label>
+						<select class="form-select rounded-0 mb-2" id="lost-reason"></select>
+						<label class="form-label"><%= i18n.__('deals.board.competitor') %></label>
+						<input class="form-control rounded-0" id="lost-competitor" maxlength="255" />
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-primary rounded-0" id="lost-go"><%= i18n.__('deals.board.save') %></button></div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const BASE = "<%= baseCurrency %>";
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const money = (v, cur) => new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(Number(v) || 0) + " " + (cur || BASE);
+				async function api(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || j.message || "Error");
+					return j;
+				}
+				const filters = () => ({ id_pipeline: $("f-pipeline").value, id_user: $("f-user").value, months: $("f-months").value });
+
+				/* ─── Дошка ─── */
+				let board = null;
+				let pending = null; // переміщення в "Програно" чекає причину
+				function card(d) {
+					return `<div class="kb-card" data-id="${d.id}">
+						<a href="/deals/${d.id}" class="fw-semibold d-block">${esc(d.title)}</a>
+						${d.company ? `<div class="small text-muted">${esc(d.company)}</div>` : ""}
+						<div class="d-flex justify-content-between small mt-1"><span>${esc(money(d.amount, d.currency))}</span><span class="badge text-bg-light border rounded-0">${d.probability}%</span></div>
+						<div class="d-flex justify-content-between small text-muted mt-1">
+							<span class="${d.overdue ? "text-danger fw-semibold" : ""}">${d.date_close_plan ? '<i class="fa-regular fa-calendar me-1"></i>' + esc(d.date_close_plan) : ""}</span>
+							<span>${d.rotting ? '<i class="fa-solid fa-hourglass-end text-warning me-1" title="<%= i18n.__('deals.board.rotting') %>"></i>' : ""}${esc(d.manager)}</span>
+						</div>
+					</div>`;
+				}
+				function render() {
+					$("kb").innerHTML = board.stages
+						.map(
+							(s) => `<div class="kb-col ${s.stage_type}" data-stage="${s.id}" data-type="${s.stage_type}">
+								<div class="kb-head" style="--c:${esc(s.stage_type === "open" ? s.color_background && s.color_background !== "#e9ecef" ? s.color_background : "#0057B8" : "")}">
+									<div class="d-flex justify-content-between"><span class="name">${esc(s.name)}</span><span class="badge text-bg-secondary rounded-0">${s.count}</span></div>
+									<div class="small text-muted">${esc(money(s.sum))}${s.stage_type === "open" ? ` · <span title="<%= i18n.__('deals.board.weighted_hint') %>">≈ ${esc(money(s.weighted))}</span>` : ""}</div>
+								</div>
+								<div class="kb-list">${s.deals.map(card).join("") || '<div class="small text-muted text-center py-3"><%= i18n.__('deals.board.empty_stage') %></div>'}</div>
+							</div>`
+						)
+						.join("");
+					document.querySelectorAll(".kb-list").forEach((el) =>
+						Sortable.create(el, {
+							group: "deals",
+							animation: 120,
+							draggable: ".kb-card",
+							ghostClass: "dragging",
+							onEnd: (ev) => {
+								if (ev.from === ev.to) return;
+								const col = ev.to.closest(".kb-col");
+								const id = Number(ev.item.dataset.id);
+								const stage = Number(col.dataset.stage);
+								if (col.dataset.type === "lost") {
+									pending = { id, stage };
+									$("lost-competitor").value = "";
+									bootstrap.Modal.getOrCreateInstance($("m-lost")).show();
+									return;
+								}
+								move(id, stage, {});
+							},
+						})
+					);
+				}
+				async function move(id, stage, extra) {
+					try {
+						const r = await api(`/api/deals/${id}/stage`, { id_stage: stage, ...extra });
+						(r.warnings || []).forEach((w) => notyf.error(String(w)));
+						notyf.success("<%= i18n.__('deals.board.moved') %>");
+					} catch (e) {
+						notyf.error(e.message);
+					}
+					loadBoard();
+				}
+				$("lost-go").addEventListener("click", () => {
+					const p = pending;
+					pending = null;
+					bootstrap.Modal.getInstance($("m-lost")).hide();
+					if (p) move(p.id, p.stage, { id_lost_reason: $("lost-reason").value || null, competitor_name: $("lost-competitor").value.trim() || null });
+				});
+				$("m-lost").addEventListener("hidden.bs.modal", () => {
+					// Закрили без збереження — повертаємо картку на місце
+					if (pending) {
+						pending = null;
+						loadBoard();
+					}
+				});
+				async function loadBoard() {
+					try {
+						board = await api("/api/deals/board", filters());
+						$("lost-reason").innerHTML = '<option value="">—</option>' + (board.lost_reasons || []).map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+						render();
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+
+				/* ─── Прогноз ─── */
+				const monthName = (m) => (m === "overdue" ? "<%= i18n.__('deals.board.overdue') %>" : m === "none" ? "<%= i18n.__('deals.board.no_date') %>" : new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" }));
+				const chart = echarts.init($("ch-forecast"));
+				window.addEventListener("resize", () => chart.resize());
+				const tMonths = new Tabulator("#t-months", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('deals.board.no_data') %>",
+					columns: [
+						{ title: "<%= i18n.__('deals.board.month') %>", field: "m", formatter: (c) => `<span class="${c.getValue() === "overdue" ? "text-danger fw-semibold" : ""}">${esc(monthName(c.getValue()))}</span>` },
+						{ title: "<%= i18n.__('deals.board.deals') %>", field: "count", hozAlign: "right", width: 90 },
+						{ title: "<%= i18n.__('deals.board.amount') %>", field: "amount", hozAlign: "right", formatter: (c) => esc(money(c.getValue())) },
+						{ title: "<%= i18n.__('deals.board.weighted') %>", field: "weighted", hozAlign: "right", formatter: (c) => `<b>${esc(money(c.getValue()))}</b>` },
+						{ title: "<%= i18n.__('deals.board.won') %>", field: "won", hozAlign: "right", formatter: (c) => (c.getValue() ? esc(money(c.getValue())) : "—") },
+					],
+				});
+				const tStages = new Tabulator("#t-stages", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('deals.board.no_data') %>",
+					columns: [
+						{ title: "<%= i18n.__('deals.board.stage') %>", field: "name", formatter: (c) => esc(c.getValue()) },
+						{ title: "<%= i18n.__('deals.board.prob_set') %>", field: "probability", hozAlign: "right", width: 110, formatter: (c) => c.getValue() + "%" },
+						{
+							title: "<%= i18n.__('deals.board.prob_actual') %>",
+							field: "actual",
+							hozAlign: "right",
+							width: 120,
+							formatter: (c) => {
+								const v = c.getValue();
+								if (v === null) return '<span class="text-muted small"><%= i18n.__('deals.board.few_data') %></span>';
+								const diff = Math.abs(v - c.getRow().getData().probability);
+								return `<span class="${diff >= 20 ? "text-danger fw-semibold" : ""}">${v}%</span>`;
+							},
+						},
+						{ title: "<%= i18n.__('deals.board.closed') %>", field: "closed", hozAlign: "right", width: 100 },
+					],
+				});
+				async function loadForecast() {
+					try {
+						const r = await api("/api/deals/forecast", filters());
+						const t = r.totals;
+						const set = (k, v) => (document.querySelector(`[data-kpi="${k}"]`).textContent = v);
+						set("open_amount", money(t.open_amount));
+						set("open_weighted", money(t.open_weighted));
+						set("overdue", t.overdue);
+						set("win_rate", t.win_rate === null ? "—" : t.win_rate + "%");
+						set("cycle_days", t.cycle_days === null ? "—" : t.cycle_days + " <%= i18n.__('deals.board.days') %>");
+						set("avg_won", t.avg_won === null ? "—" : money(t.avg_won));
+						const months = r.rows.filter((x) => x.m !== "none");
+						const hist = r.history || [];
+						const labels = [...hist.map((h) => monthName(h.m)), ...months.map((x) => monthName(x.m))];
+						const pad = (arr) => [...hist.map(() => null), ...arr];
+						chart.setOption(
+							{
+								tooltip: { trigger: "axis" },
+								legend: { top: 0 },
+								grid: { left: 70, right: 20, top: 40, bottom: 30 },
+								xAxis: { type: "category", data: labels },
+								yAxis: { type: "value" },
+								series: [
+									{ name: "<%= i18n.__('deals.board.cat_commit') %>", type: "bar", stack: "w", data: pad(months.map((x) => x.commit)), itemStyle: { color: "#0057B8" } },
+									{ name: "<%= i18n.__('deals.board.cat_best') %>", type: "bar", stack: "w", data: pad(months.map((x) => x.best_case)), itemStyle: { color: "#4d8fd6" } },
+									{ name: "<%= i18n.__('deals.board.cat_pipeline') %>", type: "bar", stack: "w", data: pad(months.map((x) => x.pipeline)), itemStyle: { color: "#a9c8ec" } },
+									{ name: "<%= i18n.__('deals.board.won') %>", type: "line", data: [...hist.map((h) => h.won), ...months.map((x) => x.won)], itemStyle: { color: "#198754" } },
+									{ name: "<%= i18n.__('deals.board.amount') %>", type: "line", lineStyle: { type: "dashed" }, data: pad(months.map((x) => x.amount)), itemStyle: { color: "#6c757d" } },
+								],
+							},
+							true
+						);
+						tMonths.replaceData(r.rows);
+						tStages.replaceData(r.stages);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+
+				const active = () => (document.querySelector("#tabs .nav-link.active") || {}).dataset.tab;
+				const reload = () => (active() === "forecast" ? loadForecast() : loadBoard());
+				document.querySelectorAll("#tabs [data-tab]").forEach((b) =>
+					b.addEventListener("shown.bs.tab", () => {
+						$("f-months-box").classList.toggle("d-none", b.dataset.tab !== "forecast");
+						history.replaceState(null, "", b.dataset.tab === "forecast" ? "?tab=forecast" : location.pathname);
+						reload();
+						chart.resize();
+						tMonths.redraw();
+						tStages.redraw();
+					})
+				);
+				["f-pipeline", "f-user", "f-months"].forEach((id) => $(id).addEventListener("change", reload));
+				reload();
+			})();
+		</script>
+	</body>
+</html>

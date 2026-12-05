@@ -1,0 +1,536 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('automations.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.59/dist/drawflow.min.css" />
+		<style>
+			#au-canvas { height: 660px; background: var(--bs-tertiary-bg); background-image: radial-gradient(var(--bs-border-color) 1px, transparent 1px); background-size: 20px 20px; position: relative; overflow: hidden; }
+			#au-canvas .drawflow-node { width: 280px; border-radius: 0; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); padding: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+			#au-canvas .drawflow-node.selected { border-color: #0057B8; box-shadow: 0 0 0 2px rgba(0, 87, 184, .25); }
+			#au-canvas .drawflow-node .input, #au-canvas .drawflow-node .output { width: 14px; height: 14px; border: 2px solid #0057B8; background: var(--bs-body-bg); }
+			#au-canvas .drawflow-node.if .output_1 { border-color: #198754; }
+			#au-canvas .drawflow-node.if .output_2 { border-color: #dc3545; }
+			#au-canvas .drawflow .connection .main-path { stroke: #0057B8; stroke-width: 3px; }
+			#au-canvas .drawflow-delete { background: var(--bs-danger); border: 0; line-height: 30px; }
+			.an-head { font-size: 12px; font-weight: 600; padding: 5px 8px; color: #fff; display: flex; align-items: center; gap: 6px; }
+			.an-body { padding: 8px; display: grid; gap: 6px; }
+			.an-trigger .an-head { background: #198754; }
+			.an-if .an-head { background: #fd7e14; }
+			.an-wait .an-head { background: #6f42c1; }
+			.an-act .an-head { background: #0057B8; }
+			.an-body label { font-size: 11px; color: var(--bs-secondary-color); margin-bottom: -4px; }
+			.au-item.active { background: var(--bs-primary-bg-subtle); }
+			.au-vars code { cursor: pointer; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('automations.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item">
+									<a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('automations.breadcrumb.home') %></span></a>
+								</li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('automations.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-3"><%= i18n.__('automations.help') %></div>
+			<div class="row g-3">
+				<!-- ═══ Список ═══ -->
+				<div class="col-xl-3">
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex align-items-center gap-2">
+							<span class="me-auto"><%= i18n.__('automations.list') %></span>
+							<% if (canEdit) { %><button type="button" class="btn btn-sm btn-light rounded-0" id="au-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('automations.add') %></button><% } %>
+						</div>
+						<div class="card-body py-2 border-bottom">
+							<select class="form-select form-select-sm rounded-0" id="au-filter">
+								<option value=""><%= i18n.__('automations.all_entities') %></option>
+								<% cat.entities.forEach(function (e) { %><option value="<%= e.key %>"<% if (entity === e.key) { %> selected<% } %>><%= e.label %></option><% }); %>
+							</select>
+						</div>
+						<div class="list-group list-group-flush" id="au-list"></div>
+					</div>
+					<% if (canEdit) { %>
+					<!-- Готові сценарії: створюються вимкненими й відкриваються в редакторі -->
+					<div class="card border-primary rounded-0 mt-3">
+						<div class="card-header text-bg-primary rounded-0"><i class="fa-solid fa-wand-magic-sparkles me-1"></i><%= i18n.__('automations.tpl.title') %></div>
+						<div class="card-body py-2 small text-muted"><%= i18n.__('automations.tpl.help') %></div>
+						<div class="list-group list-group-flush" id="au-templates">
+							<% templates.forEach((x) => { %>
+							<button type="button" class="list-group-item list-group-item-action rounded-0" data-template="<%= x.key %>">
+								<div class="d-flex gap-2"><i class="fa-solid <%= x.icon %> text-primary mt-1"></i><div><div class="fw-semibold small"><%= x.name %></div><div class="small text-muted"><%= x.desc %></div></div></div>
+							</button>
+							<% }) %>
+						</div>
+					</div>
+					<% } %>
+				</div>
+
+				<!-- ═══ Редактор ═══ -->
+				<div class="col-xl-9">
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0 d-flex flex-wrap align-items-center gap-2">
+							<input class="form-control form-control-sm rounded-0 w-auto flex-grow-1" id="au-name" maxlength="128" placeholder="<%= i18n.__('automations.name') %>" />
+							<select class="form-select form-select-sm rounded-0 w-auto" id="au-entity" title="<%= i18n.__('automations.entity_label') %>">
+								<% cat.entities.forEach(function (e) { %><option value="<%= e.key %>"><%= e.label %></option><% }); %>
+							</select>
+							<div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="au-status" checked /><label class="form-check-label" for="au-status"><%= i18n.__('automations.active') %></label></div>
+							<button type="button" class="btn btn-sm btn-outline-light rounded-0" id="au-dry" title="<%= i18n.__('automations.dry.hint') %>"><i class="fa-solid fa-flask me-1"></i><%= i18n.__('automations.dry.button') %></button>
+							<% if (canEdit) { %><button type="button" class="btn btn-sm btn-light rounded-0" id="au-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('automations.save') %></button><% } %>
+							<% if (canDelete) { %><button type="button" class="btn btn-sm btn-outline-light rounded-0 d-none" id="au-delete" title="<%= i18n.__('automations.delete') %>"><i class="fa-regular fa-trash-can"></i></button><% } %>
+						</div>
+						<div class="card-body border-bottom py-2 d-flex flex-wrap gap-1" id="au-palette"></div>
+						<div id="au-canvas"></div>
+						<div class="card-footer small text-muted rounded-0">
+							<div><%= i18n.__('automations.canvas_hint') %></div>
+							<div class="au-vars mt-1" id="au-vars"></div>
+						</div>
+					</div>
+
+					<div class="card border-warning rounded-0 mb-3 d-none" id="au-dry-card">
+						<div class="card-header text-bg-primary rounded-0 d-flex align-items-center"><span class="me-auto"><i class="fa-solid fa-flask me-1"></i><%= i18n.__('automations.dry.title') %></span><button type="button" class="btn-close" id="au-dry-close"></button></div>
+						<div class="card-body small" id="au-dry-out"></div>
+					</div>
+
+					<div class="card border-primary rounded-0 mb-3 d-none" id="au-versions-card">
+						<div class="card-header text-bg-primary rounded-0" role="button" data-bs-toggle="collapse" data-bs-target="#au-versions-body"><%= i18n.__('automations.versions.title') %> <i class="fa-solid fa-chevron-down float-end mt-1"></i></div>
+						<div class="collapse" id="au-versions-body"><div class="card-body p-0" id="au-versions"></div></div>
+					</div>
+
+					<div class="card border-primary rounded-0 d-none" id="au-runs-card">
+						<div class="card-header text-bg-primary rounded-0"><%= i18n.__('automations.runs') %></div>
+						<div class="card-body p-0"><div id="au-runs"></div></div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Підтвердження -->
+		<div class="modal fade" id="au-confirm" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title" id="au-confirm-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body" id="au-confirm-text"></div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('automations.cancel') %></button>
+						<button type="button" class="btn btn-danger rounded-0" id="au-confirm-ok"><%= i18n.__('automations.confirm') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.59/dist/drawflow.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				// Каталог з підписами (готує маршрут): сутності, події, поля, дії, параметри, довідники
+				const CAT = <%- JSON.stringify(cat).replace(/</g, '\\u003c') %>;
+				const CAN_EDIT = <%- JSON.stringify(!!canEdit) %>;
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" }, types: [{ type: "error", background: "indianred" }] });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const ent = (key) => CAT.entities.find((e) => e.key === key) || CAT.entities[0];
+
+				/* ─── Вузли ─── */
+
+				let entity = CAT.entities[0].key;
+				const defOf = (type) => (type === "trigger" ? { kind: "trigger", label: <%- JSON.stringify(i18n.__('automations.n.trigger')) %>, params: [] } : CAT.common[type] || ent(entity).actions.find((a) => a.type === type));
+				const icon = { trigger: "fa-bolt", if: "fa-code-branch", wait: "fa-hourglass-half", act: "fa-play" };
+
+				function options(list, value, empty) {
+					return (empty !== undefined ? `<option value="">${esc(empty)}</option>` : "") + (list || []).map((x) => `<option value="${esc(x.id)}"${String(x.id) === String(value ?? "") ? " selected" : ""}>${esc(x.name || "#" + x.id)}</option>`).join("");
+				}
+				function control(p, value) {
+					const v = value ?? "";
+					if (p.type === "select") {
+						const list = p.options || ent(entity).dicts[p.source] || [];
+						return `<select class="form-select form-select-sm rounded-0" data-k="${p.key}">${options(list, v, p.required ? undefined : "—")}</select>`;
+					}
+					if (p.type === "textarea") return `<textarea class="form-control form-control-sm rounded-0" rows="2" data-k="${p.key}" maxlength="${p.max || 1000}">${esc(v)}</textarea>`;
+					const type = { number: "number", time: "time", url: "url" }[p.type] || "text";
+					return `<input type="${type}" class="form-control form-control-sm rounded-0" data-k="${p.key}" value="${esc(v)}"${p.max && type === "text" ? ` maxlength="${p.max}"` : ""} />`;
+				}
+				// Залежні поля: показувати лише потрібні
+				const visible = {
+					a_notify: (k, d) => (k === "user" ? d.to === "user" : k === "group" ? d.to === "group" : true),
+					a_task: (k, d) => (k === "user" ? d.to === "user" : true),
+					wait: (k, d) => (k === "amount" || k === "unit" ? d.mode === "delay" : k === "time" ? d.mode === "until" : true),
+					leads_manager: (k, d) => (k === "user" || k === "only_empty" ? d.assign === "user" : true),
+				};
+				function body(type, d) {
+					const e = ent(entity);
+					if (type === "trigger") {
+						const ev = e.events.find((x) => x.key === d.event) || e.events[0];
+						let h = `<label>${esc(<%- JSON.stringify(i18n.__('automations.event')) %>)}</label><select class="form-select form-select-sm rounded-0" data-k="event">${options(e.events.map((x) => ({ id: x.key, name: x.label })), ev.key)}</select>`;
+						if (ev.filter) h += `<select class="form-select form-select-sm rounded-0" data-k="filter">${options(e.dicts[ev.filter], d.filter, <%- JSON.stringify(i18n.__('automations.any')) %>)}</select>`;
+						for (const p of ev.params || []) h += `<label>${esc(p.label)}</label>` + control(p, d[p.key]);
+						return h;
+					}
+					if (type === "if") {
+						const f = e.fields.find((x) => x.key === d.field) || e.fields[0];
+						const ops = CAT.ops[f.type] || [];
+						const op = ops.some((x) => x.id === d.op) ? d.op : ops[0].id;
+						let h = `<select class="form-select form-select-sm rounded-0" data-k="field">${options(e.fields.map((x) => ({ id: x.key, name: x.label })), f.key)}</select>`;
+						h += `<select class="form-select form-select-sm rounded-0" data-k="op">${options(ops, op)}</select>`;
+						if (!["empty", "not_empty", "is_true", "is_false"].includes(op)) {
+							const list = f.options || (f.source ? e.dicts[f.source] : null);
+							if (list && (op === "in" || op === "not_in")) {
+								// Кілька значень: зберігаються через кому
+								const picked = String(d.value ?? "").split(",");
+								h += `<select class="form-select form-select-sm rounded-0" data-k="value" multiple size="${Math.min(6, Math.max(3, list.length))}">${list.map((x) => `<option value="${esc(x.id)}"${picked.includes(String(x.id)) ? " selected" : ""}>${esc(x.name || "#" + x.id)}</option>`).join("")}</select>`;
+							} else if (list) h += `<select class="form-select form-select-sm rounded-0" data-k="value">${options(list, d.value, "—")}</select>`;
+							else {
+								const ph = op === "between" ? "09:00-18:00" : op === "in" || op === "starts_with" ? <%- JSON.stringify(i18n.__('automations.comma_list')) %> : "";
+								h += `<input type="${f.type === "number" ? "number" : "text"}" class="form-control form-control-sm rounded-0" data-k="value" value="${esc(d.value ?? "")}" placeholder="${esc(ph)}" />`;
+							}
+						}
+						return h + `<div class="small"><span class="text-success">● <%= i18n.__('automations.yes') %></span> · <span class="text-danger">● <%= i18n.__('automations.no') %></span></div>`;
+					}
+					const def = defOf(type);
+					return (def.params || [])
+						.filter((p) => !visible[type] || visible[type](p.key, d))
+						.map((p) => `<label>${esc(p.label)}</label>` + control(p, d[p.key]))
+						.join("");
+				}
+				function html(type, d) {
+					const def = defOf(type);
+					if (!def) return `<div class="an-act"><div class="an-head">?</div><div class="an-body small text-danger">${esc(type)}</div></div>`;
+					return `<div class="an-${def.kind}"><div class="an-head"><i class="fa-solid ${icon[def.kind]}"></i>${esc(def.label)}</div><div class="an-body">${body(type, d)}</div></div>`;
+				}
+				// Значення за замовчуванням: перший варіант кожного обов'язкового списку
+				function defaults(type) {
+					const e = ent(entity);
+					if (type === "trigger") return { entity, event: e.events[0].key, filter: "", days: 7 };
+					if (type === "if") {
+						const f = e.fields[0];
+						return { field: f.key, op: CAT.ops[f.type][0].id, value: "" };
+					}
+					if (type === "wait") return { mode: "delay", amount: 1, unit: "hour", time: "10:00" };
+					const d = {};
+					for (const p of defOf(type).params || []) d[p.key] = p.options ? p.options[0].id : "";
+					return d;
+				}
+
+				const editor = new Drawflow($("au-canvas"));
+				editor.reroute = true;
+				editor.start();
+				if (!CAN_EDIT) editor.editor_mode = "view";
+
+				function rerender(id) {
+					const n = editor.getNodeFromId(id);
+					const el = document.querySelector(`#node-${id} .drawflow_content_node`);
+					if (el) el.innerHTML = html(n.name, n.data);
+					editor.updateConnectionNodes("node-" + id);
+				}
+				// Поля вузлів: зміна → дані вузла; поле, від якого залежать інші, — перемалювати вузол
+				$("au-canvas").addEventListener("change", (ev) => {
+					const k = ev.target.dataset.k;
+					const nodeEl = ev.target.closest(".drawflow-node");
+					if (!k || !nodeEl) return;
+					const id = nodeEl.id.replace("node-", "");
+					const n = editor.getNodeFromId(id);
+					const v = ev.target.multiple ? [...ev.target.selectedOptions].map((o) => o.value).join(",") : ev.target.value;
+					const d = { ...n.data, [k]: v };
+					if (n.name === "if" && k === "field") {
+						const f = ent(entity).fields.find((x) => x.key === d.field);
+						d.op = CAT.ops[f.type][0].id;
+						d.value = "";
+					}
+					if (n.name === "if" && k === "op" && /in$/.test(n.data.op) !== /in$/.test(d.op)) d.value = "";
+					if (n.name === "trigger" && k === "event") d.filter = "";
+					editor.updateNodeDataFromId(id, d);
+					if ((n.name === "if" && (k === "field" || k === "op")) || (n.name === "trigger" && k === "event") || (["a_notify", "a_task", "wait", "leads_manager"].includes(n.name) && (k === "to" || k === "mode" || k === "assign"))) rerender(id);
+				});
+				// Текст набирається без "change" — оновлюємо на кожне введення
+				$("au-canvas").addEventListener("input", (ev) => {
+					const k = ev.target.dataset.k;
+					const nodeEl = ev.target.closest(".drawflow-node");
+					if (!k || !nodeEl || ev.target.tagName === "SELECT") return;
+					const id = nodeEl.id.replace("node-", "");
+					editor.updateNodeDataFromId(id, { ...editor.getNodeFromId(id).data, [k]: ev.target.value });
+				});
+				// Тригер — один на автоматизацію
+				editor.on("nodeCreated", (id) => {
+					const all = Object.values(editor.export().drawflow.Home.data);
+					if (editor.getNodeFromId(id).name === "trigger" && all.filter((n) => n.name === "trigger").length > 1) {
+						editor.removeNodeId("node-" + id);
+						notyf.error(<%- JSON.stringify(i18n.__('automations.e.trigger')) %>);
+					}
+				});
+
+				let added = 0;
+				function addNode(type, x, y) {
+					const def = defOf(type);
+					const d = defaults(type);
+					editor.addNode(type, def.kind === "trigger" ? 0 : 1, def.kind === "if" ? 2 : 1, x ?? 40 + (added % 3) * 320, y ?? 40 + Math.floor(added / 3) * 200, type, d, html(type, d));
+					added++;
+				}
+
+				function palette() {
+					const e = ent(entity);
+					const btn = (type, cls, label) => `<button type="button" class="btn btn-sm ${cls} rounded-0" data-add="${type}">${esc(label)}</button>`;
+					let h = btn("trigger", "btn-success", <%- JSON.stringify(i18n.__('automations.n.trigger')) %>) + btn("if", "btn-outline-warning", CAT.common.if.label) + btn("wait", "btn-outline-secondary", CAT.common.wait.label);
+					h += '<span class="vr mx-1"></span>' + ["a_notify", "a_task", "a_webhook"].map((t) => btn(t, "btn-outline-primary", CAT.common[t].label)).join("");
+					h += '<span class="vr mx-1"></span>' + e.actions.map((a) => btn(a.type, "btn-outline-primary", a.label)).join("");
+					$("au-palette").innerHTML = CAN_EDIT ? h : "";
+					$("au-vars").innerHTML = e.vars.length ? `<%= i18n.__('automations.vars') %> ` + e.vars.map((v) => `<code data-var="${esc(v)}">{{${esc(v)}}}</code>`).join(" ") : "";
+				}
+				$("au-palette").addEventListener("click", (ev) => {
+					const b = ev.target.closest("[data-add]");
+					if (b) addNode(b.dataset.add);
+				});
+				// Клік по змінній — у буфер обміну
+				$("au-vars").addEventListener("click", (ev) => {
+					const c = ev.target.closest("[data-var]");
+					if (c && navigator.clipboard) navigator.clipboard.writeText("{{" + c.dataset.var + "}}").then(() => notyf.success(<%- JSON.stringify(i18n.__('automations.copied')) %>));
+				});
+
+				function loadGraph(graph) {
+					editor.clear();
+					added = 0;
+					if (!graph) return addNode("trigger", 40, 60);
+					const data = graph.drawflow.Home.data;
+					Object.values(data).forEach((n) => (n.html = html(n.name, n.data || {})));
+					editor.import(graph);
+					added = Object.keys(data).length;
+				}
+
+				/* ─── Модальне підтвердження ─── */
+
+				const modal = new bootstrap.Modal($("au-confirm"));
+				let onOk = null;
+				function ask(title, text, fn) {
+					$("au-confirm-title").textContent = title;
+					$("au-confirm-text").textContent = text;
+					onOk = fn;
+					modal.show();
+				}
+				$("au-confirm-ok").addEventListener("click", () => {
+					modal.hide();
+					if (onOk) onOk();
+				});
+
+				/* ─── Дані ─── */
+
+				async function call(url, b) {
+					const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+					const r = await res.json().catch(() => ({}));
+					if (!res.ok || r.ok === false) throw new Error(r.message || res.statusText);
+					return r;
+				}
+
+				let current = null;
+				let rows = [];
+				function renderList() {
+					const f = $("au-filter").value;
+					const list = rows.filter((x) => !f || x.entity === f);
+					$("au-list").innerHTML = list.length
+						? list
+								.map((x) => {
+									const e = ent(x.entity);
+									const ev = e.events.find((v) => v.key === x.trigger_event);
+									return `<div class="list-group-item list-group-item-action rounded-0 au-item d-flex gap-2 ${x.id === current ? "active" : ""}" data-id="${x.id}" role="button">
+										<div class="flex-grow-1 ${x.status ? "" : "text-muted"}"><div class="fw-semibold">${esc(x.name)}</div>
+										<div class="small text-muted">${esc(e.label)} · ${esc(ev ? ev.label : x.trigger_event)}</div>
+										<div class="small text-muted"><%= i18n.__('automations.runs_count') %> ${Number(x.runs)}${Number(x.waiting) ? ` · <%= i18n.__('automations.waiting_count') %> ${Number(x.waiting)}` : ""}</div></div>
+										${CAN_EDIT ? `<div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-toggle="${x.id}" ${x.status ? "checked" : ""} /></div>` : ""}</div>`;
+								})
+								.join("")
+						: `<div class="list-group-item small text-muted"><%= i18n.__('automations.empty') %></div>`;
+				}
+				async function loadList() {
+					rows = (await call("/api/settings/automations/list/")).rows;
+					renderList();
+				}
+
+				function stepLabel(s) {
+					if (s.t === "stop") return <%- JSON.stringify(i18n.__('automations.step.stop')) %>;
+					const def = s.t === "if" ? CAT.common.if : s.t === "wait" ? CAT.common.wait : defOf(s.t);
+					const r = { dry: <%- JSON.stringify(i18n.__('automations.dry.would')) %>, ok: <%- JSON.stringify(i18n.__('automations.res.ok')) %>, skip: <%- JSON.stringify(i18n.__('automations.res.skip')) %>, error: <%- JSON.stringify(i18n.__('automations.res.error')) %>, yes: <%- JSON.stringify(i18n.__('automations.yes')) %>, no: <%- JSON.stringify(i18n.__('automations.no')) %>, until: s.until || "" }[s.r] ?? s.r;
+					return (def ? def.label : s.t) + ": " + r + (s.e ? " (" + s.e + ")" : "");
+				}
+				function renderRuns(list) {
+					const badge = { done: "success", partial: "warning", error: "danger", waiting: "info", running: "info", stopped: "secondary" };
+					const label = { done: <%- JSON.stringify(i18n.__('automations.status.done')) %>, partial: <%- JSON.stringify(i18n.__('automations.status.partial')) %>, error: <%- JSON.stringify(i18n.__('automations.status.error')) %>, waiting: <%- JSON.stringify(i18n.__('automations.status.waiting')) %>, running: <%- JSON.stringify(i18n.__('automations.status.running')) %>, stopped: <%- JSON.stringify(i18n.__('automations.status.stopped')) %> };
+					$("au-runs").innerHTML = list.length
+						? '<table class="table table-sm mb-0 small align-middle"><tbody>' +
+							list
+								.map(
+									(r) => `<tr><td class="text-nowrap text-muted">${esc(r.date_add)}</td><td class="text-nowrap">${r.url ? `<a href="${esc(r.url)}" target="_blank">#${esc(r.id_entity)}</a>` : "#" + esc(r.id_entity)}</td>
+									<td><span class="badge rounded-0 text-bg-${badge[r.status] || "secondary"}">${esc(label[r.status] || r.status)}</span>${r.status === "waiting" && r.waiting_until ? `<div class="text-muted">${esc(r.waiting_until)}</div>` : ""}</td>
+									<td>${esc(r.steps.map(stepLabel).join(" → "))}${r.error ? ` <span class="text-danger">${esc(r.error)}</span>` : ""}</td>
+									<td class="text-end">${CAN_EDIT && r.status === "waiting" ? `<button type="button" class="btn btn-sm btn-outline-danger rounded-0" data-stop="${r.id}"><%= i18n.__('automations.stop') %></button>` : ""}</td></tr>`
+								)
+								.join("") +
+							"</tbody></table>"
+						: `<p class="text-muted small p-3 mb-0"><%= i18n.__('automations.runs_empty') %></p>`;
+				}
+
+				function setEntity(key) {
+					entity = ent(key).key;
+					$("au-entity").value = entity;
+					palette();
+				}
+
+				async function open(id) {
+					current = id;
+					$("au-versions-card").classList.add("d-none");
+					if ($("au-delete")) $("au-delete").classList.toggle("d-none", !id);
+					$("au-runs-card").classList.toggle("d-none", !id);
+					$("au-entity").disabled = !!id;
+					if (!id) {
+						$("au-name").value = "";
+						$("au-status").checked = true;
+						setEntity($("au-filter").value || entity);
+						loadGraph(null);
+						return renderList();
+					}
+					const r = await call("/api/settings/automations/get/", { id });
+					$("au-name").value = r.automation.name;
+					$("au-status").checked = !!r.automation.status;
+					setEntity(r.automation.entity);
+					loadGraph(r.automation.graph);
+					renderRuns(r.runs);
+					renderList();
+					loadVersions().catch(() => {});
+				}
+
+				// ── Версії: попередні стани сценарію; "Відкрити" завантажує версію в редактор (відновлення — "Зберегти") ──
+				async function loadVersions() {
+					const card = $("au-versions-card");
+					card.classList.toggle("d-none", !current);
+					if (!current) return;
+					const r = await call("/api/settings/automations/versions/", { id: current });
+					$("au-versions").innerHTML = r.rows.length
+						? '<table class="table table-sm mb-0 small align-middle"><tbody>' + r.rows.map((v) => `<tr><td class="text-nowrap text-muted">${esc(v.date_add)}</td><td>${esc(v.name)}</td><td>${esc(v.user || "")}</td><td class="text-end"><button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-version="${v.id}"><%= i18n.__('automations.versions.open') %></button></td></tr>`).join("") + "</tbody></table>"
+						: `<p class="text-muted small p-3 mb-0"><%= i18n.__('automations.versions.empty') %></p>`;
+				}
+				$("au-versions").addEventListener("click", async (ev) => {
+					const b = ev.target.closest("[data-version]");
+					if (!b || !current) return;
+					try {
+						const v = await call("/api/settings/automations/version/", { id: current, id_version: Number(b.dataset.version) });
+						$("au-name").value = v.name;
+						loadGraph(v.graph);
+						notyf.success(<%- JSON.stringify(i18n.__('automations.versions.opened')) %>);
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+
+				// ── Тестовий прогін: сценарій з редактора на реальному записі, без дій ──
+				$("au-dry-close").addEventListener("click", () => $("au-dry-card").classList.add("d-none"));
+				$("au-dry").addEventListener("click", async () => {
+					const idEntity = await gcDialog.prompt(<%- JSON.stringify(i18n.__('automations.dry.ask')) %>, "");
+					if (!idEntity || !String(idEntity).trim()) return;
+					try {
+						const r = await call("/api/settings/automations/dry-run/", { graph: editor.export(), id_entity: String(idEntity).trim() });
+						$("au-dry-out").innerHTML =
+							"<b>" + esc(r.title) + "</b><br>" + (r.steps.length ? esc(r.steps.map(stepLabel).join(" → ")) : esc(<%- JSON.stringify(i18n.__('automations.dry.nothing')) %>)) + '<div class="text-muted mt-1">' + esc(<%- JSON.stringify(i18n.__('automations.dry.note')) %>) + "</div>";
+						$("au-dry-card").classList.remove("d-none");
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+
+				$("au-entity").addEventListener("change", () => {
+					const next = $("au-entity").value;
+					const prev = entity;
+					const nodes = Object.keys(editor.export().drawflow.Home.data).length;
+					if (nodes <= 1) {
+						setEntity(next);
+						return loadGraph(null);
+					}
+					$("au-entity").value = prev;
+					ask(<%- JSON.stringify(i18n.__('automations.entity_change')) %>, <%- JSON.stringify(i18n.__('automations.entity_change_text')) %>, () => {
+						setEntity(next);
+						loadGraph(null);
+					});
+				});
+				$("au-filter").addEventListener("change", renderList);
+				$("au-list").addEventListener("click", (ev) => {
+					const t = ev.target.closest("[data-toggle]");
+					if (t) {
+						call("/api/settings/automations/status/", { id: Number(t.dataset.toggle), status: t.checked ? 1 : 0 })
+							.then(loadList)
+							.catch((err) => notyf.error(err.message));
+						return;
+					}
+					const b = ev.target.closest("[data-id]");
+					if (b) open(Number(b.dataset.id)).catch((err) => notyf.error(err.message));
+				});
+				$("au-runs").addEventListener("click", (ev) => {
+					const b = ev.target.closest("[data-stop]");
+					if (!b) return;
+					call("/api/settings/automations/run/stop/", { id: Number(b.dataset.stop) })
+						.then(() => open(current))
+						.catch((err) => notyf.error(err.message));
+				});
+				if ($("au-new")) $("au-new").addEventListener("click", () => open(null));
+				if ($("au-templates"))
+					$("au-templates").addEventListener("click", async (ev) => {
+						const b = ev.target.closest("[data-template]");
+						if (!b) return;
+						b.disabled = true;
+						try {
+							const r = await call("/api/settings/automations/template/", { key: b.dataset.template });
+							await loadList();
+							await open(r.id);
+							notyf.success(<%- JSON.stringify(i18n.__('automations.tpl.created')) %>);
+							window.scrollTo({ top: 0, behavior: "smooth" });
+						} catch (err) {
+							notyf.error(err.message);
+						} finally {
+							b.disabled = false;
+						}
+					});
+				if ($("au-save"))
+					$("au-save").addEventListener("click", async () => {
+						try {
+							const r = await call("/api/settings/automations/save/", { id: current, name: $("au-name").value, status: $("au-status").checked ? 1 : 0, graph: editor.export() });
+							notyf.success(<%- JSON.stringify(i18n.__('automations.saved')) %>);
+							await loadList();
+							await open(r.id);
+						} catch (err) {
+							notyf.error(err.message);
+						}
+					});
+				if ($("au-delete"))
+					$("au-delete").addEventListener("click", () => {
+						if (!current) return;
+						ask(<%- JSON.stringify(i18n.__('automations.delete')) %>, <%- JSON.stringify(i18n.__('automations.delete_text')) %>, async () => {
+							try {
+								await call("/api/settings/automations/delete/", { id: current });
+								await loadList();
+								open(null);
+							} catch (err) {
+								notyf.error(err.message);
+							}
+						});
+					});
+
+				setEntity($("au-filter").value || entity);
+				loadList()
+					.then(() => open(null))
+					.catch((err) => notyf.error(err.message));
+			})();
+		</script>
+	</body>
+</html>

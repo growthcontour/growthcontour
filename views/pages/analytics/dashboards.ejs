@@ -1,0 +1,458 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('dashboards.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<style>
+			.db-card { height: 100%; }
+			.db-card .card-header { font-size: 0.9rem; }
+			.db-chart { height: 300px; }
+			.db-kpi { font-size: 2rem; font-weight: 600; line-height: 1.1; color: #0057B8; }
+			.db-edit .db-card { outline: 1px dashed #0057B8; cursor: move; }
+			.db-tools { display: none; }
+			.db-edit .db-tools { display: flex; }
+			.db-empty { min-height: 240px; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center g-2">
+					<div class="col">
+						<span><%= i18n.__('dashboards.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('dashboards.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/analytics/"><%= i18n.__('dashboards.breadcrumb.parent') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('dashboards.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex flex-wrap gap-2 align-items-center">
+						<select class="form-select form-select-sm rounded-0 w-auto" id="db-select"></select>
+						<button type="button" class="btn btn-sm btn-outline-primary rounded-0" id="db-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('dashboards.new') %></button>
+						<button type="button" class="btn btn-sm btn-outline-primary rounded-0 d-none" id="db-edit"><i class="fa-solid fa-pen me-1"></i><%= i18n.__('dashboards.edit') %></button>
+						<button type="button" class="btn btn-sm btn-outline-secondary rounded-0" id="db-refresh" title="<%= i18n.__('dashboards.refresh') %>"><i class="fa-solid fa-rotate"></i></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mb-4">
+			<!-- Панель редагування -->
+			<div class="card border-primary rounded-0 mb-3 d-none" id="db-bar">
+				<div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">
+					<input class="form-control form-control-sm rounded-0 w-auto flex-grow-1" id="db-name" maxlength="128" placeholder="<%= i18n.__('dashboards.name') %>" />
+					<div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="db-shared" /><label class="form-check-label" for="db-shared"><%= i18n.__('dashboards.shared') %></label></div>
+					<button type="button" class="btn btn-sm btn-outline-primary rounded-0" id="db-add-widget"><i class="fa-solid fa-chart-simple me-1"></i><%= i18n.__('dashboards.add_widget') %></button>
+					<button type="button" class="btn btn-sm btn-outline-primary rounded-0" id="db-schedule-btn"><i class="fa-regular fa-envelope me-1"></i><%= i18n.__('dashboards.schedule') %></button>
+					<button type="button" class="btn btn-sm btn-primary rounded-0" id="db-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('dashboards.save') %></button>
+					<button type="button" class="btn btn-sm btn-outline-secondary rounded-0" id="db-cancel"><%= i18n.__('dashboards.cancel') %></button>
+					<button type="button" class="btn btn-sm btn-outline-danger rounded-0 ms-auto d-none" id="db-delete"><i class="fa-regular fa-trash-can me-1"></i><%= i18n.__('dashboards.delete') %></button>
+				</div>
+				<div class="card-footer small text-muted rounded-0"><%= i18n.__('dashboards.edit_hint') %></div>
+			</div>
+
+			<div class="row g-3" id="db-grid"></div>
+			<div class="card border-primary rounded-0 db-empty d-none align-items-center justify-content-center text-center p-4" id="db-empty">
+				<div>
+					<i class="fa-solid fa-chart-line fa-2x mb-2" style="color: #0057B8"></i>
+					<p class="mb-3"><%= i18n.__('dashboards.empty') %></p>
+					<button type="button" class="btn btn-primary rounded-0" id="db-start"><%= i18n.__('dashboards.start') %></button>
+				</div>
+			</div>
+		</div>
+
+		<!-- Віджет -->
+		<div class="modal fade" id="w-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('dashboards.widget') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-12"><label class="form-label" for="w-title"><%= i18n.__('dashboards.w.title') %></label><input class="form-control rounded-0" id="w-title" maxlength="100" placeholder="<%= i18n.__('dashboards.w.title_ph') %>" /></div>
+							<div class="col-md-4"><label class="form-label" for="w-dataset"><%= i18n.__('dashboards.w.dataset') %></label><select class="form-select rounded-0" id="w-dataset"></select></div>
+							<div class="col-md-4"><label class="form-label" for="w-measure"><%= i18n.__('dashboards.w.measure') %></label><select class="form-select rounded-0" id="w-measure"></select></div>
+							<div class="col-md-4"><label class="form-label" for="w-chart"><%= i18n.__('dashboards.w.chart') %></label><select class="form-select rounded-0" id="w-chart"></select></div>
+							<div class="col-md-4 w-dim-row"><label class="form-label" for="w-dim"><%= i18n.__('dashboards.w.dim') %></label><select class="form-select rounded-0" id="w-dim"></select></div>
+							<div class="col-md-4"><label class="form-label" for="w-period"><%= i18n.__('dashboards.w.period') %></label><select class="form-select rounded-0" id="w-period"></select></div>
+							<div class="col-md-2"><label class="form-label" for="w-w"><%= i18n.__('dashboards.w.width') %></label><select class="form-select rounded-0" id="w-w"></select></div>
+							<div class="col-md-2 w-dim-row"><label class="form-label" for="w-limit"><%= i18n.__('dashboards.w.limit') %></label><input type="number" min="3" max="50" class="form-control rounded-0" id="w-limit" value="10" /></div>
+							<div class="col-12 w-kpi-row"><div class="form-check"><input class="form-check-input" type="checkbox" id="w-compare" /><label class="form-check-label" for="w-compare"><%= i18n.__('dashboards.w.compare') %></label></div></div>
+							<div class="col-12">
+								<label class="form-label"><%= i18n.__('dashboards.w.filter') %></label>
+								<div class="row g-2">
+									<div class="col-md-4"><select class="form-select rounded-0" id="w-fdim"></select></div>
+									<div class="col-md-8"><select class="form-select rounded-0" id="w-fvalues" multiple size="5" disabled></select></div>
+								</div>
+								<div class="form-text"><%= i18n.__('dashboards.w.filter_hint') %></div>
+							</div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('dashboards.cancel') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="w-ok"><%= i18n.__('dashboards.apply') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Розсилка -->
+		<div class="modal fade" id="s-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('dashboards.schedule') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div class="form-text mt-0 mb-3"><%= i18n.__('dashboards.s.help') %></div>
+						<div class="row g-3">
+							<div class="col-md-6">
+								<label class="form-label" for="s-freq"><%= i18n.__('dashboards.s.freq') %></label>
+								<select class="form-select rounded-0" id="s-freq">
+									<option value=""><%= i18n.__('dashboards.s.off') %></option>
+									<option value="daily"><%= i18n.__('dashboards.s.daily') %></option>
+									<option value="weekly"><%= i18n.__('dashboards.s.weekly') %></option>
+								</select>
+							</div>
+							<div class="col-md-3"><label class="form-label" for="s-hour"><%= i18n.__('dashboards.s.hour') %></label><input type="number" min="0" max="23" class="form-control rounded-0" id="s-hour" value="9" /></div>
+							<div class="col-md-3">
+								<label class="form-label" for="s-weekday"><%= i18n.__('dashboards.s.weekday') %></label>
+								<select class="form-select rounded-0" id="s-weekday">
+									<% [1, 2, 3, 4, 5, 6, 7].forEach(function (d) { %><option value="<%= d %>"><%= i18n.__('dashboards.weekday.' + d) %></option><% }); %>
+								</select>
+							</div>
+							<div class="col-12"><label class="form-label" for="s-emails"><%= i18n.__('dashboards.s.emails') %></label><input class="form-control rounded-0" id="s-emails" placeholder="a@example.com, b@example.com" /></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('dashboards.cancel') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="s-ok"><%= i18n.__('dashboards.apply') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Підтвердження -->
+		<div class="modal fade" id="c-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('dashboards.delete') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body"><%= i18n.__('dashboards.delete_text') %></div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('dashboards.cancel') %></button>
+						<button type="button" class="btn btn-danger rounded-0" id="c-ok"><%= i18n.__('dashboards.delete') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				// Каталог з підписами (готує маршрут): набори, показники, розрізи, графіки, періоди
+				const CAT = <%- JSON.stringify(cat).replace(/</g, '\\u003c') %>;
+				const CURRENCY = <%- JSON.stringify(currency) %>;
+				const LOCALE = <%- JSON.stringify(i18n.__('lang_iso')) %>;
+				const ME = <%- JSON.stringify(Number(user.userId || user.id)) %>;
+				const OPEN = <%- JSON.stringify(open) %>;
+				const PALETTE = ["#0057B8", "#FFD500", "#2FB67C", "#E4572E", "#7A5CFA", "#17A2B8", "#F28C28", "#6C757D"];
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" }, types: [{ type: "error", background: "indianred" }] });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const ds = (k) => CAT.datasets.find((d) => d.key === k);
+				const opt = (list, value) => list.map((x) => `<option value="${esc(x.key)}"${x.key === value ? " selected" : ""}>${esc(x.label)}</option>`).join("");
+				const dark = () => document.documentElement.getAttribute("data-bs-theme") === "dark";
+				async function call(url, b) {
+					const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+					const r = await res.json().catch(() => ({}));
+					if (!res.ok || r.ok === false) throw new Error(r.message || res.statusText);
+					return r;
+				}
+
+				/* ─── Формат значень ─── */
+				const nf = (d) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: d });
+				function fmt(type, v) {
+					const n = Number(v) || 0;
+					if (type === "money") return CURRENCY ? new Intl.NumberFormat(LOCALE, { style: "currency", currency: CURRENCY, maximumFractionDigits: 0 }).format(n) : nf(0).format(n);
+					if (type === "percent") return nf(1).format(n) + "%";
+					if (type === "minutes") return n >= 60 ? nf(1).format(n / 60) + " " + <%- JSON.stringify(i18n.__('dashboards.unit.h')) %> : nf(0).format(n) + " " + <%- JSON.stringify(i18n.__('dashboards.unit.min')) %>;
+					return nf(n % 1 ? 2 : 0).format(n);
+				}
+
+				/* ─── Стан ─── */
+				let list = [];
+				let current = null; // { id, name, shared, widgets, schedule, id_user }
+				let draft = null; // копія під час редагування
+				let editing = false;
+				const charts = new Map();
+
+				function disposeCharts() {
+					charts.forEach((c) => c.dispose());
+					charts.clear();
+				}
+
+				function titleOf(w) {
+					if (w.title) return w.title;
+					const d = ds(w.dataset);
+					if (!d) return "—";
+					const m = d.measures.find((x) => x.key === w.measure);
+					const dim = w.chart !== "kpi" && d.dims.find((x) => x.key === w.dim);
+					return (m ? m.label : w.measure) + (dim ? " · " + dim.label : "");
+				}
+				const periodLabel = (p) => (CAT.periods.find((x) => x.key === p) || {}).label || p;
+
+				function renderGrid() {
+					disposeCharts();
+					const d = editing ? draft : current;
+					const widgets = d ? d.widgets : [];
+					$("db-empty").classList.toggle("d-none", !!widgets.length || editing);
+					$("db-empty").classList.toggle("d-flex", !widgets.length && !editing);
+					$("db-grid").classList.toggle("db-edit", editing);
+					$("db-grid").innerHTML = widgets
+						.map(
+							(w, i) => `<div class="col-12 col-lg-${w.w}" data-i="${i}">
+							<div class="card border-primary rounded-0 db-card">
+								<div class="card-header text-bg-primary rounded-0 d-flex align-items-center gap-2">
+									<span class="fw-semibold text-truncate me-auto" title="${esc(titleOf(w))}">${esc(titleOf(w))}</span>
+									<span class="small text-muted text-nowrap">${esc(periodLabel(w.period))}</span>
+									<span class="db-tools gap-1">
+										<button type="button" class="btn btn-sm btn-outline-primary rounded-0 py-0" data-act="edit" data-i="${i}"><i class="fa-solid fa-pen"></i></button>
+										<button type="button" class="btn btn-sm btn-outline-danger rounded-0 py-0" data-act="remove" data-i="${i}"><i class="fa-solid fa-xmark"></i></button>
+									</span>
+								</div>
+								<div class="card-body" id="wb-${i}"><div class="text-muted small"><%= i18n.__('dashboards.loading') %></div></div>
+							</div></div>`
+						)
+						.join("");
+					widgets.forEach((w, i) => loadWidget(w, i));
+					if (editing && window.Sortable) {
+						Sortable.create($("db-grid"), {
+							animation: 150,
+							onEnd: () => {
+								const order = [...$("db-grid").children].map((el) => Number(el.dataset.i));
+								draft.widgets = order.map((i) => draft.widgets[i]);
+								renderGrid();
+							},
+						});
+					}
+				}
+
+				async function loadWidget(w, i) {
+					const el = $("wb-" + i);
+					try {
+						const { data } = await call("/api/analytics/dashboards/data/", { widget: w });
+						if (!el.isConnected) return;
+						if (w.chart === "kpi") {
+							let delta = "";
+							if (data.prev !== null && data.prev !== undefined) {
+								const diff = data.prev ? ((data.value - data.prev) / Math.abs(data.prev)) * 100 : null;
+								const up = data.value >= data.prev;
+								delta = `<div class="small mt-1 ${up ? "text-success" : "text-danger"}"><i class="fa-solid fa-arrow-${up ? "up" : "down"}"></i> ${diff === null ? "—" : esc(nf(1).format(Math.abs(diff))) + "%"} <span class="text-muted"><%= i18n.__('dashboards.vs_prev') %> ${esc(fmt(data.type, data.prev))}</span></div>`;
+							}
+							el.innerHTML = `<div class="db-kpi">${esc(fmt(data.type, data.value))}</div>${delta}`;
+							return;
+						}
+						if (!data.rows.length) {
+							el.innerHTML = `<div class="text-muted small"><%= i18n.__('dashboards.no_data') %></div>`;
+							return;
+						}
+						if (w.chart === "table") {
+							el.innerHTML = '<div class="table-responsive" style="max-height: 300px"><table class="table table-sm mb-0"><tbody>' + data.rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="text-end fw-semibold">${esc(fmt(data.type, r.v))}</td></tr>`).join("") + "</tbody></table></div>";
+							return;
+						}
+						el.innerHTML = '<div class="db-chart"></div>';
+						const chart = echarts.init(el.firstChild, dark() ? "dark" : null, { renderer: "canvas" });
+						charts.set(i, chart);
+						const labels = data.rows.map((r) => r.label);
+						const values = data.rows.map((r) => r.v);
+						const tooltip = { trigger: w.chart === "pie" ? "item" : "axis", valueFormatter: (v) => fmt(data.type, v) };
+						const base = { color: PALETTE, backgroundColor: "transparent", tooltip, grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true } };
+						if (w.chart === "pie") chart.setOption({ ...base, legend: { type: "scroll", bottom: 0 }, series: [{ type: "pie", radius: ["40%", "70%"], center: ["50%", "45%"], data: data.rows.map((r) => ({ name: r.label, value: r.v })) }] });
+						else if (w.chart === "hbar") chart.setOption({ ...base, xAxis: { type: "value", axisLabel: { formatter: (v) => fmt(data.type, v) } }, yAxis: { type: "category", data: labels.slice().reverse(), axisLabel: { width: 140, overflow: "truncate" } }, series: [{ type: "bar", data: values.slice().reverse(), itemStyle: { color: "#0057B8" } }] });
+						else chart.setOption({ ...base, xAxis: { type: "category", data: labels }, yAxis: { type: "value", axisLabel: { formatter: (v) => fmt(data.type, v) } }, series: [{ type: w.chart === "line" ? "line" : "bar", data: values, smooth: true, showSymbol: values.length < 40, areaStyle: w.chart === "line" ? { opacity: 0.08 } : undefined, itemStyle: { color: "#0057B8" } }] });
+					} catch (e) {
+						if (el.isConnected) el.innerHTML = `<div class="text-danger small">${esc(e.message)}</div>`;
+					}
+				}
+				window.addEventListener("resize", () => charts.forEach((c) => c.resize()));
+
+				/* ─── Список і відкриття ─── */
+				function renderSelect() {
+					$("db-select").innerHTML = list.length ? list.map((d) => `<option value="${d.id}"${current && d.id === current.id ? " selected" : ""}>${esc(d.name)}${d.id_user !== ME ? " · " + esc(d.owner || "") : ""}</option>`).join("") : `<option value=""><%= i18n.__('dashboards.none') %></option>`;
+					$("db-edit").classList.toggle("d-none", !current || current.id_user !== ME);
+				}
+				async function loadList() {
+					list = (await call("/api/analytics/dashboards/list/")).rows;
+				}
+				async function open(id) {
+					current = id ? (await call("/api/analytics/dashboards/get/", { id })).dashboard : null;
+					editing = false;
+					$("db-bar").classList.add("d-none");
+					renderSelect();
+					renderGrid();
+					if (current) history.replaceState(null, "", "?id=" + current.id);
+				}
+
+				function startEdit(d) {
+					draft = JSON.parse(JSON.stringify(d));
+					editing = true;
+					$("db-bar").classList.remove("d-none");
+					$("db-name").value = draft.name || "";
+					$("db-shared").checked = !!draft.shared;
+					$("db-delete").classList.toggle("d-none", !draft.id);
+					renderGrid();
+				}
+				$("db-select").addEventListener("change", () => open(Number($("db-select").value)).catch((e) => notyf.error(e.message)));
+				$("db-refresh").addEventListener("click", renderGrid);
+				$("db-edit").addEventListener("click", () => current && startEdit(current));
+				$("db-new").addEventListener("click", () => startEdit({ id: null, name: "", shared: 0, widgets: [], schedule: null }));
+				$("db-start").addEventListener("click", async () => {
+					try {
+						const { widgets } = await call("/api/analytics/dashboards/template/");
+						startEdit({ id: null, name: <%- JSON.stringify(i18n.__('dashboards.default_name')) %>, shared: 0, widgets, schedule: null });
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				});
+				$("db-cancel").addEventListener("click", () => {
+					editing = false;
+					$("db-bar").classList.add("d-none");
+					renderGrid();
+				});
+				$("db-save").addEventListener("click", async () => {
+					try {
+						draft.name = $("db-name").value;
+						draft.shared = $("db-shared").checked ? 1 : 0;
+						const r = await call("/api/analytics/dashboards/save/", draft);
+						notyf.success(<%- JSON.stringify(i18n.__('dashboards.saved')) %>);
+						await loadList();
+						await open(r.id);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				});
+				const cModal = new bootstrap.Modal($("c-modal"));
+				$("db-delete").addEventListener("click", () => cModal.show());
+				$("c-ok").addEventListener("click", async () => {
+					cModal.hide();
+					try {
+						await call("/api/analytics/dashboards/delete/", { id: draft.id });
+						await loadList();
+						await open(list[0] ? list[0].id : null);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				});
+
+				/* ─── Віджет ─── */
+				const wModal = new bootstrap.Modal($("w-modal"));
+				let editIndex = -1;
+				function fillWidgetForm(w) {
+					$("w-title").value = w.title || "";
+					$("w-dataset").innerHTML = opt(CAT.datasets, w.dataset);
+					$("w-chart").innerHTML = opt(CAT.charts, w.chart);
+					$("w-period").innerHTML = opt(CAT.periods, w.period);
+					$("w-w").innerHTML = CAT.widths.map((x) => `<option value="${x}"${x === w.w ? " selected" : ""}>${x}/12</option>`).join("");
+					$("w-limit").value = w.limit || 10;
+					$("w-compare").checked = !!w.compare;
+					onDataset(w);
+				}
+				function onDataset(w) {
+					const d = ds($("w-dataset").value);
+					$("w-measure").innerHTML = opt(d.measures, w && w.measure);
+					$("w-dim").innerHTML = opt(d.dims, (w && w.dim) || "day");
+					const filterable = d.dims.filter((x) => !["day", "week", "month", "weekday", "hour"].includes(x.key));
+					const f = w && w.filters && w.filters[0];
+					$("w-fdim").innerHTML = `<option value=""><%= i18n.__('dashboards.w.no_filter') %></option>` + opt(filterable, f && f.dim);
+					loadValues(f ? f.values : []);
+					onChart();
+				}
+				function onChart() {
+					const kpi = $("w-chart").value === "kpi";
+					document.querySelectorAll(".w-dim-row").forEach((el) => el.classList.toggle("d-none", kpi));
+					document.querySelectorAll(".w-kpi-row").forEach((el) => el.classList.toggle("d-none", !kpi));
+				}
+				async function loadValues(selected) {
+					const dim = $("w-fdim").value;
+					const sel = $("w-fvalues");
+					sel.innerHTML = "";
+					sel.disabled = !dim;
+					if (!dim) return;
+					try {
+						const { rows } = await call("/api/analytics/dashboards/values/", { dataset: $("w-dataset").value, dim });
+						sel.innerHTML = rows.map((r) => `<option value="${esc(r.id)}"${(selected || []).includes(r.id) ? " selected" : ""}>${esc(r.name)}</option>`).join("");
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				$("w-dataset").addEventListener("change", () => onDataset(null));
+				$("w-chart").addEventListener("change", onChart);
+				$("w-fdim").addEventListener("change", () => loadValues([]));
+				$("db-add-widget").addEventListener("click", () => {
+					editIndex = -1;
+					fillWidgetForm({ dataset: CAT.datasets[0].key, chart: "kpi", period: "last_30", w: 3, filters: [] });
+					wModal.show();
+				});
+				$("db-grid").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-act]");
+					if (!b || !editing) return;
+					const i = Number(b.dataset.i);
+					if (b.dataset.act === "remove") {
+						draft.widgets.splice(i, 1);
+						return renderGrid();
+					}
+					editIndex = i;
+					fillWidgetForm(draft.widgets[i]);
+					wModal.show();
+				});
+				$("w-ok").addEventListener("click", () => {
+					const fdim = $("w-fdim").value;
+					const values = [...$("w-fvalues").selectedOptions].map((o) => o.value);
+					const w = {
+						id: editIndex >= 0 ? draft.widgets[editIndex].id : Math.random().toString(36).slice(2, 10),
+						title: $("w-title").value,
+						dataset: $("w-dataset").value,
+						measure: $("w-measure").value,
+						chart: $("w-chart").value,
+						dim: $("w-dim").value,
+						period: $("w-period").value,
+						compare: $("w-compare").checked,
+						limit: Number($("w-limit").value) || 10,
+						w: Number($("w-w").value),
+						filters: fdim && values.length ? [{ dim: fdim, values }] : [],
+					};
+					if (editIndex >= 0) draft.widgets[editIndex] = w;
+					else draft.widgets.push(w);
+					wModal.hide();
+					renderGrid();
+				});
+
+				/* ─── Розсилка ─── */
+				const sModal = new bootstrap.Modal($("s-modal"));
+				$("db-schedule-btn").addEventListener("click", () => {
+					const s = draft.schedule || {};
+					$("s-freq").value = s.freq || "";
+					$("s-hour").value = s.hour ?? 9;
+					$("s-weekday").value = s.weekday || 1;
+					$("s-emails").value = s.emails || "";
+					sModal.show();
+				});
+				$("s-ok").addEventListener("click", () => {
+					draft.schedule = $("s-freq").value ? { freq: $("s-freq").value, hour: Number($("s-hour").value), weekday: Number($("s-weekday").value), emails: $("s-emails").value } : null;
+					sModal.hide();
+				});
+
+				loadList()
+					.then(() => open(OPEN && list.some((d) => d.id === OPEN) ? OPEN : list[0] ? list[0].id : null))
+					.catch((e) => notyf.error(e.message));
+			})();
+		</script>
+	</body>
+</html>

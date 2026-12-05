@@ -1,0 +1,123 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('clients.loyalty.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('clients.loyalty.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('orders.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/clients/"><%= i18n.__('header.nav.clients') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('clients.loyalty.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/clients/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('clients.loyalty.help') %></div>
+				<div class="row g-3">
+					<div class="col-xl-5">
+						<form class="card rounded-0" id="ly-form" autocomplete="off">
+							<div class="card-header text-bg-primary rounded-0 fw-semibold"><%= i18n.__('clients.loyalty.settings') %></div>
+							<div class="card-body">
+								<div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" name="enabled" id="ly-enabled" /><label class="form-check-label" for="ly-enabled"><%= i18n.__('clients.loyalty.enabled') %></label></div>
+								<div class="row g-3">
+									<div class="col-md-6"><label class="form-label"><%= i18n.__('clients.loyalty.percent') %></label><input type="number" min="0" max="100" step="0.1" class="form-control rounded-0" name="percent" /></div>
+									<div class="col-md-6">
+										<label class="form-label"><%= i18n.__('clients.loyalty.earn_on') %></label>
+										<select class="form-select rounded-0" name="earn_on"><option value="paid"><%= i18n.__('clients.loyalty.earn_paid') %></option><option value="delivered"><%= i18n.__('clients.loyalty.earn_delivered') %></option></select>
+									</div>
+									<div class="col-md-6"><label class="form-label"><%= i18n.__('clients.loyalty.min_order') %></label><input type="number" min="0" step="0.01" class="form-control rounded-0" name="min_order" /></div>
+									<div class="col-md-6"><label class="form-label"><%= i18n.__('clients.loyalty.expire_days') %></label><input type="number" min="0" max="3650" step="1" class="form-control rounded-0" name="expire_days" /></div>
+									<div class="col-12"><label class="form-label"><%= i18n.__('clients.loyalty.max_spend_percent') %></label><input type="number" min="0" max="100" step="1" class="form-control rounded-0" name="max_spend_percent" /></div>
+								</div>
+							</div>
+							<% if (perms.edit) { %><div class="card-footer text-end"><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('clients.loyalty.save') %></button></div><% } %>
+						</form>
+					</div>
+					<div class="col-xl-7">
+						<div class="row g-3 mb-3" id="ly-kpi"></div>
+						<div class="card rounded-0">
+							<div class="card-header text-bg-primary rounded-0 fw-semibold"><%= i18n.__('clients.loyalty.top') %></div>
+							<div class="card-body p-0"><div id="ly-top"></div></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('clients.loyalty')).replace(/</g, '\\u003c') %>;
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const form = document.getElementById("ly-form");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fm = (v) => new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0);
+				async function post(path, body) {
+					const r = await fetch("/api/clients/loyalty/" + path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || !j.ok) throw new Error(j.error || "Error");
+					return j;
+				}
+				const top = new Tabulator("#ly-top", {
+					layout: "fitColumns",
+					movableColumns: false,
+					placeholder: L.none,
+					data: [],
+					columns: [
+						{ title: L.client, field: "name", minWidth: 200, formatter: (c) => '<a href="/clients/' + c.getRow().getData().id + '/">' + esc(c.getValue() || "#" + c.getRow().getData().id) + "</a>" },
+						{ title: L.balance, field: "balance", width: 160, hozAlign: "right", formatter: (c) => fm(c.getValue()) },
+					],
+				});
+				const kpi = (l, v) => '<div class="col-md-4"><div class="card rounded-0" style="border-left:3px solid #0057b8"><div class="card-body py-2"><div class="small text-muted">' + esc(l) + '</div><div class="fs-5 fw-semibold">' + fm(v) + "</div></div></div></div>";
+				async function load() {
+					try {
+						const d = await post("");
+						const s = d.settings;
+						form.enabled.checked = !!s.enabled;
+						form.percent.value = s.percent;
+						form.earn_on.value = s.earn_on;
+						form.min_order.value = s.min_order;
+						form.expire_days.value = s.expire_days;
+						form.max_spend_percent.value = s.max_spend_percent;
+						document.getElementById("ly-kpi").innerHTML = kpi(L.earned, d.earned) + kpi(L.spent, d.spent) + kpi(L.outstanding, d.outstanding);
+						top.setData(d.top);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				form.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post("save/", { enabled: form.enabled.checked, percent: form.percent.value, earn_on: form.earn_on.value, min_order: form.min_order.value, expire_days: form.expire_days.value, max_spend_percent: form.max_spend_percent.value });
+						notyf.success(L.saved);
+						load();
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+				load();
+			})();
+		</script>
+	</body>
+</html>

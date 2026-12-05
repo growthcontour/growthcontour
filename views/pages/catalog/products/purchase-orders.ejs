@@ -1,0 +1,106 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('catalog.stock.po.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link rel="stylesheet" href="/assets/css/tabulator/tabulator_bootstrap5.min.css" />
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('catalog.stock.po.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('catalog.stock.po.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/catalog/stock/"><%= i18n.__('catalog.stock.po.breadcrumb.stock') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('catalog.stock.po.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/catalog/stock/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid pb-5">
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center">
+						<span><%= i18n.__('catalog.stock.po.title') %></span>
+						<div class="d-flex gap-2">
+							<a class="btn btn-sm btn-outline-secondary rounded-0" href="/catalog/stock/reorder/"><i class="fa-solid fa-cart-arrow-down me-1"></i><%= i18n.__('catalog.menu.stock_reorder') %></a>
+							<% if (perms.add) { %><a class="btn btn-sm btn-primary rounded-0" href="/catalog/stock/purchase-orders/new/"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('catalog.stock.po.create') %></a><% } %>
+						</div>
+					</div>
+					<div class="card-body">
+						<div class="form-text mt-0 mb-3"><%= i18n.__('catalog.stock.po.help') %></div>
+						<div class="row g-2 mb-3">
+							<div class="col-md-3">
+								<select class="form-select rounded-0" id="f-status">
+									<option value=""><%= i18n.__('catalog.stock.po.all_statuses') %></option>
+									<option value="open"><%= i18n.__('catalog.stock.po.open') %></option>
+									<% ['draft', 'sent', 'confirmed', 'partial', 'received', 'cancelled'].forEach((s) => { %><option value="<%= s %>"><%= i18n.__('catalog.stock.po.status.' + s) %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-md-4">
+								<select class="form-select rounded-0" id="f-supplier">
+									<option value=""><%= i18n.__('catalog.stock.po.all_suppliers') %></option>
+									<% suppliers.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-md-5"><input type="search" class="form-control rounded-0" id="f-search" placeholder="<%= i18n.__('catalog.stock.po.search') %>" /></div>
+						</div>
+					</div>
+					<div id="grid"></div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const STATUS_CLASS = { draft: "text-bg-secondary", sent: "text-bg-info", confirmed: "text-bg-primary", partial: "text-bg-warning", received: "text-bg-success", cancelled: "text-bg-dark" };
+				const statusName = (s) => ({ draft: "<%= i18n.__('catalog.stock.po.status.draft') %>", sent: "<%= i18n.__('catalog.stock.po.status.sent') %>", confirmed: "<%= i18n.__('catalog.stock.po.status.confirmed') %>", partial: "<%= i18n.__('catalog.stock.po.status.partial') %>", received: "<%= i18n.__('catalog.stock.po.status.received') %>", cancelled: "<%= i18n.__('catalog.stock.po.status.cancelled') %>" })[s] || s;
+				const filters = () => ({ status: document.getElementById("f-status").value, id_supplier: document.getElementById("f-supplier").value, search: document.getElementById("f-search").value.trim() });
+				const grid = new Tabulator("#grid", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 50,
+					placeholder: "<%= i18n.__('catalog.stock.po.empty') %>",
+					ajaxURL: "/api/catalog/products/purchase-orders/list/",
+					ajaxConfig: { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" } },
+					ajaxContentType: "json",
+					ajaxParams: filters,
+					ajaxResponse: (u, p, r) => r.rows || [],
+					columns: [
+						{ title: "<%= i18n.__('catalog.stock.po.number') %>", field: "number", width: 170, formatter: (c) => `<a href="/catalog/stock/purchase-orders/${c.getRow().getData().id}/">${esc(c.getValue())}</a>` },
+						{ title: "<%= i18n.__('catalog.stock.po.status_col') %>", field: "status", width: 150, formatter: (c) => `<span class="badge rounded-0 ${STATUS_CLASS[c.getValue()] || ""}">${esc(statusName(c.getValue()))}</span>` },
+						{ title: "<%= i18n.__('catalog.stock.po.supplier') %>", field: "supplier", formatter: (c) => esc(c.getValue() || "—") },
+						{ title: "<%= i18n.__('catalog.stock.po.warehouse') %>", field: "warehouse", width: 170, formatter: (c) => esc(c.getValue()) },
+						{ title: "<%= i18n.__('catalog.stock.po.total') %>", field: "total", width: 150, hozAlign: "right", formatter: (c) => Number(c.getValue()).toFixed(2) + " " + esc(c.getRow().getData().currency || "") },
+						{ title: "<%= i18n.__('catalog.stock.po.received_col') %>", field: "qty_received", width: 140, hozAlign: "right", formatter: (c) => { const d = c.getRow().getData(); return `${Number(d.qty_received)} / ${Number(d.qty)}`; } },
+						{ title: "<%= i18n.__('catalog.stock.po.expected_date') %>", field: "expected_date", width: 140, formatter: (c) => { const v = c.getValue(); return v ? `<span class="${c.getRow().getData().overdue ? "text-danger fw-semibold" : ""}">${esc(String(v).slice(0, 10))}</span>` : "—"; } },
+						{ title: "<%= i18n.__('catalog.stock.po.date') %>", field: "date_add", width: 160, formatter: (c) => esc(new Date(c.getValue()).toLocaleString()) },
+						{ title: "", field: "id", width: 60, headerSort: false, hozAlign: "center", formatter: (c) => `<a class="text-primary" href="/catalog/stock/purchase-orders/${c.getValue()}/"><i class="fa-regular fa-pen-to-square"></i></a>` },
+					],
+				});
+				let timer;
+				document.getElementById("f-search").addEventListener("input", () => {
+					clearTimeout(timer);
+					timer = setTimeout(() => grid.setData(), 300);
+				});
+				["f-status", "f-supplier"].forEach((id) => document.getElementById(id).addEventListener("change", () => grid.setData()));
+			})();
+		</script>
+	</body>
+</html>

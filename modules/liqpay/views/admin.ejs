@@ -1,0 +1,299 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('modules.liqpay.title') %></title>
+		<%- include('../../../views/partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../views/partials/header'); %>
+
+		<!-- Breadcrumb -->
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('modules.liqpay.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item">
+									<a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('modules.liqpay.home') %></span></a>
+								</li>
+								<li class="list-inline-item">
+									<i class="fas fa-chevron-right"></i>
+									<a href="/modules/"><%= i18n.__('modules.liqpay.modules') %></a>
+								</li>
+								<li class="list-inline-item">
+									<i class="fas fa-chevron-right"></i>
+									<%= i18n.__('modules.liqpay.title') %>
+								</li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto">
+						<a href="/modules/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<!-- END Breadcrumb -->
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid pt-3 pb-5">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('modules.liqpay.help') %></div>
+				<div class="row g-3">
+					<div class="col-xl-8">
+						<div class="card rounded-0">
+							<div class="card-header text-bg-primary rounded-0 fw-semibold d-flex align-items-center">
+								<span class="me-auto"><%= i18n.__('modules.liqpay.accounts') %></span>
+								<% if (perms.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="btn-add"><i class="fa-solid fa-plus"></i> <%= i18n.__('modules.liqpay.add') %></button><% } %>
+							</div>
+							<div class="card-body p-0"><div id="acc-table"></div></div>
+						</div>
+					</div>
+					<div class="col-xl-4">
+						<div class="card rounded-0">
+							<div class="card-header text-bg-primary rounded-0 fw-semibold"><%= i18n.__('modules.liqpay.callback_label') %></div>
+							<div class="card-body">
+								<code class="user-select-all d-block text-break mb-2"><%= callback %></code>
+								<div class="form-text mt-0"><%= i18n.__('modules.liqpay.callback_help') %></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Акаунт -->
+		<div class="modal fade" id="acc-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-lg modal-dialog-centered">
+				<form class="modal-content rounded-0" id="acc-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('modules.liqpay.edit') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<input type="hidden" name="id" />
+						<div class="row g-3">
+							<div class="col-12"><label class="form-label"><%= i18n.__('modules.liqpay.name') %></label><input class="form-control rounded-0" name="name" required maxlength="128" /></div>
+							<div class="col-md-6">
+								<label class="form-label"><%= i18n.__('modules.liqpay.public_key') %></label>
+								<input class="form-control rounded-0" name="public_key" required maxlength="64" />
+							</div>
+							<div class="col-md-6">
+								<label class="form-label"><%= i18n.__('modules.liqpay.private_key') %></label>
+								<input type="password" class="form-control rounded-0" name="private_key" maxlength="128" autocomplete="new-password" />
+								<div class="form-text" id="f-key-keep"></div>
+							</div>
+							<div class="col-12"><div class="form-text mt-0"><%= i18n.__('modules.liqpay.keys_help') %></div></div>
+							<div class="col-12">
+								<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="status" id="f-status" checked /><label class="form-check-label" for="f-status"><%= i18n.__('modules.liqpay.status') %></label></div>
+								<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="is_default" id="f-default" /><label class="form-check-label" for="f-default"><%= i18n.__('modules.liqpay.is_default') %></label></div>
+							</div>
+							<div class="col-12">
+								<label class="form-label"><%= i18n.__('modules.liqpay.stores') %></label>
+								<div>
+									<% integrations.forEach(function (it) { %>
+									<div class="form-check form-check-inline"><input class="form-check-input f-int" type="checkbox" value="<%= it.id %>" id="f-int-<%= it.id %>" /><label class="form-check-label" for="f-int-<%= it.id %>"><%= it.name %></label></div>
+									<% }); %>
+								</div>
+								<div class="form-text"><%= i18n.__('modules.liqpay.stores_help') %></div>
+							</div>
+						</div>
+
+						<h6 class="mt-4 mb-2"><%= i18n.__('modules.liqpay.payment') %></h6>
+						<div class="row g-3">
+							<div class="col-md-6">
+								<label class="form-label"><%= i18n.__('modules.liqpay.action') %></label>
+								<div class="btn-group w-100" role="group">
+									<input type="radio" class="btn-check" name="action" id="f-a-pay" value="pay" checked />
+									<label class="btn btn-outline-primary rounded-0" for="f-a-pay"><%= i18n.__('modules.liqpay.action_pay') %></label>
+									<input type="radio" class="btn-check" name="action" id="f-a-hold" value="hold" />
+									<label class="btn btn-outline-primary rounded-0" for="f-a-hold"><%= i18n.__('modules.liqpay.action_hold') %></label>
+								</div>
+								<div class="form-text"><%= i18n.__('modules.liqpay.action_help') %></div>
+							</div>
+							<div class="col-md-3"><label class="form-label"><%= i18n.__('modules.liqpay.validity') %></label><input type="number" min="1" max="720" step="1" class="form-control rounded-0" name="validity_hours" /></div>
+							<div class="col-md-3">
+								<label class="form-label"><%= i18n.__('modules.liqpay.language') %></label>
+								<select class="form-select rounded-0" name="language"><option value="uk"><%= i18n.__('modules.liqpay.lang_uk') %></option><option value="en"><%= i18n.__('modules.liqpay.lang_en') %></option></select>
+							</div>
+							<div class="col-12"><label class="form-label"><%= i18n.__('modules.liqpay.description') %></label><input class="form-control rounded-0" name="description" maxlength="280" /><div class="form-text"><%= i18n.__('modules.liqpay.description_help') %></div></div>
+							<div class="col-12"><label class="form-label"><%= i18n.__('modules.liqpay.result_url') %></label><input type="url" class="form-control rounded-0" name="result_url" maxlength="500" placeholder="https://" /><div class="form-text"><%= i18n.__('modules.liqpay.result_url_help') %></div></div>
+						</div>
+
+						<h6 class="mt-4 mb-2"><%= i18n.__('modules.liqpay.statuses') %></h6>
+						<div class="row g-3">
+							<% ['status_paid', 'status_hold', 'status_refunded'].forEach(function (k) { %>
+							<div class="col-md-4"><label class="form-label"><%= i18n.__('modules.liqpay.' + k) %></label><select class="form-select rounded-0" name="<%= k %>"><option value=""><%= i18n.__('modules.liqpay.no_change') %></option><% statuses.forEach(function (s) { %><option value="<%= s.id %>"><%= s.name %></option><% }); %></select></div>
+							<% }); %>
+							<div class="col-12"><div class="form-text mt-0"><%= i18n.__('modules.liqpay.statuses_help') %></div></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-outline-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('modules.liqpay.cancel') %></button>
+						<% if (perms.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('modules.liqpay.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../../views/partials/footer'); %>
+		<%- include('../../../views/partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const INTEGRATIONS = <%- JSON.stringify(integrations).replace(/</g, '\\u003c') %>;
+				const EDIT = <%- perms.edit ? 'true' : 'false' %>;
+				const B = "/api/module/liqpay";
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+				async function api(path, body) {
+					const res = await fetch(B + path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					let j = {};
+					try {
+						j = await res.json();
+					} catch (e) {}
+					if (!res.ok || !j.ok) throw new Error(j.error || "<%= i18n.__('modules.liqpay.error') %>");
+					return j;
+				}
+
+				const intName = (id) => (INTEGRATIONS.find((i) => i.id === id) || {}).name || "#" + id;
+				const table = new Tabulator("#acc-table", {
+					layout: "fitColumns",
+					movableColumns: false,
+					placeholder: "<%= i18n.__('modules.liqpay.none') %>",
+					data: [],
+					columns: [
+						{
+							title: "<%= i18n.__('modules.liqpay.name') %>",
+							field: "name",
+							minWidth: 200,
+							formatter: (c) => {
+								const a = c.getRow().getData();
+								return "<b>" + esc(a.name) + "</b>" +
+									(a.is_default ? ' <span class="badge text-bg-primary rounded-0"><%= i18n.__('modules.liqpay.is_default') %></span>' : "") +
+									(a.sandbox ? ' <span class="badge text-bg-warning rounded-0"><%= i18n.__('modules.liqpay.sandbox') %></span>' : "") +
+									(a.status ? "" : ' <span class="badge text-bg-secondary rounded-0"><%= i18n.__('modules.liqpay.inactive') %></span>');
+							},
+						},
+						{ title: "<%= i18n.__('modules.liqpay.public_key') %>", field: "public_key", minWidth: 180 },
+						{ title: "<%= i18n.__('modules.liqpay.action') %>", field: "settings", width: 140, formatter: (c) => esc(c.getValue().action === "hold" ? "<%= i18n.__('modules.liqpay.action_hold') %>" : "<%= i18n.__('modules.liqpay.action_pay') %>") },
+						{ title: "<%= i18n.__('modules.liqpay.stores') %>", field: "integrations", minWidth: 160, formatter: (c) => (c.getValue().length ? c.getValue().map((id) => esc(intName(id))).join(", ") : '<span class="text-muted">—</span>') },
+						{
+							title: "",
+							field: "id",
+							width: 130,
+							headerSort: false,
+							hozAlign: "right",
+							formatter: () =>
+								'<button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-act="check" title="<%= i18n.__('modules.liqpay.check') %>"><i class="fa-solid fa-plug-circle-check"></i></button> ' +
+								'<button type="button" class="btn btn-sm btn-outline-secondary rounded-0" data-act="edit" title="<%= i18n.__('modules.liqpay.edit') %>"><i class="fa-solid fa-pen"></i></button> ' +
+								(EDIT ? '<button type="button" class="btn btn-sm btn-outline-danger rounded-0" data-act="del" title="<%= i18n.__('modules.liqpay.delete') %>"><i class="fa-solid fa-trash"></i></button>' : ""),
+							cellClick: async (e, cell) => {
+								const b = e.target.closest("[data-act]");
+								if (!b) return;
+								const a = cell.getRow().getData();
+								if (b.dataset.act === "edit") return openForm(a);
+								if (b.dataset.act === "check") {
+									b.disabled = true;
+									try {
+										await api("/accounts/" + a.id + "/check/");
+										notyf.success("<%= i18n.__('modules.liqpay.check_ok') %>");
+									} catch (err) {
+										notyf.error(err.message);
+									} finally {
+										b.disabled = false;
+									}
+									return;
+								}
+								if (b.dataset.act === "del") {
+									if (!(await gcDialog.confirm("<%= i18n.__('modules.liqpay.delete_q') %>".replace("%s", a.name)))) return;
+									try {
+										const r = await api("/accounts/" + a.id + "/delete/");
+										notyf.success(r.disabled ? "<%= i18n.__('modules.liqpay.disabled_used') %>" : "<%= i18n.__('modules.liqpay.deleted') %>");
+										load();
+									} catch (err) {
+										notyf.error(err.message);
+									}
+								}
+							},
+						},
+					],
+				});
+
+				async function load() {
+					try {
+						table.setData((await api("/accounts/")).rows);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+
+				const form = $("acc-form");
+				const modal = new bootstrap.Modal($("acc-modal"));
+				function openForm(a) {
+					const s = (a && a.settings) || {};
+					form.reset();
+					form.id.value = a ? a.id : "";
+					form.name.value = a ? a.name : "";
+					form.public_key.value = a ? a.public_key : "";
+					form.private_key.value = "";
+					form.private_key.required = !a;
+					$("f-key-keep").textContent = a && a.private_key ? "<%= i18n.__('modules.liqpay.key_keep') %>".replace("%s", a.private_key) : "";
+					form.status.checked = a ? !!a.status : true;
+					form.is_default.checked = a ? !!a.is_default : false;
+					form.querySelectorAll(".f-int").forEach((el) => (el.checked = !!(a && a.integrations.includes(Number(el.value)))));
+					(form.querySelector('[name="action"][value="' + (s.action || "pay") + '"]') || {}).checked = true;
+					form.validity_hours.value = s.validity_hours || 24;
+					form.language.value = s.language || "uk";
+					form.description.value = s.description || "<%= i18n.__('modules.liqpay.description_default') %>";
+					form.result_url.value = s.result_url || "";
+					["status_paid", "status_hold", "status_refunded"].forEach((k) => (form[k].value = s[k] || ""));
+					modal.show();
+				}
+				if ($("btn-add")) $("btn-add").addEventListener("click", () => openForm(null));
+
+				form.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const btn = form.querySelector('button[type="submit"]');
+					if (!btn) return;
+					btn.disabled = true;
+					try {
+						await api("/accounts/save/", {
+							id: form.id.value || null,
+							name: form.name.value,
+							public_key: form.public_key.value,
+							private_key: form.private_key.value,
+							status: form.status.checked,
+							is_default: form.is_default.checked,
+							integrations: [...form.querySelectorAll(".f-int:checked")].map((el) => Number(el.value)),
+							settings: {
+								action: (form.querySelector('[name="action"]:checked') || {}).value,
+								validity_hours: Number(form.validity_hours.value),
+								language: form.language.value,
+								description: form.description.value,
+								result_url: form.result_url.value,
+								status_paid: form.status_paid.value || null,
+								status_hold: form.status_hold.value || null,
+								status_refunded: form.status_refunded.value || null,
+							},
+						});
+						modal.hide();
+						notyf.success("<%= i18n.__('modules.liqpay.saved') %>");
+						load();
+					} catch (err) {
+						notyf.error(err.message);
+					} finally {
+						btn.disabled = false;
+					}
+				});
+
+				load();
+			})();
+		</script>
+	</body>
+</html>

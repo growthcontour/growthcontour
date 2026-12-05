@@ -1,0 +1,352 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('documents.settings.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<style>
+			.doc-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; tab-size: 2; white-space: pre; }
+			.doc-frame { width: 100%; height: 900px; border: 1px solid #dee2e6; background: #fff; }
+			.brand-img { height: 120px; border: 1px dashed #ced4da; display: flex; align-items: center; justify-content: center; background: #fff; }
+			.brand-img img { max-height: 110px; max-width: 100%; }
+			.vars code { white-space: nowrap; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<span><%= i18n.__('documents.settings.title') %></span>
+				<div>
+					<ul class="list-inline mb-0">
+						<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('documents.settings.home') %></span></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('documents.settings.title') %></li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('documents.settings.help') %> <a href="/catalog/settings/"><%= i18n.__('documents.settings.seller_link') %></a></div>
+			<div class="alert alert-warning rounded-0 py-2 small d-none" id="pdf-off"><%= i18n.__('documents.ui.no_pdf') %></div>
+
+			<ul class="nav nav-tabs mb-3" role="tablist">
+				<li class="nav-item"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-templates" type="button"><%= i18n.__('documents.settings.t_templates') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-numbering" type="button"><%= i18n.__('documents.settings.t_numbering') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-brand" type="button"><%= i18n.__('documents.settings.t_brand') %></button></li>
+			</ul>
+
+			<div class="tab-content">
+				<!-- ═══ Шаблони ═══ -->
+				<div class="tab-pane fade show active" id="t-templates">
+					<div class="row g-3">
+						<div class="col-xl-6">
+							<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+								<div class="btn-group btn-group-sm" role="group" id="tpl-types">
+									<% types.forEach((tp, i) => { %><button type="button" class="btn btn-outline-primary rounded-0<%= i === 0 ? ' active' : '' %>" data-type="<%= tp %>"><%= i18n.__('documents.types.' + tp) %></button><% }) %>
+								</div>
+								<span class="badge rounded-0" id="tpl-state"></span>
+							</div>
+							<label class="form-label small mb-1" for="tpl-html"><%= i18n.__('documents.settings.html') %></label>
+							<textarea class="form-control rounded-0 doc-code" id="tpl-html" rows="24" spellcheck="false" <%= perm.edit ? '' : 'readonly' %>></textarea>
+							<div class="invalid-feedback d-block" id="tpl-error"></div>
+							<details class="mt-2">
+								<summary class="small"><%= i18n.__('documents.settings.css') %></summary>
+								<textarea class="form-control rounded-0 doc-code mt-1" id="tpl-css" rows="12" spellcheck="false" <%= perm.edit ? '' : 'readonly' %>></textarea>
+							</details>
+							<div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+								<div class="input-group input-group-sm" style="width: 230px">
+									<span class="input-group-text rounded-0"><%= i18n.__('documents.settings.order_id') %></span>
+									<input type="number" min="1" class="form-control rounded-0" id="tpl-order" placeholder="<%= i18n.__('documents.settings.order_last') %>" />
+								</div>
+								<button type="button" class="btn btn-sm btn-outline-secondary rounded-0" id="tpl-preview"><i class="fa-solid fa-eye"></i> <%= i18n.__('documents.settings.preview') %></button>
+								<% if (perm.edit) { %>
+								<button type="button" class="btn btn-sm btn-primary rounded-0" id="tpl-save"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('documents.settings.save') %></button>
+								<button type="button" class="btn btn-sm btn-outline-danger rounded-0 ms-auto" id="tpl-reset"><i class="fa-solid fa-rotate-left"></i> <%= i18n.__('documents.settings.reset') %></button>
+								<% } %>
+							</div>
+
+							<details class="mt-3 vars">
+								<summary class="small fw-semibold"><%= i18n.__('documents.settings.vars') %></summary>
+								<div class="small mt-2">
+									<p class="mb-2"><%= i18n.__('documents.settings.syntax') %></p>
+									<table class="table table-sm table-bordered small">
+										<tbody>
+											<tr><td><code>{{ doc.title }}</code> <code>{{ doc.number }}</code> <code>{{ doc.date | date }}</code> <code>{{ doc.valid_to | date }}</code></td><td><%= i18n.__('documents.settings.v_doc') %></td></tr>
+											<tr><td><code>{{ doc.total | money }}</code> <code>{{ doc.discount | money }}</code> <code>{{ doc.tax | money }}</code> <code>{{ doc.currency }}</code> <code>{{ doc.count }}</code> <code>{{ doc.goods_qty | qty }}</code> <code>{{ doc.words }}</code></td><td><%= i18n.__('documents.settings.v_sums') %></td></tr>
+											<tr><td><code>{{ seller.name }}</code> <code>{{ seller.code }}</code> <code>{{ seller.address }}</code> <code>{{ seller.phone }}</code> <code>{{ seller.iban }}</code> <code>{{ seller.bank }}</code> <code>{{ seller.signer }}</code> <code>{{ seller.note | nl2br }}</code> <code>{{ seller.vat_payer }}</code></td><td><%= i18n.__('documents.settings.v_seller') %></td></tr>
+											<tr><td><code>{{ seller.logo }}</code> <code>{{ seller.signature }}</code> <code>{{ seller.stamp }}</code></td><td><%= i18n.__('documents.settings.v_brand') %></td></tr>
+											<tr><td><code>{{ buyer.name }}</code> <code>{{ buyer.phone }}</code> <code>{{ buyer.email }}</code> <code>{{ buyer.address }}</code></td><td><%= i18n.__('documents.settings.v_buyer') %></td></tr>
+											<tr><td><code>{{ order.reference }}</code> <code>{{ order.external_number }}</code> <code>{{ order.payment }}</code> <code>{{ order.delivery }}</code> <code>{{ order.comment }}</code> <code>{{ order.date | date }}</code></td><td><%= i18n.__('documents.settings.v_order') %></td></tr>
+											<tr><td><code>{{# items }} {{ @n }} {{ name }} {{ sku }} {{ qty | qty }} {{ price | money }} {{ total | money }} {{/ items }}</code></td><td><%= i18n.__('documents.settings.v_items') %></td></tr>
+											<tr><td><code>{{# goods }} … {{/ goods }}</code></td><td><%= i18n.__('documents.settings.v_goods') %></td></tr>
+											<tr><td><code>{{ deal.title }}</code> <code>{{ deal.number }}</code> <code>{{ deal.description | nl2br }}</code> <code>{{ buyer.code }}</code> <code>{{ buyer.contact }}</code></td><td><%= i18n.__('documents.settings.v_deal') %></td></tr>
+											<tr><td><code>{{ fields.my_field }}</code></td><td><%= i18n.__('documents.settings.v_fields') %></td></tr>
+											<tr><td><code>{{ t.total }}</code></td><td><%= i18n.__('documents.settings.v_labels') %></td></tr>
+										</tbody>
+									</table>
+								</div>
+							</details>
+						</div>
+						<div class="col-xl-6">
+							<iframe class="doc-frame" id="tpl-frame" sandbox="" title="<%= i18n.__('documents.settings.preview') %>"></iframe>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ Нумерація ═══ -->
+				<div class="tab-pane fade" id="t-numbering">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('documents.settings.num_help') %></div>
+					<div class="table-responsive">
+						<table class="table table-sm table-bordered align-middle">
+							<thead>
+								<tr>
+									<th><%= i18n.__('documents.settings.num_type') %></th>
+									<th style="min-width: 220px"><%= i18n.__('documents.settings.num_pattern') %></th>
+									<th><%= i18n.__('documents.settings.num_reset') %></th>
+									<th style="width: 140px"><%= i18n.__('documents.settings.num_next') %></th>
+									<th><%= i18n.__('documents.settings.num_example') %></th>
+								</tr>
+							</thead>
+							<tbody id="num-rows"></tbody>
+						</table>
+					</div>
+					<div class="form-text mb-2"><%= i18n.__('documents.settings.num_next_help') %></div>
+					<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="num-save"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('documents.settings.save') %></button><% } %>
+				</div>
+
+				<!-- ═══ Оформлення ═══ -->
+				<div class="tab-pane fade" id="t-brand">
+					<div class="form-text mt-0 mb-3"><%= i18n.__('documents.settings.brand_help') %></div>
+					<div class="row g-3">
+						<% ['logo', 'signature', 'stamp'].forEach((k) => { %>
+						<div class="col-md-4">
+							<div class="card rounded-0 h-100">
+								<div class="card-header text-bg-primary rounded-0 py-2 fw-semibold"><%= i18n.__('documents.settings.brand_' + k) %></div>
+								<div class="card-body">
+									<div class="brand-img mb-2" data-brand-preview="<%= k %>"><span class="text-muted small"><%= i18n.__('documents.settings.brand_none') %></span></div>
+									<% if (perm.edit) { %>
+									<input type="file" class="form-control form-control-sm rounded-0" accept="image/png,image/jpeg,image/webp" data-brand-file="<%= k %>" />
+									<button type="button" class="btn btn-sm btn-link text-danger px-0" data-brand-clear="<%= k %>"><%= i18n.__('documents.settings.brand_remove') %></button>
+									<% } %>
+								</div>
+							</div>
+						</div>
+						<% }) %>
+					</div>
+					<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mt-3" id="brand-save"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('documents.settings.save') %></button><% } %>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script>
+			(function () {
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const typeName = (t) => ({ invoice: <%- JSON.stringify(i18n.__('documents.types.invoice')) %>, delivery: <%- JSON.stringify(i18n.__('documents.types.delivery')) %>, act: <%- JSON.stringify(i18n.__('documents.types.act')) %>, packing: <%- JSON.stringify(i18n.__('documents.types.packing')) %>, quote: <%- JSON.stringify(i18n.__('documents.types.quote')) %>, contract: <%- JSON.stringify(i18n.__('documents.types.contract')) %> })[t] || t;
+				const MAX_IMAGE = 400 * 1024;
+				let DATA = null;
+				let TYPE = <%- JSON.stringify(types[0]) %>;
+				const drafts = {};
+
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || <%- JSON.stringify(i18n.__('documents.e.server')) %>);
+					return d;
+				}
+
+				/* ─── Шаблони ─── */
+				function current() {
+					return drafts[TYPE] || { html: DATA.templates[TYPE].html, css: DATA.templates[TYPE].css };
+				}
+				function showType() {
+					const c = current();
+					$("tpl-html").value = c.html;
+					$("tpl-css").value = c.css;
+					const custom = DATA.templates[TYPE].custom;
+					const st = $("tpl-state");
+					st.className = "badge rounded-0 " + (custom ? "text-bg-primary" : "text-bg-secondary");
+					st.textContent = custom ? <%- JSON.stringify(i18n.__('documents.settings.custom')) %> : <%- JSON.stringify(i18n.__('documents.settings.standard')) %>;
+					document.querySelectorAll("#tpl-types [data-type]").forEach((b) => b.classList.toggle("active", b.dataset.type === TYPE));
+					$("tpl-error").textContent = "";
+					preview();
+				}
+				function keepDraft() {
+					drafts[TYPE] = { html: $("tpl-html").value, css: $("tpl-css").value };
+				}
+				let pv = 0;
+				async function preview() {
+					const n = ++pv;
+					try {
+						const d = await post("/api/settings/documents/template/preview/", { type: TYPE, html: $("tpl-html").value, css: $("tpl-css").value, id_order: $("tpl-order").value });
+						if (n !== pv) return;
+						$("tpl-error").textContent = "";
+						$("tpl-frame").srcdoc = d.html;
+					} catch (e) {
+						if (n === pv) $("tpl-error").textContent = e.message;
+					}
+				}
+
+				$("tpl-types").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-type]");
+					if (!b || b.dataset.type === TYPE) return;
+					keepDraft();
+					TYPE = b.dataset.type;
+					showType();
+				});
+				$("tpl-preview").addEventListener("click", preview);
+				let timer = null;
+				["tpl-html", "tpl-css"].forEach((id) =>
+					$(id).addEventListener("input", () => {
+						keepDraft();
+						clearTimeout(timer);
+						timer = setTimeout(preview, 700);
+					})
+				);
+				// Tab у редакторі — відступ, а не перехід до наступного поля
+				["tpl-html", "tpl-css"].forEach((id) =>
+					$(id).addEventListener("keydown", (e) => {
+						if (e.key !== "Tab" || e.target.readOnly) return;
+						e.preventDefault();
+						const t = e.target;
+						const s = t.selectionStart;
+						t.setRangeText("\t", s, t.selectionEnd, "end");
+						t.dispatchEvent(new Event("input"));
+					})
+				);
+				if ($("tpl-save"))
+					$("tpl-save").addEventListener("click", async () => {
+						try {
+							const d = await post("/api/settings/documents/template/save/", { type: TYPE, html: $("tpl-html").value, css: $("tpl-css").value });
+							DATA.templates = d.templates;
+							delete drafts[TYPE];
+							showType();
+							gcDialog.success(<%- JSON.stringify(i18n.__('documents.settings.saved')) %>);
+						} catch (e) {
+							$("tpl-error").textContent = e.message;
+							gcDialog.alert(e.message);
+						}
+					});
+				if ($("tpl-reset"))
+					$("tpl-reset").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm(<%- JSON.stringify(i18n.__('documents.settings.reset_q')) %>.replace("%s", typeName(TYPE)), { danger: true }))) return;
+						try {
+							const d = await post("/api/settings/documents/template/reset/", { type: TYPE });
+							DATA.templates = d.templates;
+							delete drafts[TYPE];
+							showType();
+						} catch (e) {
+							gcDialog.alert(e.message);
+						}
+					});
+
+				/* ─── Нумерація ─── */
+				const RESETS = { never: <%- JSON.stringify(i18n.__('documents.settings.reset_never')) %>, year: <%- JSON.stringify(i18n.__('documents.settings.reset_year')) %>, month: <%- JSON.stringify(i18n.__('documents.settings.reset_month')) %> };
+				function example(pattern, next) {
+					const d = new Date();
+					const p = (v, k) => String(v).padStart(k, "0");
+					return String(pattern || "")
+						.replace(/\{YYYY\}/g, d.getFullYear())
+						.replace(/\{YY\}/g, p(d.getFullYear() % 100, 2))
+						.replace(/\{MM\}/g, p(d.getMonth() + 1, 2))
+						.replace(/\{DD\}/g, p(d.getDate(), 2))
+						.replace(/\{N(?::(\d{1,2}))?\}/g, (m, k) => p(Number(next) || 1, Math.min(12, Number(k) || 1)))
+						.replace(/\{ORDER\}/g, "1001")
+						.replace(/\{ID\}/g, "1001");
+				}
+				function renderNumbering() {
+					const ro = <%= perm.edit ? 'false' : 'true' %>;
+					$("num-rows").innerHTML = DATA.numbering
+						.map(
+							(r) => `<tr data-num="${esc(r.type)}">
+							<td class="fw-semibold">${esc(typeName(r.type))}</td>
+							<td><input type="text" class="form-control form-control-sm rounded-0" maxlength="64" data-f="pattern" value="${esc(r.pattern)}" ${ro ? "readonly" : ""}></td>
+							<td><select class="form-select form-select-sm rounded-0" data-f="reset" ${ro ? "disabled" : ""}>${Object.keys(RESETS).map((k) => `<option value="${k}"${k === r.reset ? " selected" : ""}>${esc(RESETS[k])}</option>`).join("")}</select></td>
+							<td><input type="number" min="1" class="form-control form-control-sm rounded-0" data-f="next" value="${Number(r.next) || 1}" ${ro ? "readonly" : ""}></td>
+							<td><code data-example>${esc(example(r.pattern, r.next))}</code></td>
+						</tr>`
+						)
+						.join("");
+				}
+				$("num-rows").addEventListener("input", (e) => {
+					const tr = e.target.closest("[data-num]");
+					if (tr) tr.querySelector("[data-example]").textContent = example(tr.querySelector('[data-f="pattern"]').value, tr.querySelector('[data-f="next"]').value);
+				});
+				if ($("num-save"))
+					$("num-save").addEventListener("click", async () => {
+						const rows = [...document.querySelectorAll("#num-rows [data-num]")].map((tr) => ({
+							type: tr.dataset.num,
+							pattern: tr.querySelector('[data-f="pattern"]').value,
+							reset: tr.querySelector('[data-f="reset"]').value,
+							next: tr.querySelector('[data-f="next"]').value,
+						}));
+						try {
+							const d = await post("/api/settings/documents/numbering/save/", { rows });
+							DATA.numbering = d.numbering;
+							renderNumbering();
+							gcDialog.success(<%- JSON.stringify(i18n.__('documents.settings.saved')) %>);
+						} catch (e) {
+							gcDialog.alert(e.message);
+						}
+					});
+
+				/* ─── Оформлення ─── */
+				const brand = {};
+				function renderBrand() {
+					["logo", "signature", "stamp"].forEach((k) => {
+						const box = document.querySelector(`[data-brand-preview="${k}"]`);
+						const v = k in brand ? brand[k] : DATA.brand[k] || "";
+						box.innerHTML = v ? `<img src="${esc(v)}" alt="">` : `<span class="text-muted small">${esc(<%- JSON.stringify(i18n.__('documents.settings.brand_none')) %>)}</span>`;
+					});
+				}
+				document.addEventListener("change", (e) => {
+					const inp = e.target.closest("[data-brand-file]");
+					if (!inp || !inp.files[0]) return;
+					const f = inp.files[0];
+					if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return gcDialog.alert(<%- JSON.stringify(i18n.__('documents.e.image_type')) %>);
+					if (f.size > MAX_IMAGE) return gcDialog.alert(<%- JSON.stringify(i18n.__('documents.e.image_size', { kb: 400 })) %>);
+					const r = new FileReader();
+					r.onload = () => {
+						brand[inp.dataset.brandFile] = r.result;
+						renderBrand();
+					};
+					r.readAsDataURL(f);
+				});
+				document.addEventListener("click", (e) => {
+					const b = e.target.closest("[data-brand-clear]");
+					if (!b) return;
+					brand[b.dataset.brandClear] = "";
+					const inp = document.querySelector(`[data-brand-file="${b.dataset.brandClear}"]`);
+					if (inp) inp.value = "";
+					renderBrand();
+				});
+				if ($("brand-save"))
+					$("brand-save").addEventListener("click", async () => {
+						try {
+							const d = await post("/api/settings/documents/brand/save/", brand);
+							DATA.brand = d.brand;
+							Object.keys(brand).forEach((k) => delete brand[k]);
+							renderBrand();
+							preview();
+							gcDialog.success(<%- JSON.stringify(i18n.__('documents.settings.saved')) %>);
+						} catch (e) {
+							gcDialog.alert(e.message);
+						}
+					});
+
+				post("/api/settings/documents/data/")
+					.then((d) => {
+						DATA = d;
+						$("pdf-off").classList.toggle("d-none", !!d.pdf);
+						showType();
+						renderNumbering();
+						renderBrand();
+					})
+					.catch((e) => gcDialog.alert(e.message));
+			})();
+		</script>
+	</body>
+</html>
