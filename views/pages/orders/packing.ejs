@@ -1,0 +1,193 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('orders.packing.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<style>
+			#pk-items td, #pk-items th { border: 1px solid var(--bs-border-color); white-space: normal; }
+			#pk-items tr.ok td { background: rgba(25, 135, 84, 0.12); }
+			#pk-items tr.part td { background: rgba(255, 193, 7, 0.15); }
+			.pk-big { font-size: 1.1rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('orders.packing.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('orders.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/orders/"><%= i18n.__('orders.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('orders.packing.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/orders/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('orders.packing.help') %></div>
+				<div class="row g-2 mb-3">
+					<div class="col-md-4"><div class="input-group"><span class="input-group-text rounded-0"><i class="fa-solid fa-receipt"></i></span><input type="text" class="form-control rounded-0 pk-big" id="pk-order" autocomplete="off" placeholder="<%= i18n.__('orders.packing.scan_order') %>" autofocus /></div></div>
+					<div class="col-md-4"><div class="input-group"><span class="input-group-text rounded-0"><i class="fa-solid fa-barcode"></i></span><input type="text" class="form-control rounded-0 pk-big" id="pk-item" autocomplete="off" placeholder="<%= i18n.__('orders.packing.scan_item') %>" disabled /></div></div>
+					<div class="col-md-4"><div class="input-group"><span class="input-group-text rounded-0"><%= i18n.__('orders.packing.status_after') %></span><select class="form-select rounded-0" id="pk-status"><option value=""><%= i18n.__('orders.packing.no_change') %></option></select></div></div>
+				</div>
+
+				<div class="card rounded-0 d-none" id="pk-card">
+					<div class="card-header text-bg-primary rounded-0 d-flex flex-wrap gap-2 align-items-center">
+						<b class="me-auto pk-big" id="pk-title"></b>
+						<span class="badge rounded-0 text-bg-danger d-none" id="pk-canceled"><%= i18n.__('orders.packing.canceled') %></span>
+						<span class="badge rounded-0 text-bg-info d-none" id="pk-packed"></span>
+						<a class="btn btn-sm btn-outline-secondary rounded-0" id="pk-open" target="_blank"><%= i18n.__('orders.packing.open') %></a>
+					</div>
+					<div class="card-body p-0">
+						<table class="table table-sm mb-0" id="pk-items">
+							<thead><tr><th><%= i18n.__('orders.packing.product') %></th><th style="width:180px"><%= i18n.__('orders.packing.sku') %></th><th class="text-end" style="width:110px"><%= i18n.__('orders.packing.need') %></th><th class="text-end" style="width:130px"><%= i18n.__('orders.packing.scanned') %></th></tr></thead>
+							<tbody></tbody>
+						</table>
+					</div>
+					<% if (perms.edit) { %>
+					<div class="card-footer d-flex gap-2">
+						<button type="button" class="btn btn-success rounded-0" id="pk-done"><i class="fa-solid fa-box me-1"></i><%= i18n.__('orders.packing.done') %></button>
+						<button type="button" class="btn btn-outline-secondary rounded-0" id="pk-next"><%= i18n.__('orders.packing.next') %></button>
+					</div>
+					<% } %>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('orders.packing')).replace(/</g, '\\u003c') %>;
+				const notyf = new Notyf({ duration: 3500, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				let cur = null; // { order, items: [{…, got}] }
+
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || j.message || "Error");
+					return j;
+				}
+				// Короткий звук: успіх / помилка (без файлів)
+				function beep(ok) {
+					try {
+						const ctx = new (window.AudioContext || window.webkitAudioContext)();
+						const o = ctx.createOscillator();
+						o.frequency.value = ok ? 880 : 220;
+						o.connect(ctx.destination);
+						o.start();
+						setTimeout(() => (o.stop(), ctx.close()), ok ? 90 : 300);
+					} catch (e) {}
+				}
+
+				// Статус після збирання: запам'ятовується в браузері
+				post("/api/orders/list-filters/", {})
+					.then((d) => {
+						const sel = $("pk-status");
+						(d.statuses || []).forEach((s) => sel.add(new Option(s.name, s.id)));
+						try {
+							sel.value = localStorage.getItem("gc.packing.status") || "";
+						} catch (e) {}
+					})
+					.catch(() => {});
+				$("pk-status").addEventListener("change", () => {
+					try {
+						localStorage.setItem("gc.packing.status", $("pk-status").value);
+					} catch (e) {}
+				});
+
+				function render() {
+					const o = cur.order;
+					$("pk-card").classList.remove("d-none");
+					$("pk-title").textContent = (o.reference || "#" + o.id) + (o.client ? " · " + o.client : "") + (o.status ? " · " + o.status : "");
+					$("pk-canceled").classList.toggle("d-none", !o.canceled);
+					$("pk-packed").classList.toggle("d-none", !o.packed_at);
+					$("pk-packed").textContent = o.packed_at ? L.packed_at + ": " + new Date(o.packed_at).toLocaleString() : "";
+					$("pk-open").href = "/orders/" + o.id + "/";
+					$("pk-items").querySelector("tbody").innerHTML = cur.items
+						.map((i) => '<tr class="' + (i.got >= i.qty ? "ok" : i.got > 0 ? "part" : "") + '"><td>' + esc(i.name) + "</td><td>" + esc(i.sku) + '</td><td class="text-end">' + i.qty + '</td><td class="text-end"><b>' + i.got + "</b></td></tr>")
+						.join("");
+				}
+
+				$("pk-order").addEventListener("keydown", async (e) => {
+					if (e.key !== "Enter") return;
+					e.preventDefault();
+					const q = $("pk-order").value.trim();
+					if (!q) return;
+					try {
+						const d = await post("/api/orders/packing/find/", { q });
+						cur = { order: d.order, items: d.items.map((i) => ({ ...i, got: 0 })) };
+						render();
+						if (d.order.canceled) beep(false);
+						$("pk-item").disabled = false;
+						$("pk-item").focus();
+					} catch (err) {
+						beep(false);
+						notyf.error(err.message);
+						$("pk-order").select();
+					}
+				});
+
+				$("pk-item").addEventListener("keydown", (e) => {
+					if (e.key !== "Enter" || !cur) return;
+					e.preventDefault();
+					const code = $("pk-item").value.trim();
+					$("pk-item").value = "";
+					if (!code) return;
+					const low = code.toLowerCase();
+					const match = cur.items.filter((i) => i.codes.some((c) => c.toLowerCase() === low));
+					if (!match.length) {
+						beep(false);
+						return notyf.error(L.extra.replace("%s", code));
+					}
+					const it = match.find((i) => i.got < i.qty);
+					if (!it) {
+						beep(false);
+						return notyf.error(L.too_many.replace("%s", match[0].name));
+					}
+					it.got++;
+					beep(true);
+					render();
+				});
+
+				function reset() {
+					cur = null;
+					$("pk-card").classList.add("d-none");
+					$("pk-item").disabled = true;
+					$("pk-order").value = "";
+					$("pk-order").focus();
+				}
+				if ($("pk-next")) $("pk-next").addEventListener("click", reset);
+				if ($("pk-done"))
+					$("pk-done").addEventListener("click", async function () {
+						if (!cur) return;
+						const full = cur.items.every((i) => i.got >= i.qty);
+						if (!full && !(await gcDialog.confirm(L.not_all))) return;
+						this.disabled = true;
+						try {
+							await post("/api/orders/packing/" + cur.order.id + "/done/", { id_status: $("pk-status").value || null, forced: !full, scanned: cur.items.map((i) => ({ id: i.id, qty: i.got })) });
+							notyf.success(L.done_ok);
+							reset();
+						} catch (err) {
+							notyf.error(err.message);
+						} finally {
+							this.disabled = false;
+						}
+					});
+			})();
+		</script>
+	</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('documents.registry.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('documents.registry.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('documents.settings.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/orders/"><%= i18n.__('documents.registry.orders') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('documents.registry.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto">
+						<a href="#" class="btn btn-outline-primary rounded-0" id="doc-export"><i class="fa-solid fa-file-csv"></i> <%= i18n.__('documents.registry.export') %></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="card border-primary rounded-0">
+				<div class="card-header text-bg-primary rounded-0">
+					<div class="row g-2 align-items-center">
+						<div class="col-md-3"><input type="search" class="form-control form-control-sm rounded-0" id="f-q" placeholder="<%= i18n.__('documents.registry.search') %>" /></div>
+						<div class="col-md-2">
+							<select class="form-select form-select-sm rounded-0" id="f-type">
+								<option value=""><%= i18n.__('documents.registry.all_types') %></option>
+								<% types.forEach((t) => { %><option value="<%= t %>"><%= i18n.__('documents.types.' + t) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2">
+							<select class="form-select form-select-sm rounded-0" id="f-status">
+								<option value="issued"><%= i18n.__('documents.registry.s_issued') %></option>
+								<option value="void"><%= i18n.__('documents.registry.s_void') %></option>
+								<option value=""><%= i18n.__('documents.registry.all_statuses') %></option>
+							</select>
+						</div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><span class="input-group-text rounded-0"><%= i18n.__('documents.registry.from') %></span><input type="date" class="form-control rounded-0" id="f-from" /></div></div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><span class="input-group-text rounded-0"><%= i18n.__('documents.registry.to') %></span><input type="date" class="form-control rounded-0" id="f-to" /></div></div>
+					</div>
+				</div>
+				<div class="card-body p-0"><div id="doc-table"></div></div>
+				<div class="card-footer small" id="doc-sums"></div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const MONEY = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const day = (v) => {
+					const d = new Date(String(v).slice(0, 10) + "T00:00:00");
+					return isNaN(d) ? esc(v) : d.toLocaleDateString(LOCALE);
+				};
+				const typeName = (t) => ({ invoice: <%- JSON.stringify(i18n.__('documents.types.invoice')) %>, delivery: <%- JSON.stringify(i18n.__('documents.types.delivery')) %>, act: <%- JSON.stringify(i18n.__('documents.types.act')) %>, packing: <%- JSON.stringify(i18n.__('documents.types.packing')) %> })[t] || t;
+				let PDF = false;
+
+				const post = (url, body) =>
+					fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) }).then((r) =>
+						r.json().then((d) => {
+							if (!r.ok || !d.ok) throw new Error(d.error || <%- JSON.stringify(i18n.__('documents.e.server')) %>);
+							return d;
+						})
+					);
+				const filters = () => ({ type: $("f-type").value, status: $("f-status").value, q: $("f-q").value.trim(), from: $("f-from").value, to: $("f-to").value });
+
+				const table = new Tabulator("#doc-table", {
+					layout: "fitColumns",
+					ajaxURL: "/api/orders/documents/list/",
+					ajaxRequestFunc: (url, cfg, p) =>
+						post(url, { ...filters(), page: p.page, size: p.size }).then((r) => {
+							PDF = !!r.pdf;
+							$("doc-sums").innerHTML =
+								esc(<%- JSON.stringify(i18n.__('documents.registry.found')) %>) + " " + r.total +
+								(r.sums.length ? " · " + r.sums.map((s) => `<b>${MONEY.format(s.total)} ${esc(s.currency || "")}</b> (${s.n})`).join(" · ") : "");
+							return r;
+						}),
+					pagination: true,
+					paginationMode: "remote",
+					paginationSize: 50,
+					placeholder: <%- JSON.stringify(i18n.__('documents.ui.none')) %>,
+					columns: [
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_type')) %>, field: "type", width: 190, headerSort: false, formatter: (c) => esc(typeName(c.getValue())) },
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_number')) %>, field: "number", width: 170, headerSort: false, formatter: (c) => { const d = c.getData(); return `<a href="/orders/${Number(d.id_order)}/documents/${Number(d.id)}/" target="_blank"><b${d.status === "void" ? ' class="text-decoration-line-through"' : ""}>${esc(c.getValue())}</b></a>`; } },
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_date')) %>, field: "date_doc", width: 120, headerSort: false, formatter: (c) => day(c.getValue()) },
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_order')) %>, field: "reference", width: 140, headerSort: false, formatter: (c) => `<a href="/orders/${Number(c.getData().id_order)}/">${esc(c.getValue() || "#" + c.getData().id_order)}</a>` },
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_client')) %>, field: "client", minWidth: 180, headerSort: false, formatter: (c) => esc(c.getValue()) + (c.getData().phone && c.getData().phone !== c.getValue() ? `<br><small class="text-muted">${esc(c.getData().phone)}</small>` : "") },
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_total')) %>, field: "total", width: 140, hozAlign: "right", headerSort: false, formatter: (c) => MONEY.format(c.getValue()) + " " + esc(c.getData().currency || "") },
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_status')) %>, field: "status", width: 120, headerSort: false, formatter: (c) => (c.getValue() === "void" ? `<span class="badge text-bg-secondary rounded-0">${esc(<%- JSON.stringify(i18n.__('documents.registry.s_void')) %>)}</span>` : `<span class="badge text-bg-success rounded-0">${esc(<%- JSON.stringify(i18n.__('documents.registry.s_issued')) %>)}</span>`) },
+						{ title: <%- JSON.stringify(i18n.__('documents.registry.c_user')) %>, field: "user_name", width: 150, headerSort: false, formatter: (c) => esc(c.getValue()) },
+						{
+							title: "",
+							field: "id",
+							width: 90,
+							hozAlign: "right",
+							headerSort: false,
+							formatter: (c) => {
+								const d = c.getData();
+								return `<a class="btn btn-sm btn-link py-0" target="_blank" href="/orders/${Number(d.id_order)}/documents/${Number(d.id)}/" title="${esc(<%- JSON.stringify(i18n.__('documents.ui.open')) %>)}"><i class="fa-solid fa-print"></i></a>` + (PDF ? `<a class="btn btn-sm btn-link py-0" href="/orders/${Number(d.id_order)}/documents/${Number(d.id)}/pdf/" title="${esc(<%- JSON.stringify(i18n.__('documents.ui.pdf')) %>)}"><i class="fa-solid fa-file-pdf"></i></a>` : "");
+							},
+						},
+					],
+				});
+
+				const reload = () => table.setPage(1);
+				["f-type", "f-status", "f-from", "f-to"].forEach((id) => $(id).addEventListener("change", reload));
+				let t = null;
+				$("f-q").addEventListener("input", () => {
+					clearTimeout(t);
+					t = setTimeout(reload, 400);
+				});
+				$("doc-export").addEventListener("click", (e) => {
+					e.preventDefault();
+					location.href = "/orders/documents/export/?" + new URLSearchParams(filters()).toString();
+				});
+			})();
+		</script>
+	</body>
+</html>

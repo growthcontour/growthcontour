@@ -1,0 +1,246 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('analytics.marketing.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.mk-kpi { border-left: 3px solid #0057b8; }
+			.mk-kpi .v { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+			.mk-kpi .l { font-size: 12px; color: var(--bs-secondary-color); }
+			#mk-chart { height: 320px; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('analytics.marketing.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('orders.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/analytics/"><%= i18n.__('analytics.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('analytics.marketing.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/analytics/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('analytics.marketing.help') %></div>
+				<% if (!perms.cost) { %><div class="alert alert-warning rounded-0 py-2 small"><%= i18n.__('analytics.marketing.no_cost_perm') %></div><% } %>
+
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-body py-2">
+						<div class="row g-2 align-items-center">
+							<div class="col-auto"><div class="input-group input-group-sm"><span class="input-group-text rounded-0"><%= i18n.__('analytics.marketing.period') %></span><input type="date" class="form-control rounded-0" id="mk-from" /><input type="date" class="form-control rounded-0" id="mk-to" /></div></div>
+							<div class="col-auto">
+								<select class="form-select form-select-sm rounded-0" id="mk-site">
+									<option value=""><%= i18n.__('analytics.marketing.all_sites') %></option>
+									<% integrations.forEach(function (s) { %><option value="<%= s.id %>"><%= s.name %></option><% }); %>
+								</select>
+							</div>
+							<div class="col-auto">
+								<select class="form-select form-select-sm rounded-0" id="mk-group">
+									<option value="source"><%= i18n.__('analytics.marketing.g_source') %></option>
+									<option value="campaign"><%= i18n.__('analytics.marketing.g_campaign') %></option>
+									<option value="medium"><%= i18n.__('analytics.marketing.g_medium') %></option>
+								</select>
+							</div>
+							<div class="col-auto"><button type="button" class="btn btn-primary btn-sm rounded-0" id="mk-apply"><i class="fa-solid fa-check me-1"></i><%= i18n.__('analytics.marketing.apply') %></button></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="row g-3 mb-3" id="mk-kpis"></div>
+				<div class="card rounded-0 mb-3"><div class="card-body"><div id="mk-chart"></div></div></div>
+				<div class="alert alert-warning rounded-0 py-2 small d-none" id="mk-nocost"></div>
+				<div class="card rounded-0 mb-3"><div class="card-body p-0"><div id="mk-table"></div></div></div>
+
+				<!-- Витрати на рекламу -->
+				<div class="card rounded-0">
+					<div class="card-header text-bg-primary rounded-0 fw-semibold"><%= i18n.__('analytics.marketing.spend_title') %></div>
+					<div class="card-body">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('analytics.marketing.spend_help') %></div>
+						<% if (perms.edit) { %>
+						<form class="row g-2 align-items-end mb-3" id="sp-form" autocomplete="off">
+							<div class="col-md-2"><label class="form-label small"><%= i18n.__('analytics.marketing.date') %></label><input type="date" class="form-control form-control-sm rounded-0" name="date_spend" required /></div>
+							<div class="col-md-2"><label class="form-label small"><%= i18n.__('analytics.marketing.source') %></label><input class="form-control form-control-sm rounded-0" name="source" list="sp-sources" maxlength="64" required /><datalist id="sp-sources"></datalist></div>
+							<div class="col-md-3"><label class="form-label small"><%= i18n.__('analytics.marketing.campaign') %></label><input class="form-control form-control-sm rounded-0" name="campaign" maxlength="128" /></div>
+							<div class="col-md-2"><label class="form-label small"><%= i18n.__('analytics.marketing.amount') %></label><input type="number" min="0" step="0.01" class="form-control form-control-sm rounded-0" name="amount" required /></div>
+							<div class="col-md-2"><label class="form-label small"><%= i18n.__('analytics.marketing.note') %></label><input class="form-control form-control-sm rounded-0" name="note" maxlength="255" /></div>
+							<div class="col-md-1"><button type="submit" class="btn btn-primary btn-sm rounded-0 w-100"><i class="fa-solid fa-plus"></i> <%= i18n.__('analytics.marketing.add') %></button></div>
+						</form>
+						<% } %>
+						<div id="sp-table"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('analytics.marketing')).replace(/</g, '\\u003c') %>;
+				const EDIT = <%- perms.edit ? 'true' : 'false' %>;
+				const COST = <%- perms.cost ? 'true' : 'false' %>;
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fm = (v) => (v === null || v === undefined ? "—" : new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0));
+				const day = (d) => d.toISOString().slice(0, 10);
+				$("mk-to").value = day(new Date());
+				$("mk-from").value = day(new Date(Date.now() - 29 * 86400000));
+
+				async function api(path, body) {
+					const r = await fetch("/api/analytics/marketing/" + path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || !j.ok) throw new Error(j.message || "Error");
+					return j;
+				}
+				const filter = () => ({ date_from: $("mk-from").value, date_to: $("mk-to").value, id_integration: $("mk-site").value, group: $("mk-group").value });
+
+				const money = { formatter: (c) => fm(c.getValue()), hozAlign: "right", width: 120 };
+				const cols = [
+					{ title: L.key, field: "key", minWidth: 180, formatter: (c) => "<b>" + esc(c.getValue()) + "</b>" },
+					{ title: L.orders, field: "orders", hozAlign: "right", width: 100 },
+					{ title: L.revenue, field: "revenue", ...money },
+				];
+				if (COST) cols.push({ title: L.cogs, field: "cogs", ...money }, { title: L.delivery, field: "delivery", ...money }, { title: L.pay_fee, field: "pay_fee", ...money }, { title: L.profit, field: "profit", ...money, formatter: (c) => '<span class="' + (c.getValue() < 0 ? "text-danger" : "") + '">' + fm(c.getValue()) + "</span>" }, { title: L.margin, field: "margin", ...money, width: 100 });
+				cols.push({ title: L.spend, field: "spend", ...money });
+				if (COST) cols.push({ title: L.net, field: "net", ...money, width: 140, formatter: (c) => '<b class="' + (c.getValue() < 0 ? "text-danger" : "text-success") + '">' + fm(c.getValue()) + "</b>" }, { title: L.romi, field: "romi", ...money, width: 100 });
+				cols.push({ title: L.cpa, field: "cpa", ...money }, { title: L.aov, field: "aov", ...money });
+				const table = new Tabulator("#mk-table", { layout: "fitColumns", movableColumns: false, placeholder: L.none, data: [], columns: cols });
+
+				const chart = echarts.init($("mk-chart"), null, { renderer: "canvas" });
+				window.addEventListener("resize", () => chart.resize());
+
+				function kpi(label, value) {
+					return '<div class="col-6 col-md-3 col-xl"><div class="card rounded-0 mk-kpi"><div class="card-body py-2"><div class="l">' + esc(label) + '</div><div class="v">' + value + "</div></div></div></div>";
+				}
+
+				async function load() {
+					try {
+						const r = await api("report/", filter());
+						table.setData(r.rows);
+						const t = r.totals;
+						$("mk-kpis").innerHTML = kpi(L.orders, t.orders) + kpi(L.revenue, fm(t.revenue)) + (COST ? kpi(L.profit, fm(t.profit)) : "") + kpi(L.spend, fm(t.spend)) + (COST ? kpi(L.net, fm(t.net)) + kpi(L.romi, t.romi === null ? "—" : fm(t.romi) + " %") : "");
+						const nc = r.rows.reduce((s, x) => s + (x.no_cost || 0), 0);
+						$("mk-nocost").classList.toggle("d-none", !(COST && nc));
+						$("mk-nocost").textContent = L.no_cost_note.replace("%n", nc);
+						const top = r.rows.slice(0, 12);
+						chart.setOption(
+							{
+								tooltip: { trigger: "axis" },
+								legend: { top: 0 },
+								grid: { left: 60, right: 20, top: 36, bottom: 60 },
+								xAxis: { type: "category", data: top.map((x) => x.key), axisLabel: { rotate: top.length > 6 ? 30 : 0 } },
+								yAxis: { type: "value" },
+								series: [
+									{ name: L.revenue, type: "bar", data: top.map((x) => x.revenue), itemStyle: { color: "#0057B8" } },
+									...(COST ? [{ name: L.profit, type: "bar", data: top.map((x) => x.profit), itemStyle: { color: "#5b9bd5" } }] : []),
+									{ name: L.spend, type: "bar", data: top.map((x) => x.spend), itemStyle: { color: "#9aa5b1" } },
+								],
+							},
+							true
+						);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+
+				/* ─── Витрати ─── */
+				const sp = new Tabulator("#sp-table", {
+					layout: "fitColumns",
+					movableColumns: false,
+					placeholder: L.none,
+					data: [],
+					pagination: true,
+					paginationSize: 20,
+					columns: [
+						{ title: L.date, field: "date_spend", width: 120 },
+						{ title: L.source, field: "source", minWidth: 140 },
+						{ title: L.campaign, field: "campaign", minWidth: 160, formatter: (c) => esc(c.getValue() || "—") },
+						{ title: L.amount, field: "amount", ...money },
+						{ title: L.note, field: "note", minWidth: 160, formatter: (c) => esc(c.getValue() || "") },
+						...(EDIT
+							? [
+									{
+										title: "",
+										field: "id",
+										width: 60,
+										headerSort: false,
+										hozAlign: "center",
+										formatter: () => '<button type="button" class="btn btn-sm btn-outline-danger rounded-0"><i class="fa-solid fa-trash"></i></button>',
+										cellClick: async (e, cell) => {
+											if (!e.target.closest("button")) return;
+											if (!(await gcDialog.confirm(L.delete_q))) return;
+											try {
+												await api("spend/" + cell.getValue() + "/delete/");
+												loadSpend();
+												load();
+											} catch (err) {
+												notyf.error(err.message);
+											}
+										},
+									},
+							  ]
+							: []),
+					],
+				});
+				async function loadSpend() {
+					try {
+						sp.setData((await api("spend/", filter())).rows);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				const form = $("sp-form");
+				if (form) {
+					form.date_spend.value = day(new Date(Date.now() - 86400000));
+					api("sources/")
+						.then((r) => ($("sp-sources").innerHTML = r.rows.map((s) => '<option value="' + esc(s) + '">').join("")))
+						.catch(() => {});
+					form.addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const btn = form.querySelector("button");
+						btn.disabled = true;
+						try {
+							await api("spend/save/", { date_spend: form.date_spend.value, source: form.source.value, campaign: form.campaign.value, amount: form.amount.value, note: form.note.value });
+							notyf.success(L.saved);
+							form.amount.value = "";
+							form.note.value = "";
+							loadSpend();
+							load();
+						} catch (err) {
+							notyf.error(err.message);
+						} finally {
+							btn.disabled = false;
+						}
+					});
+				}
+
+				$("mk-apply").addEventListener("click", () => {
+					load();
+					loadSpend();
+				});
+				load();
+				loadSpend();
+			})();
+		</script>
+	</body>
+</html>

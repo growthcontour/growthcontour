@@ -1,0 +1,547 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('modules.skyneuronMonomarketFeed.title') %></title>
+		<%- include('../../../views/partials/head'); %>
+
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+
+		<style>
+			#mm-problems .tabulator-col,
+			#mm-problems .tabulator-cell {
+				border-right: 1px solid #dee2e6;
+				border-bottom: 1px solid #dee2e6;
+				white-space: normal;
+				word-break: break-word;
+			}
+			#mm-problems .tabulator-col:last-child,
+			#mm-problems .tabulator-cell:last-child {
+				border-right: none;
+			}
+			#mm-problems .tabulator-row:last-child .tabulator-cell {
+				border-bottom: none;
+			}
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../views/partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('modules.skyneuronMonomarketFeed.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item">
+									<a href="/">
+										<i class="fas fa-home"></i>
+										<span><%= i18n.__('modules.skyneuronMonomarketFeed.breadcrumb.home') %></span>
+									</a>
+								</li>
+								<li class="list-inline-item">
+									<i class="fas fa-chevron-right"></i>
+									<a href="/modules/"><%= i18n.__('modules.skyneuronMonomarketFeed.breadcrumb.modules') %></a>
+								</li>
+								<li class="list-inline-item">
+									<i class="fas fa-chevron-right"></i>
+									<%= i18n.__('modules.skyneuronMonomarketFeed.breadcrumb.current') %>
+								</li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto">
+						<a href="/modules/" class="btn btn-primary rounded-0">
+							<i class="fa-solid fa-angle-left"></i>
+						</a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 pb-5">
+				<div class="row">
+					<!-- Адреси фідів і стан генерації -->
+					<div class="col-12 col-xl-6 mb-3">
+						<div class="card border-primary rounded-0 h-100">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.title') %></div>
+							<div class="card-body">
+								<p class="form-text mt-0"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.help') %></p>
+
+								<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.xml') %></label>
+								<div class="input-group mb-1">
+									<input class="form-control rounded-0" readonly value="<%= row.urls.xml %>" />
+									<button type="button" class="btn btn-outline-secondary rounded-0" data-copy="<%= row.urls.xml %>" title="<%= i18n.__('modules.skyneuronMonomarketFeed.feeds.copy') %>"><i class="fa-regular fa-copy"></i></button>
+								</div>
+								<div class="form-text mb-3"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.xml_hint') %></div>
+
+								<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.json') %></label>
+								<div class="input-group mb-1">
+									<input class="form-control rounded-0" readonly value="<%= row.urls.json %>" />
+									<button type="button" class="btn btn-outline-secondary rounded-0" data-copy="<%= row.urls.json %>" title="<%= i18n.__('modules.skyneuronMonomarketFeed.feeds.copy') %>"><i class="fa-regular fa-copy"></i></button>
+								</div>
+								<div class="form-text mb-3"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.json_hint') %></div>
+
+								<% if (perms.edit) { %>
+								<div class="d-flex flex-wrap gap-2 mb-3">
+									<button type="button" class="btn btn-primary rounded-0" id="mm-generate" <%= busy ? 'disabled' : '' %>><i class="fa-solid fa-play"></i> <%= i18n.__('modules.skyneuronMonomarketFeed.feeds.generate') %></button>
+									<button type="button" class="btn btn-outline-secondary rounded-0" id="mm-token"><i class="fa-solid fa-key"></i> <%= i18n.__('modules.skyneuronMonomarketFeed.feeds.new_token') %></button>
+								</div>
+								<% } %>
+
+								<table class="table table-bordered table-sm align-middle mb-3">
+									<tbody>
+										<tr>
+											<th class="w-50"><%= i18n.__('modules.skyneuronMonomarketFeed.stats.generated') %></th>
+											<td>
+												<% if (busy) { %><span class="text-primary"><i class="fa-solid fa-spinner fa-spin"></i> <%= i18n.__('modules.skyneuronMonomarketFeed.stats.running') %></span><% } else if (row.last_generated_at) { %><%= new Date(row.last_generated_at).toLocaleString(i18n.__('lang_iso')) %><% if (row.last_duration_ms) { %> (<%= (row.last_duration_ms / 1000).toFixed(1) %> <%= i18n.__('modules.skyneuronMonomarketFeed.stats.seconds') %>)<% } %><% } else { %><%= i18n.__('modules.skyneuronMonomarketFeed.stats.never') %><% } %>
+											</td>
+										</tr>
+										<% if (row.last_error) { %>
+										<tr>
+											<th><%= i18n.__('modules.skyneuronMonomarketFeed.stats.error') %></th>
+											<td class="text-danger"><%= row.last_error %></td>
+										</tr>
+										<% } %>
+										<tr>
+											<th><%= i18n.__('modules.skyneuronMonomarketFeed.stats.items_xml') %></th>
+											<td><%= row.items_xml == null ? '—' : Number(row.items_xml).toLocaleString(i18n.__('lang_iso')) %><% if (row.xml_size) { %> · <%= Math.ceil(row.xml_size / 1024).toLocaleString(i18n.__('lang_iso')) %> KB<% } %></td>
+										</tr>
+										<tr>
+											<th><%= i18n.__('modules.skyneuronMonomarketFeed.stats.items_json') %></th>
+											<td><%= row.items_json == null ? '—' : Number(row.items_json).toLocaleString(i18n.__('lang_iso')) %><% if (row.json_size) { %> · <%= Math.ceil(row.json_size / 1024).toLocaleString(i18n.__('lang_iso')) %> KB<% } %></td>
+										</tr>
+										<tr>
+											<th><%= i18n.__('modules.skyneuronMonomarketFeed.stats.out_of_stock') %></th>
+											<td><%= row.report ? Number(row.report.out_of_stock || 0).toLocaleString(i18n.__('lang_iso')) : '—' %></td>
+										</tr>
+										<tr>
+											<th><%= i18n.__('modules.skyneuronMonomarketFeed.stats.skipped') %></th>
+											<td>
+												<%= row.skipped == null ? '—' : Number(row.skipped).toLocaleString(i18n.__('lang_iso')) %>
+												<% if (row.report && row.report.skipped) { Object.entries(row.report.skipped).forEach(([k, n]) => { %>
+												<div class="small text-danger"><%= i18n.__('modules.skyneuronMonomarketFeed.reasons.' + k) %>: <%= Number(n).toLocaleString(i18n.__('lang_iso')) %></div>
+												<% }) } %>
+											</td>
+										</tr>
+										<tr>
+											<th><%= i18n.__('modules.skyneuronMonomarketFeed.stats.warnings') %></th>
+											<td>
+												<% if (row.report && row.report.warnings && Object.keys(row.report.warnings).length) { Object.entries(row.report.warnings).forEach(([k, n]) => { %>
+												<div class="small text-warning-emphasis"><%= i18n.__('modules.skyneuronMonomarketFeed.reasons.' + k) %>: <%= Number(n).toLocaleString(i18n.__('lang_iso')) %></div>
+												<% }) } else { %>—<% } %>
+											</td>
+										</tr>
+									</tbody>
+								</table>
+
+								<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.whitelist') %></label>
+								<div class="form-text mt-0 mb-1"><%= i18n.__('modules.skyneuronMonomarketFeed.feeds.whitelist_hint') %></div>
+								<div class="input-group">
+									<textarea class="form-control rounded-0 font-monospace" rows="3" readonly id="mm-ips">13.53.52.37 16.16.42.238 13.50.222.109 16.171.78.185 13.48.150.45 185.13.251.125 95.109.141.57 94.232.209.34 176.36.20.82</textarea>
+									<button type="button" class="btn btn-outline-secondary rounded-0" data-copy-from="mm-ips" title="<%= i18n.__('modules.skyneuronMonomarketFeed.feeds.copy') %>"><i class="fa-regular fa-copy"></i></button>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Налаштування -->
+					<div class="col-12 col-xl-6 mb-3">
+						<form class="card border-primary rounded-0 h-100" id="mm-form" novalidate>
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.title') %></div>
+							<div class="card-body">
+								<div class="row g-3">
+									<div class="col-12">
+										<div class="form-check form-switch">
+											<input class="form-check-input" type="checkbox" name="status" id="mm-status" <%= s.status ? 'checked' : '' %> />
+											<label class="form-check-label" for="mm-status"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.status') %></label>
+										</div>
+									</div>
+									<div class="col-md-6" data-field="interval_minutes">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.interval_minutes') %></label>
+										<input class="form-control rounded-0" type="number" min="5" max="30" name="interval_minutes" value="<%= s.interval_minutes %>" />
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.interval_hint') %></div>
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-md-6" data-field="id_lang">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.language') %></label>
+										<select class="form-select rounded-0" name="id_lang">
+											<option value=""><%= i18n.__('modules.skyneuronMonomarketFeed.settings.language_auto') %></option>
+											<% languages.forEach((l) => { %><option value="<%= l.id %>" <%= s.id_lang === l.id ? 'selected' : '' %>><%= l.native_name || l.name %> (<%= l.code %>)</option><% }) %>
+										</select>
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.language_hint') %></div>
+									</div>
+
+									<div class="col-12"><hr class="my-1" /><strong><%= i18n.__('modules.skyneuronMonomarketFeed.settings.codes') %></strong></div>
+									<div class="col-md-4" data-field="id_source">
+										<label class="form-label">&lt;id&gt;</label>
+										<select class="form-select rounded-0" name="id_source">
+											<option value="sku" <%= s.id_source === 'sku' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_sku') %></option>
+											<option value="id" <%= s.id_source === 'id' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_id') %></option>
+										</select>
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.id_hint') %></div>
+									</div>
+									<div class="col-md-4" data-field="code_source">
+										<label class="form-label">&lt;code&gt;</label>
+										<select class="form-select rounded-0" name="code_source">
+											<option value="id" <%= s.code_source === 'id' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_id_variant') %></option>
+											<option value="sku" <%= s.code_source === 'sku' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_sku') %></option>
+										</select>
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.code_hint') %></div>
+									</div>
+									<div class="col-md-4" data-field="vendor_code_source">
+										<label class="form-label">&lt;vendor_code&gt;</label>
+										<select class="form-select rounded-0" name="vendor_code_source">
+											<option value="mpn_sku" <%= s.vendor_code_source === 'mpn_sku' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_mpn_sku') %></option>
+											<option value="mpn" <%= s.vendor_code_source === 'mpn' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_mpn') %></option>
+											<option value="sku" <%= s.vendor_code_source === 'sku' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_sku') %></option>
+											<option value="model" <%= s.vendor_code_source === 'model' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.src_model') %></option>
+										</select>
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.vendor_code_hint') %></div>
+									</div>
+									<div class="col-md-6">
+										<div class="form-check form-switch">
+											<input class="form-check-input" type="checkbox" name="append_vendor_code" id="mm-append" <%= s.append_vendor_code ? 'checked' : '' %> />
+											<label class="form-check-label" for="mm-append"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.append_vendor_code') %></label>
+										</div>
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.append_hint') %></div>
+									</div>
+									<div class="col-md-6">
+										<div class="form-check form-switch">
+											<input class="form-check-input" type="checkbox" name="variants" id="mm-variants" <%= s.variants ? 'checked' : '' %> />
+											<label class="form-check-label" for="mm-variants"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.variants') %></label>
+										</div>
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.variants_hint') %></div>
+									</div>
+
+									<div class="col-12"><hr class="my-1" /><strong><%= i18n.__('modules.skyneuronMonomarketFeed.settings.photos') %></strong></div>
+									<div class="col-md-4" data-field="max_images">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.max_images') %></label>
+										<input class="form-control rounded-0" type="number" min="1" max="15" name="max_images" value="<%= s.max_images %>" />
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-md-4" data-field="image_size">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.image_size') %></label>
+										<select class="form-select rounded-0" name="image_size">
+											<option value=""><%= i18n.__('modules.skyneuronMonomarketFeed.settings.image_original') %></option>
+											<% thumbnails.forEach((t) => { %><option value="<%= t %>" <%= s.image_size === t ? 'selected' : '' %>><%= t %></option><% }) %>
+										</select>
+									</div>
+									<div class="col-md-4" data-field="min_image_px">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.min_image_px') %></label>
+										<input class="form-control rounded-0" type="number" min="0" max="10000" name="min_image_px" value="<%= s.min_image_px %>" />
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-12"><div class="form-text mt-0"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.photos_hint') %></div></div>
+
+									<div class="col-12"><hr class="my-1" /><strong><%= i18n.__('modules.skyneuronMonomarketFeed.settings.package') %></strong></div>
+									<div class="col-6 col-md-3" data-field="package.weight">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.weight') %></label>
+										<input class="form-control rounded-0" type="number" min="0" step="0.001" data-package="weight" value="<%= s.package.weight ?? '' %>" />
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-6 col-md-3" data-field="package.height">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.height') %></label>
+										<input class="form-control rounded-0" type="number" min="0" step="0.1" data-package="height" value="<%= s.package.height ?? '' %>" />
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-6 col-md-3" data-field="package.width">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.width') %></label>
+										<input class="form-control rounded-0" type="number" min="0" step="0.1" data-package="width" value="<%= s.package.width ?? '' %>" />
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-6 col-md-3" data-field="package.length">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.length') %></label>
+										<input class="form-control rounded-0" type="number" min="0" step="0.1" data-package="length" value="<%= s.package.length ?? '' %>" />
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-12"><div class="form-text mt-0"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.package_hint') %></div></div>
+
+									<div class="col-12"><hr class="my-1" /><strong><%= i18n.__('modules.skyneuronMonomarketFeed.settings.offers') %></strong></div>
+									<div class="col-md-4" data-field="offers.warranty_type">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.warranty_type') %></label>
+										<select class="form-select rounded-0" data-offer="warranty_type">
+											<option value="manufacturer" <%= s.offers.warranty_type === 'manufacturer' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.warranty_manufacturer') %></option>
+											<option value="no" <%= s.offers.warranty_type === 'no' ? 'selected' : '' %>><%= i18n.__('modules.skyneuronMonomarketFeed.settings.warranty_no') %></option>
+										</select>
+									</div>
+									<div class="col-md-4" data-field="offers.warranty_period">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.warranty_period') %></label>
+										<input class="form-control rounded-0" type="number" min="0" max="240" data-offer="warranty_period" data-type="int" value="<%= s.offers.warranty_period %>" />
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-md-4" data-field="offers.id_warranty_attribute">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.warranty_attribute') %></label>
+										<select class="form-select rounded-0" data-offer="id_warranty_attribute" data-type="intnull">
+											<option value="">—</option>
+											<% attributes.forEach((a) => { %><option value="<%= a.id %>" <%= s.offers.id_warranty_attribute === a.id ? 'selected' : '' %>><%= a.name %></option><% }) %>
+										</select>
+									</div>
+									<div class="col-md-4" data-field="offers.days_to_dispatch">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.days_to_dispatch') %></label>
+										<input class="form-control rounded-0" type="number" min="0" max="60" data-offer="days_to_dispatch" data-type="int" value="<%= s.offers.days_to_dispatch %>" />
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.days_hint') %></div>
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-md-4" data-field="offers.max_pay_in_parts">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.max_pay_in_parts') %></label>
+										<input class="form-control rounded-0" type="number" min="2" max="25" data-offer="max_pay_in_parts" data-type="intnull" value="<%= s.offers.max_pay_in_parts ?? '' %>" />
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.parts_hint') %></div>
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-md-4" data-field="offers.untracked_stock">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.untracked_stock') %></label>
+										<input class="form-control rounded-0" type="number" min="0" max="100000" data-offer="untracked_stock" data-type="int" value="<%= s.offers.untracked_stock %>" />
+										<div class="form-text"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.untracked_hint') %></div>
+										<div class="invalid-feedback"></div>
+									</div>
+
+									<div class="col-12" data-field="offers.warehouses">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.warehouses') %></label>
+										<div class="form-text mt-0 mb-2"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.warehouses_hint') %></div>
+										<% warehouses.forEach((w) => { const m = s.offers.warehouses.find((x) => x.id_warehouse === w.id); %>
+										<div class="input-group input-group-sm mb-1">
+											<span class="input-group-text rounded-0 w-50 text-wrap text-start"><%= w.name %> (<%= w.code %>)</span>
+											<input class="form-control rounded-0" data-warehouse="<%= w.id %>" maxlength="64" value="<%= m ? m.code : '' %>" placeholder="<%= i18n.__('modules.skyneuronMonomarketFeed.settings.warehouse_code') %>" />
+										</div>
+										<% }) %>
+										<div class="invalid-feedback"></div>
+									</div>
+
+									<div class="col-12"><hr class="my-1" /><strong><%= i18n.__('modules.skyneuronMonomarketFeed.settings.filters') %></strong></div>
+									<div class="col-md-6" data-field="filters.statuses">
+										<div class="form-check"><input class="form-check-input" type="checkbox" data-status="active" id="mm-st-active" <%= s.filters.statuses.includes('active') ? 'checked' : '' %> /><label class="form-check-label" for="mm-st-active"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.status_active') %></label></div>
+										<div class="form-check"><input class="form-check-input" type="checkbox" data-status="draft" id="mm-st-draft" <%= s.filters.statuses.includes('draft') ? 'checked' : '' %> /><label class="form-check-label" for="mm-st-draft"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.status_draft') %></label></div>
+										<div class="invalid-feedback"></div>
+									</div>
+									<div class="col-md-6" data-field="filters.brands">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.brands') %></label>
+										<select class="form-select rounded-0" data-filter="brands" multiple size="6">
+											<% brands.forEach((b) => { %><option value="<%= b.id %>" <%= s.filters.brands.includes(b.id) ? 'selected' : '' %>><%= b.name %></option><% }) %>
+										</select>
+									</div>
+									<div class="col-md-6" data-field="filters.categories">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.categories') %></label>
+										<select class="form-select rounded-0" data-filter="categories" multiple size="8">
+											<% categories.forEach((cat) => { %><option value="<%= cat.id %>" <%= s.filters.categories.includes(cat.id) ? 'selected' : '' %>><%= '— '.repeat(cat.depth) %><%= cat.name %></option><% }) %>
+										</select>
+									</div>
+									<div class="col-md-6" data-field="filters.exclude_categories">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.exclude_categories') %></label>
+										<select class="form-select rounded-0" data-filter="exclude_categories" multiple size="8">
+											<% categories.forEach((cat) => { %><option value="<%= cat.id %>" <%= s.filters.exclude_categories.includes(cat.id) ? 'selected' : '' %>><%= '— '.repeat(cat.depth) %><%= cat.name %></option><% }) %>
+										</select>
+									</div>
+									<div class="col-12" data-field="exclude_attributes">
+										<label class="form-label"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.exclude_attributes') %></label>
+										<select class="form-select rounded-0" name="exclude_attributes" multiple size="6">
+											<% attributes.forEach((a) => { %><option value="<%= a.id %>" <%= s.exclude_attributes.includes(a.id) ? 'selected' : '' %>><%= a.name %></option><% }) %>
+										</select>
+									</div>
+									<div class="col-12"><div class="form-text mt-0"><%= i18n.__('modules.skyneuronMonomarketFeed.settings.multi_hint') %></div></div>
+								</div>
+							</div>
+							<% if (perms.edit) { %>
+							<div class="card-footer bg-transparent text-end">
+								<button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('modules.skyneuronMonomarketFeed.settings.save') %></button>
+							</div>
+							<% } %>
+						</form>
+					</div>
+
+					<!-- Товари з проблемами -->
+					<div class="col-12 mb-3">
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('modules.skyneuronMonomarketFeed.problems.title') %><% if (row.report && row.report.problems_total) { %> (<%= Number(row.report.problems_total).toLocaleString(i18n.__('lang_iso')) %>)<% } %></div>
+							<div class="card-body pb-0"><p class="form-text mt-0"><%= i18n.__('modules.skyneuronMonomarketFeed.problems.help') %></p></div>
+							<div id="mm-problems"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../../views/partials/footer'); %>
+		<%- include('../../../views/partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+
+				const BASE = "/api/module/skyneuronMonomarketFeed";
+				const notyf = new Notyf({ duration: 3000, position: { x: "right", y: "top" } });
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
+				async function api(url, body) {
+					const res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const json = await res.json().catch(() => ({}));
+					if (!res.ok || json.ok === false) throw json;
+					return json;
+				}
+				const fail = (e) => notyf.error((e && e.error) || "<%= i18n.__('modules.skyneuronMonomarketFeed.messages.error') %>");
+
+				// ── Копіювання адрес і IP ──
+				document.addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-copy], [data-copy-from]");
+					if (!b) return;
+					const text = b.dataset.copy || document.getElementById(b.dataset.copyFrom).value.split(/\s+/).join("\n");
+					await navigator.clipboard.writeText(text).catch(() => {});
+					notyf.success("<%= i18n.__('modules.skyneuronMonomarketFeed.messages.copied') %>");
+				});
+
+				// ── Генерація: запуск у фоні й очікування завершення ──
+				const waitDone = () =>
+					setTimeout(async () => {
+						try {
+							const r = await api(BASE + "/status/");
+							if (r.busy) return waitDone();
+							location.reload();
+						} catch (e) {
+							fail(e);
+						}
+					}, 3000);
+				const gen = document.getElementById("mm-generate");
+				if (gen) {
+					gen.addEventListener("click", async () => {
+						gen.disabled = true;
+						try {
+							const r = await api(BASE + "/generate/");
+							notyf.success(r.busy ? "<%= i18n.__('modules.skyneuronMonomarketFeed.messages.busy') %>" : "<%= i18n.__('modules.skyneuronMonomarketFeed.messages.started') %>");
+							waitDone();
+						} catch (e) {
+							gen.disabled = false;
+							fail(e);
+						}
+					});
+				}
+				<% if (busy) { %>waitDone();<% } %>
+
+				const tokenBtn = document.getElementById("mm-token");
+				if (tokenBtn) {
+					tokenBtn.addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('modules.skyneuronMonomarketFeed.messages.confirm_token') %>", { danger: true }))) return;
+						try {
+							await api(BASE + "/token/");
+							location.reload();
+						} catch (e) {
+							fail(e);
+						}
+					});
+				}
+
+				// ── Збереження налаштувань ──
+				const form = document.getElementById("mm-form");
+				const g = (n) => form.querySelector(`[name="${n}"]`);
+				const intOrNull = (v) => (String(v).trim() === "" ? null : parseInt(v, 10));
+				const numOrNull = (v) => (String(v).trim() === "" ? null : Number(v));
+				const selected = (el) => Array.from(el.selectedOptions).map((o) => Number(o.value));
+
+				function read() {
+					const offers = {};
+					form.querySelectorAll("[data-offer]").forEach((el) => {
+						const k = el.dataset.offer;
+						offers[k] = el.dataset.type === "int" ? parseInt(el.value, 10) : el.dataset.type === "intnull" ? intOrNull(el.value) : el.value;
+					});
+					offers.warehouses = Array.from(form.querySelectorAll("[data-warehouse]"))
+						.filter((el) => el.value.trim())
+						.map((el) => ({ id_warehouse: Number(el.dataset.warehouse), code: el.value.trim() }));
+					const pkg = {};
+					form.querySelectorAll("[data-package]").forEach((el) => (pkg[el.dataset.package] = numOrNull(el.value)));
+					const filters = { statuses: Array.from(form.querySelectorAll("[data-status]:checked")).map((el) => el.dataset.status) };
+					form.querySelectorAll("[data-filter]").forEach((el) => (filters[el.dataset.filter] = selected(el)));
+					return {
+						status: g("status").checked,
+						interval_minutes: parseInt(g("interval_minutes").value, 10),
+						id_lang: intOrNull(g("id_lang").value),
+						id_source: g("id_source").value,
+						code_source: g("code_source").value,
+						vendor_code_source: g("vendor_code_source").value,
+						append_vendor_code: g("append_vendor_code").checked,
+						variants: g("variants").checked,
+						max_images: parseInt(g("max_images").value, 10),
+						image_size: g("image_size").value || null,
+						min_image_px: parseInt(g("min_image_px").value, 10) || 0,
+						package: pkg,
+						exclude_attributes: selected(g("exclude_attributes")),
+						filters,
+						offers,
+					};
+				}
+
+				form.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					form.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+					try {
+						await api(BASE + "/save/", { data: read() });
+						notyf.success("<%= i18n.__('modules.skyneuronMonomarketFeed.messages.saved') %>");
+					} catch (err) {
+						(err.errors || []).forEach((x) => {
+							const field = String(x.field || "");
+							const box = form.querySelector(`[data-field="${CSS.escape(field)}"]`) || form.querySelector(`[data-field="${CSS.escape(field.split(".").slice(0, 2).join("."))}"]`);
+							if (!box) return;
+							box.querySelectorAll("input,select").forEach((el) => el.classList.add("is-invalid"));
+							const fb = box.querySelector(".invalid-feedback");
+							if (fb) {
+								fb.textContent = x.message;
+								fb.classList.add("d-block");
+							}
+						});
+						fail(err);
+					}
+				});
+				<% if (!perms.edit) { %>form.querySelectorAll("input, select").forEach((el) => (el.disabled = true));<% } %>
+
+				// ── Товари з проблемами ──
+				new Tabulator("#mm-problems", {
+					layout: "fitColumns",
+					ajaxURL: BASE + "/problems/",
+					ajaxConfig: "POST",
+					ajaxResponse: (url, params, r) => r.rows || [],
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [20, 50, 100],
+					movableColumns: false,
+					placeholder: "<%= i18n.__('modules.skyneuronMonomarketFeed.problems.empty') %>",
+					columns: [
+						{ title: "ID", field: "id", headerSort: false, width: 80 },
+						{
+							title: "<%= i18n.__('modules.skyneuronMonomarketFeed.problems.product') %>",
+							field: "name",
+							headerSort: false,
+							widthGrow: 3,
+							formatter: (cell) => {
+								const d = cell.getRow().getData();
+								return esc(d.name) + (d.code ? `<div class="small text-muted">${esc(d.code)}</div>` : "");
+							},
+						},
+						{
+							title: "<%= i18n.__('modules.skyneuronMonomarketFeed.problems.skip') %>",
+							field: "skip",
+							headerSort: false,
+							widthGrow: 3,
+							formatter: (cell) => (cell.getValue() || []).map((t) => `<div class="text-danger">${esc(t)}</div>`).join("") || "—",
+						},
+						{
+							title: "<%= i18n.__('modules.skyneuronMonomarketFeed.problems.warn') %>",
+							field: "warn",
+							headerSort: false,
+							widthGrow: 3,
+							formatter: (cell) => (cell.getValue() || []).map((t) => `<div class="text-warning-emphasis">${esc(t)}</div>`).join("") || "—",
+						},
+						{
+							title: "",
+							field: "id",
+							headerSort: false,
+							width: 70,
+							formatter: (cell) => `<div class="text-center"><a class="text-primary" href="/catalog/products/${Number(cell.getValue())}/" target="_blank"><i class="fa-regular fa-pen-to-square"></i></a></div>`,
+						},
+					],
+				});
+			})();
+		</script>
+	</body>
+</html>

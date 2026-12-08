@@ -1,0 +1,264 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('clients.nps.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('clients.nps.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('clients.nps.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/clients/"><%= i18n.__('clients.nps.breadcrumb.clients') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('clients.nps.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/clients/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('clients.nps.help') %></div>
+
+				<!-- Фільтр -->
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0"><%= i18n.__('clients.nps.filter') %></div>
+					<div class="card-body">
+						<div class="row g-2 align-items-end">
+							<div class="col-sm-6 col-md-3"><label class="form-label small mb-1"><%= i18n.__('clients.nps.from') %></label><input type="date" class="form-control rounded-0" id="f-from" /></div>
+							<div class="col-sm-6 col-md-3"><label class="form-label small mb-1"><%= i18n.__('clients.nps.to') %></label><input type="date" class="form-control rounded-0" id="f-to" /></div>
+							<div class="col-sm-6 col-md-4">
+								<label class="form-label small mb-1"><%= i18n.__('clients.nps.site') %></label>
+								<select class="form-select rounded-0" id="f-site">
+									<option value=""><%= i18n.__('clients.nps.all_sites') %></option>
+									<% sites.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-sm-6 col-md-2"><button type="button" class="btn btn-primary rounded-0 w-100" id="f-apply"><i class="fa-solid fa-magnifying-glass me-1"></i><%= i18n.__('clients.nps.apply') %></button></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="row g-3 mb-3" id="kpi">
+					<% [['nps', 'kpi_nps'], ['total', 'kpi_total'], ['promoters', 'kpi_promoters'], ['passives', 'kpi_passives'], ['detractors', 'kpi_detractors'], ['rate', 'kpi_rate']].forEach(([k, label]) => { %>
+					<div class="col-6 col-md-4 col-xl-2"><div class="card rounded-0 h-100" style="border-left: 3px solid #0057b8"><div class="card-body py-2"><div class="small text-muted"><%= i18n.__('clients.nps.' + label) %></div><div class="fs-4 fw-semibold" data-kpi="<%= k %>">—</div></div></div></div>
+					<% }) %>
+				</div>
+
+				<div class="row g-3 mb-3">
+					<div class="col-xl-8">
+						<div class="card border-primary rounded-0 h-100">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('clients.nps.trend') %></div>
+							<div class="card-body p-2"><div id="ch-trend" style="height: 300px"></div></div>
+						</div>
+					</div>
+					<div class="col-xl-4">
+						<div class="card border-primary rounded-0 h-100">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('clients.nps.split') %></div>
+							<div class="card-body p-2"><div id="ch-split" style="height: 300px"></div></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0"><%= i18n.__('clients.nps.responses') %></div>
+					<div id="t-rows"></div>
+				</div>
+
+				<!-- Налаштування -->
+				<form class="card border-primary rounded-0" id="s-form" autocomplete="off">
+					<div class="card-header text-bg-primary rounded-0"><%= i18n.__('clients.nps.settings') %></div>
+					<div class="card-body">
+						<div class="row g-3">
+							<div class="col-12">
+								<div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="enabled" id="s-enabled" <%= settings.enabled ? 'checked' : '' %> /><label class="form-check-label" for="s-enabled"><%= i18n.__('clients.nps.enabled') %></label></div>
+							</div>
+							<div class="col-md-3">
+								<label class="form-label"><%= i18n.__('clients.nps.trigger') %></label>
+								<select class="form-select rounded-0" name="trigger">
+									<option value="delivered" <%= settings.trigger === 'delivered' ? 'selected' : '' %>><%= i18n.__('clients.nps.trigger_delivered') %></option>
+									<option value="paid" <%= settings.trigger === 'paid' ? 'selected' : '' %>><%= i18n.__('clients.nps.trigger_paid') %></option>
+								</select>
+							</div>
+							<div class="col-md-3"><label class="form-label"><%= i18n.__('clients.nps.delay_days') %></label><input type="number" min="0" max="60" class="form-control rounded-0" name="delay_days" value="<%= settings.delay_days %>" /></div>
+							<div class="col-md-3"><label class="form-label"><%= i18n.__('clients.nps.min_interval_days') %></label><input type="number" min="0" max="365" class="form-control rounded-0" name="min_interval_days" value="<%= settings.min_interval_days %>" /></div>
+							<div class="col-md-3 d-flex align-items-end">
+								<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="email" id="s-email" <%= settings.email ? 'checked' : '' %> /><label class="form-check-label" for="s-email"><%= i18n.__('clients.nps.email') %></label></div>
+							</div>
+							<div class="col-12"><div class="form-text mt-0"><%= i18n.__('clients.nps.channels_hint') %></div></div>
+							<div class="col-12">
+								<label class="form-label"><%= i18n.__('clients.nps.recipients') %></label>
+								<div class="form-text mt-0 mb-2"><%= i18n.__('clients.nps.recipients_hint') %></div>
+								<% if (perms.edit) { %>
+								<div class="row g-2 mb-2">
+									<div class="col-md-6 position-relative">
+										<input class="form-control rounded-0" id="r-user" autocomplete="off" placeholder="<%= i18n.__('clients.nps.user_search') %>" />
+										<div class="list-group rounded-0 position-absolute w-100 d-none" style="z-index: 1060; max-height: 240px; overflow: auto" id="r-results"></div>
+									</div>
+									<div class="col-md-6"><select class="form-select rounded-0" id="r-group"><option value=""><%= i18n.__('clients.nps.group_select') %></option></select></div>
+								</div>
+								<% } %>
+								<div id="r-list" class="d-flex flex-wrap gap-2">
+									<% recipients.forEach((r) => { %>
+									<span class="badge text-bg-light border rounded-0 p-2" data-kind="<%= r.kind %>" data-ref="<%= r.ref %>"><i class="fa-solid <%= r.kind === 'group' ? 'fa-users' : 'fa-user' %> me-1"></i><%= r.name || ('#' + r.ref) %><% if (perms.edit) { %> <button type="button" class="btn-close ms-1" style="font-size: 0.6rem" data-rm></button><% } %></span>
+									<% }) %>
+								</div>
+							</div>
+						</div>
+					</div>
+					<% if (perms.edit) { %><div class="card-footer bg-transparent text-end"><button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('clients.nps.save') %></button></div><% } %>
+				</form>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || !j.ok) throw new Error(j.error || "Error");
+					return j;
+				}
+				const scoreBadge = (v) => `<span class="badge rounded-0 ${v >= 9 ? "text-bg-success" : v >= 7 ? "text-bg-warning" : "text-bg-danger"}">${Number(v)}</span>`;
+
+				const table = new Tabulator("#t-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 25,
+					paginationSizeSelector: [25, 50, 100],
+					placeholder: "<%= i18n.__('clients.nps.none') %>",
+					columns: [
+						{ title: "<%= i18n.__('clients.nps.col_date') %>", field: "answered_at", width: 170, formatter: (c) => esc(new Date(c.getValue()).toLocaleString()) },
+						{ title: "<%= i18n.__('clients.nps.col_score') %>", field: "score", width: 100, hozAlign: "center", formatter: (c) => scoreBadge(c.getValue()) },
+						{ title: "<%= i18n.__('clients.nps.col_comment') %>", field: "comment", formatter: (c) => esc(c.getValue() || "—") },
+						{ title: "<%= i18n.__('clients.nps.col_client') %>", field: "client", width: 220, formatter: (c) => { const d = c.getRow().getData(); return d.id_client ? `<a href="/clients/${d.id_client}/">${esc(d.client || "#" + d.id_client)}</a>` : "—"; } },
+						{ title: "<%= i18n.__('clients.nps.col_order') %>", field: "reference", width: 160, formatter: (c) => { const d = c.getRow().getData(); return d.id_order ? `<a href="/orders/${d.id_order}/">${esc(d.reference || "#" + d.id_order)}</a>` : "—"; } },
+						{ title: "<%= i18n.__('clients.nps.col_channel') %>", field: "channel", width: 130, formatter: (c) => esc(c.getValue()) },
+					],
+				});
+
+				const trend = echarts.init($("ch-trend"));
+				const split = echarts.init($("ch-split"));
+				window.addEventListener("resize", () => { trend.resize(); split.resize(); });
+
+				async function load() {
+					try {
+						const r = await post("/api/clients/nps/", { from: $("f-from").value, to: $("f-to").value, id_integration: $("f-site").value });
+						const set = (k, v) => (document.querySelector(`[data-kpi="${k}"]`).textContent = v);
+						set("nps", r.nps === null ? "—" : r.nps);
+						set("total", r.total);
+						set("promoters", r.promoters);
+						set("passives", r.passives);
+						set("detractors", r.detractors);
+						set("rate", r.sent ? Math.round((r.total / r.sent) * 100) + "%" : "—");
+						trend.setOption({
+							tooltip: { trigger: "axis" },
+							grid: { left: 40, right: 20, top: 20, bottom: 30 },
+							xAxis: { type: "category", data: r.months.map((m) => m.m) },
+							yAxis: [{ type: "value", min: -100, max: 100 }, { type: "value", minInterval: 1, splitLine: { show: false } }],
+							series: [
+								{ name: "NPS", type: "line", data: r.months.map((m) => m.nps), itemStyle: { color: "#0057B8" }, smooth: true },
+								{ name: "<%= i18n.__('clients.nps.kpi_total') %>", type: "bar", yAxisIndex: 1, data: r.months.map((m) => m.n), itemStyle: { color: "rgba(0,87,184,0.2)" } },
+							],
+						}, true);
+						split.setOption({
+							tooltip: { trigger: "item" },
+							series: [{ type: "pie", radius: ["45%", "70%"], data: [
+								{ name: "<%= i18n.__('clients.nps.kpi_promoters') %>", value: r.promoters, itemStyle: { color: "#198754" } },
+								{ name: "<%= i18n.__('clients.nps.kpi_passives') %>", value: r.passives, itemStyle: { color: "#ffc107" } },
+								{ name: "<%= i18n.__('clients.nps.kpi_detractors') %>", value: r.detractors, itemStyle: { color: "#dc3545" } },
+							] }],
+						}, true);
+						table.replaceData(r.rows);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				$("f-apply").addEventListener("click", load);
+				table.on("tableBuilt", load);
+
+				<% if (perms.edit) { %>
+				// Отримувачі сповіщень про критиків
+				const list = $("r-list");
+				function addRecipient(kind, ref, name) {
+					if (list.querySelector(`[data-kind="${kind}"][data-ref="${ref}"]`)) return;
+					const el = document.createElement("span");
+					el.className = "badge text-bg-light border rounded-0 p-2";
+					el.dataset.kind = kind;
+					el.dataset.ref = ref;
+					el.innerHTML = `<i class="fa-solid ${kind === "group" ? "fa-users" : "fa-user"} me-1"></i>${esc(name)} <button type="button" class="btn-close ms-1" style="font-size: 0.6rem" data-rm></button>`;
+					list.appendChild(el);
+				}
+				list.addEventListener("click", (e) => {
+					if (e.target.closest("[data-rm]")) e.target.closest("[data-kind]").remove();
+				});
+				const formPost = async (url, data) => (await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: new URLSearchParams(data || {}) })).json();
+				let st;
+				$("r-user").addEventListener("input", () => {
+					clearTimeout(st);
+					const q = $("r-user").value.trim();
+					if (q.length < 2) return $("r-results").classList.add("d-none");
+					st = setTimeout(async () => {
+						const rows = await formPost("/api/calendar/users/search", { q }).catch(() => []);
+						$("r-results").innerHTML = (rows || []).map((u) => { const name = u.user_name || [u.first_name, u.last_name].filter(Boolean).join(" ") || "#" + u.id; return `<button type="button" class="list-group-item list-group-item-action small py-1" data-uid="${esc(u.id)}" data-name="${esc(name)}">${esc(name)}</button>`; }).join("");
+						$("r-results").classList.toggle("d-none", !(rows && rows.length));
+					}, 300);
+				});
+				$("r-results").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-uid]");
+					if (!b) return;
+					addRecipient("user", b.dataset.uid, b.dataset.name);
+					$("r-user").value = "";
+					$("r-results").classList.add("d-none");
+				});
+				formPost("/api/users/groups/list").then((gr) => ((gr && gr.data) || []).forEach((g) => $("r-group").add(new Option(g.name, g.id)))).catch(() => {});
+				$("r-group").addEventListener("change", () => {
+					const g = $("r-group");
+					if (!g.value) return;
+					addRecipient("group", g.value, g.selectedOptions[0].textContent);
+					g.value = "";
+				});
+				const form = $("s-form");
+				form.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post("/api/clients/nps/save/", {
+							enabled: form.enabled.checked,
+							trigger: form.trigger.value,
+							delay_days: form.delay_days.value,
+							min_interval_days: form.min_interval_days.value,
+							email: form.email.checked,
+							recipients: [...list.querySelectorAll("[data-kind]")].map((x) => ({ kind: x.dataset.kind, ref: x.dataset.ref })),
+						});
+						notyf.success("<%= i18n.__('clients.nps.saved') %>");
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+				<% } else { %>
+				$("s-form").querySelectorAll("input, select").forEach((el) => (el.disabled = true));
+				<% } %>
+			})();
+		</script>
+	</body>
+</html>

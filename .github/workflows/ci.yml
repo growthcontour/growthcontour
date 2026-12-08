@@ -1,0 +1,65 @@
+# Перевірка кожного push і pull request: синтаксис, залежності, установка й оновлення бази на чистому MySQL 8.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # Якщо lock-файл розійшовся з package.json, збірка не падає: npm install і попередження в журналі
+      - name: Install dependencies
+        run: |
+          if ! npm ci --no-audit --no-fund; then
+            echo "::warning::package-lock.json не збігається з package.json — виконайте npm install і закомітьте обидва файли"
+            npm install --no-audit --no-fund
+          fi
+
+      # Кожен .js-файл (крім залежностей і мініфікованих бібліотек) має компілюватися
+      - name: Syntax check
+        run: |
+          find . -name "*.js" -not -path "./node_modules/*" -not -name "*.min.js" -not -path "./assets/css/*" -print0 \
+            | xargs -0 -n 50 node --check
+
+      # Звіт про вразливості залежностей: показується в журналі, але не зупиняє збірку,
+      # бо нові вразливості в сторонніх пакетах з'являються без змін у нашому коді
+      - name: Dependency audit
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+      # Модульні тести (core/schema/unit-test.js): шаблони документів, умови автоматизацій, розбір схеми, підписи LiqPay — без бази
+      - name: Unit tests
+        run: npm test
+
+      # Схема database.sql, міграції, установка з нуля й оновлення старої бази (core/schema/install-test.js)
+      - name: Installation test
+        env:
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PORT: 3306
+          TEST_DB_USER: root
+          TEST_DB_PASSWORD: root
+        run: npm run test:install

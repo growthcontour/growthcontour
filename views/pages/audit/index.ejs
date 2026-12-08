@@ -1,0 +1,121 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('audit.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<span><%= i18n.__('audit.title') %></span>
+				<div>
+					<ul class="list-inline mb-0">
+						<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('audit.home') %></span></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('audit.title') %></li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('audit.subtitle') %> <a href="/audit/changes/"><%= i18n.__('audit.changes_link') %></a></div>
+			<div class="card border-primary rounded-0">
+				<div class="card-header text-bg-primary rounded-0">
+					<div class="row g-2 align-items-center">
+						<div class="col-md-3">
+							<select class="form-select form-select-sm rounded-0" id="a-user" title="<%= i18n.__('audit.user') %>">
+								<option value=""><%= i18n.__('audit.user') %>: <%= i18n.__('audit.all') %></option>
+								<% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name || ('#' + u.id) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2">
+							<select class="form-select form-select-sm rounded-0" id="a-action" title="<%= i18n.__('audit.action') %>">
+								<option value=""><%= i18n.__('audit.action') %>: <%= i18n.__('audit.all') %></option>
+								<% actions.forEach((a) => { const k = 'audit.actions.' + a, t = i18n.__(k); %><option value="<%= a %>"><%= t !== k ? t : a %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2">
+							<select class="form-select form-select-sm rounded-0" id="a-module" title="<%= i18n.__('audit.module') %>">
+								<option value=""><%= i18n.__('audit.module') %>: <%= i18n.__('audit.all') %></option>
+								<% modules.forEach((m) => { const k = 'audit.modules.' + m, t = i18n.__(k); %><option value="<%= m %>"><%= t !== k ? t : m %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><span class="input-group-text rounded-0"><%= i18n.__('audit.from') %></span><input type="date" class="form-control rounded-0" id="a-from" /></div></div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><span class="input-group-text rounded-0"><%= i18n.__('audit.to') %></span><input type="date" class="form-control rounded-0" id="a-to" /></div></div>
+					</div>
+				</div>
+				<div class="card-body p-0"><div id="a-table"></div></div>
+				<div class="card-body text-center d-none" id="a-more-box"><button type="button" class="btn btn-sm btn-outline-primary rounded-0" id="a-more"><%= i18n.__('audit.more') %></button></div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				// Підписи дій і модулів мовою користувача; невідомі — як є
+				const ACTION = <%- JSON.stringify(i18n.__('audit.actions') || {}).replace(/</g, '\\u003c') %>;
+				const MODULE = <%- JSON.stringify(i18n.__('audit.modules') || {}).replace(/</g, '\\u003c') %>;
+				const COLOR = { export: "success", import: "primary", bulk: "warning", merge: "info", merge_revert: "secondary", settings_delete: "danger", delete: "danger", restore: "success", purge: "dark", create: "success", update: "secondary" };
+				let NEXT = null;
+
+				function details(d) {
+					if (!d) return "";
+					let o = d;
+					if (typeof d === "string") {
+						try {
+							o = JSON.parse(d);
+						} catch (e) {
+							return esc(d);
+						}
+					}
+					return Object.entries(o || {})
+						.filter(([, v]) => v !== null && v !== "" && !(typeof v === "object" && !Object.keys(v).length))
+						.map(([k, v]) => '<span class="text-muted">' + esc(k) + ":</span> " + esc(typeof v === "object" ? JSON.stringify(v) : v))
+						.join("; ");
+				}
+
+				const table = new Tabulator("#a-table", {
+					layout: "fitColumns",
+					placeholder: <%- JSON.stringify(i18n.__('audit.empty')) %>,
+					columns: [
+						{ title: <%- JSON.stringify(i18n.__('audit.c_date')) %>, field: "date_add", width: 160, headerSort: false, formatter: (c) => esc(new Date(c.getValue()).toLocaleString(LOCALE)) },
+						{ title: <%- JSON.stringify(i18n.__('audit.c_user')) %>, field: "user_name", width: 170, headerSort: false, formatter: (c) => esc(c.getValue() || (c.getData().id_user ? "#" + c.getData().id_user : <%- JSON.stringify(i18n.__('audit.system')) %>)) },
+						{ title: <%- JSON.stringify(i18n.__('audit.c_action')) %>, field: "action", width: 170, headerSort: false, formatter: (c) => `<span class="badge rounded-0 text-bg-${COLOR[c.getValue()] || "light"}">${esc(ACTION[c.getValue()] || c.getValue())}</span>` },
+						{ title: <%- JSON.stringify(i18n.__('audit.c_module')) %>, field: "module", width: 160, headerSort: false, formatter: (c) => esc(MODULE[c.getValue()] || c.getValue()) + (c.getData().id_entity ? " #" + Number(c.getData().id_entity) : "") },
+						{ title: <%- JSON.stringify(i18n.__('audit.c_count')) %>, field: "count", width: 100, hozAlign: "right", headerSort: false, formatter: (c) => (c.getValue() ? Number(c.getValue()) : "") },
+						{ title: <%- JSON.stringify(i18n.__('audit.c_details')) %>, field: "details", minWidth: 280, headerSort: false, formatter: (c) => details(c.getValue()) },
+						{ title: <%- JSON.stringify(i18n.__('audit.c_ip')) %>, field: "ip", width: 140, headerSort: false, formatter: (c) => esc(c.getValue() || "") },
+					],
+				});
+
+				async function load(reset) {
+					const body = { id_user: $("a-user").value, action: $("a-action").value, module: $("a-module").value, date_from: $("a-from").value, date_to: $("a-to").value, before_id: reset ? null : NEXT, limit: 50 };
+					try {
+						const r = await fetch("/api/audit/list/", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
+						const d = await r.json();
+						if (!r.ok || d.ok === false) throw new Error(d.error || "");
+						if (reset) await table.setData(d.rows || []);
+						else await table.addData(d.rows || []);
+						NEXT = d.next_before_id;
+						$("a-more-box").classList.toggle("d-none", !d.has_more);
+					} catch (e) {
+						gcDialog.alert(e.message || <%- JSON.stringify(i18n.__('audit.e.server')) %>);
+					}
+				}
+
+				["a-user", "a-action", "a-module", "a-from", "a-to"].forEach((id) => $(id).addEventListener("change", () => load(true)));
+				$("a-more").addEventListener("click", () => load(false));
+				table.on("tableBuilt", () => load(true));
+			})();
+		</script>
+	</body>
+</html>

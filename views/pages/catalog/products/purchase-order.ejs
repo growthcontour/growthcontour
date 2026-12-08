@@ -1,0 +1,368 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= row ? row.number : i18n.__('catalog.stock.po.new_title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+		<%
+			const st = row ? row.status : 'draft';
+			const draft = st === 'draft';
+			const open = ['sent', 'confirmed', 'partial'].includes(st);
+			const editable = perms.edit && (draft || open) || (!row && perms.add);
+		%>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= row ? i18n.__('catalog.stock.po.doc_title', { number: row.number }) : i18n.__('catalog.stock.po.new_title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('catalog.stock.po.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/catalog/stock/purchase-orders/"><%= i18n.__('catalog.stock.po.breadcrumb.current') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= row ? row.number : i18n.__('catalog.stock.po.new_title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/catalog/stock/purchase-orders/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid pb-5">
+				<div class="row g-3">
+					<div class="col-xl-4">
+						<form class="card border-primary rounded-0 mb-3" id="h-form" autocomplete="off">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center">
+								<span><%= i18n.__('catalog.stock.po.header') %></span>
+								<% if (row) { %><span class="badge text-bg-light rounded-0"><%= i18n.__('catalog.stock.po.status.' + st) %></span><% } %>
+							</div>
+							<div class="card-body">
+								<div class="mb-2">
+									<label class="form-label"><%= i18n.__('catalog.stock.po.supplier') %></label>
+									<select class="form-select rounded-0" name="id_supplier" <%= draft && editable ? '' : 'disabled' %>>
+										<option value="">—</option>
+										<% suppliers.forEach((x) => { %><option value="<%= x.id %>" <%= row && row.id_supplier === x.id ? 'selected' : '' %>><%= x.name %></option><% }) %>
+									</select>
+								</div>
+								<div class="mb-2">
+									<label class="form-label"><%= i18n.__('catalog.stock.po.warehouse') %></label>
+									<select class="form-select rounded-0" name="id_warehouse" <%= draft && editable ? '' : 'disabled' %>>
+										<% warehouses.filter((w) => Number(w.status) === 1 || (row && row.id_warehouse === w.id)).forEach((w) => { %><option value="<%= w.id %>" <%= row && row.id_warehouse === w.id ? 'selected' : '' %>><%= w.name %></option><% }) %>
+									</select>
+								</div>
+								<div class="row g-2 mb-2">
+									<div class="col-6">
+										<label class="form-label"><%= i18n.__('catalog.stock.po.currency') %></label>
+										<input class="form-control rounded-0 text-uppercase" name="currency" maxlength="3" value="<%= row ? (row.currency || '') : currency %>" <%= draft && editable ? '' : 'disabled' %> />
+									</div>
+									<div class="col-6">
+										<label class="form-label"><%= i18n.__('catalog.stock.po.expected_date') %></label>
+										<input type="date" class="form-control rounded-0" name="expected_date" value="<%= row && row.expected_date ? (row.expected_date instanceof Date ? row.expected_date.toISOString() : String(row.expected_date)).slice(0, 10) : '' %>" <%= editable ? '' : 'disabled' %> />
+									</div>
+								</div>
+								<div class="mb-2">
+									<label class="form-label"><%= i18n.__('catalog.stock.po.external_number') %></label>
+									<input class="form-control rounded-0" name="external_number" maxlength="64" value="<%= row ? (row.external_number || '') : '' %>" <%= editable ? '' : 'disabled' %> />
+								</div>
+								<div class="mb-2">
+									<label class="form-label"><%= i18n.__('catalog.stock.po.comment') %></label>
+									<textarea class="form-control rounded-0" name="comment" rows="3" <%= editable ? '' : 'disabled' %>><%= row ? (row.comment || '') : '' %></textarea>
+								</div>
+								<% if (row && row.receipts.length) { %>
+								<div class="mt-3">
+									<div class="form-label"><%= i18n.__('catalog.stock.po.receipts') %></div>
+									<ul class="list-unstyled small mb-0">
+										<% row.receipts.forEach((d) => { %><li><a href="/catalog/stock/documents/<%= d.id %>/"><%= d.number %></a> · <%= i18n.__('catalog.stock.status.' + d.status) %></li><% }) %>
+									</ul>
+								</div>
+								<% } %>
+							</div>
+							<div class="card-footer bg-transparent d-flex flex-wrap gap-2">
+								<% if (editable) { %><button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('catalog.stock.po.save') %></button><% } %>
+								<% if (row) { %><a class="btn btn-outline-secondary rounded-0" href="/catalog/stock/purchase-orders/<%= row.id %>/print/" target="_blank"><i class="fa-solid fa-print me-1"></i><%= i18n.__('catalog.stock.po.print') %></a><% } %>
+							</div>
+						</form>
+
+						<% if (row && perms.edit && (draft || open || st === 'cancelled' || st === 'received')) { %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('catalog.stock.po.actions') %></div>
+							<div class="card-body d-grid gap-2">
+								<% if (draft || open) { %><button type="button" class="btn btn-outline-primary rounded-0" id="a-send"><i class="fa-solid fa-paper-plane me-1"></i><%= i18n.__('catalog.stock.po.send') %></button><% } %>
+								<% if (draft) { %><button type="button" class="btn btn-outline-primary rounded-0" data-status="sent"><i class="fa-solid fa-check me-1"></i><%= i18n.__('catalog.stock.po.mark_sent') %></button><% } %>
+								<% if (draft || st === 'sent') { %><button type="button" class="btn btn-outline-primary rounded-0" data-status="confirmed"><i class="fa-solid fa-check-double me-1"></i><%= i18n.__('catalog.stock.po.mark_confirmed') %></button><% } %>
+								<% if (open) { %><button type="button" class="btn btn-primary rounded-0" id="a-receive"><i class="fa-solid fa-truck-ramp-box me-1"></i><%= i18n.__('catalog.stock.po.receive') %></button><% } %>
+								<% if ((draft || open) && perms.delete) { %><button type="button" class="btn btn-outline-danger rounded-0" data-status="cancelled"><i class="fa-solid fa-ban me-1"></i><%= i18n.__('catalog.stock.po.cancel') %></button><% } %>
+								<% if (draft && perms.delete) { %><button type="button" class="btn btn-outline-danger rounded-0" id="a-delete"><i class="fa-regular fa-trash-can me-1"></i><%= i18n.__('catalog.stock.po.delete') %></button><% } %>
+							</div>
+						</div>
+						<% } %>
+					</div>
+
+					<div class="col-xl-8">
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('catalog.stock.po.lines') %></div>
+							<div class="card-body">
+								<% if (draft && editable) { %>
+								<div class="d-flex flex-wrap gap-2 mb-3">
+									<input type="search" class="form-control rounded-0" id="p-search" list="p-options" placeholder="<%= i18n.__('catalog.stock.po.product_search') %>" style="max-width: 360px" />
+									<datalist id="p-options"></datalist>
+									<select class="form-select rounded-0" id="p-variant" style="max-width: 240px; display: none"></select>
+									<button type="button" class="btn btn-outline-primary rounded-0" id="p-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('catalog.stock.po.add_line') %></button>
+								</div>
+								<% } %>
+								<div class="table-responsive">
+									<table class="table table-bordered table-sm align-middle mb-0">
+										<thead>
+											<tr>
+												<th><%= i18n.__('catalog.stock.po.product') %></th>
+												<th style="width: 150px"><%= i18n.__('catalog.stock.po.supplier_sku') %></th>
+												<th style="width: 110px" class="text-end"><%= i18n.__('catalog.stock.po.qty') %></th>
+												<th style="width: 130px" class="text-end"><%= i18n.__('catalog.stock.po.price') %></th>
+												<th style="width: 130px" class="text-end"><%= i18n.__('catalog.stock.po.sum') %></th>
+												<% if (row && !draft) { %><th style="width: 110px" class="text-end"><%= i18n.__('catalog.stock.po.received') %></th><% } %>
+												<% if (draft && editable) { %><th style="width: 50px"></th><% } %>
+											</tr>
+										</thead>
+										<tbody id="lines">
+											<% (row ? row.items : []).forEach((it) => { %>
+											<tr data-product="<%= it.id_product %>" data-variant="<%= it.id_variant %>" data-id="<%= it.id %>">
+												<td><a href="/catalog/products/<%= it.id_product %>/" target="_blank"><%= it.name %></a><% if (it.variant_label) { %> <span class="text-muted">— <%= it.variant_label %></span><% } %><div class="small text-muted"><%= it.sku || '' %></div></td>
+												<td><input class="form-control form-control-sm rounded-0" data-f="supplier_sku" maxlength="64" value="<%= it.supplier_sku || '' %>" <%= editable ? '' : 'disabled' %> /></td>
+												<td><input type="number" min="0.001" step="any" class="form-control form-control-sm rounded-0 text-end" data-f="qty" value="<%= it.qty %>" <%= draft && editable ? '' : 'disabled' %> /></td>
+												<td><input type="number" min="0" step="any" class="form-control form-control-sm rounded-0 text-end" data-f="price" value="<%= it.price === null ? '' : it.price %>" <%= editable && perms.cost ? '' : 'disabled' %> /></td>
+												<td class="text-end" data-sum></td>
+												<% if (row && !draft) { %><td class="text-end <%= it.qty_received >= it.qty ? 'text-success' : '' %>" data-received="<%= it.qty_received %>"><%= it.qty_received %></td><% } %>
+												<% if (draft && editable) { %><td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" data-del><i class="fa-solid fa-xmark"></i></button></td><% } %>
+											</tr>
+											<% }) %>
+										</tbody>
+										<tfoot>
+											<tr><td colspan="4" class="text-end fw-semibold"><%= i18n.__('catalog.stock.po.total') %></td><td class="text-end fw-semibold" id="t-total"></td><% if (row && !draft) { %><td></td><% } %><% if (draft && editable) { %><td></td><% } %></tr>
+										</tfoot>
+									</table>
+								</div>
+								<div class="text-muted small mt-2 <%= (row && row.items.length) ? 'd-none' : '' %>" id="lines-empty"><%= i18n.__('catalog.stock.po.no_lines') %></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Надіслати постачальнику -->
+		<div class="modal fade" id="m-send" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h1 class="modal-title fs-6"><%= i18n.__('catalog.stock.po.send') %></h1><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<label class="form-label">Email</label>
+						<input type="email" class="form-control rounded-0" id="send-email" value="<%= row ? (row.supplier_email || '') : '' %>" />
+						<div class="form-text"><%= i18n.__('catalog.stock.po.send_hint') %></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-primary rounded-0" id="send-go"><i class="fa-solid fa-paper-plane me-1"></i><%= i18n.__('catalog.stock.po.send') %></button></div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Приймання -->
+		<div class="modal fade" id="m-receive" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h1 class="modal-title fs-6"><%= i18n.__('catalog.stock.po.receive') %></h1><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<table class="table table-bordered table-sm align-middle">
+							<thead><tr><th><%= i18n.__('catalog.stock.po.product') %></th><th class="text-end" style="width: 120px"><%= i18n.__('catalog.stock.po.left') %></th><th class="text-end" style="width: 140px"><%= i18n.__('catalog.stock.po.receive_now') %></th></tr></thead>
+							<tbody>
+								<% (row ? row.items : []).filter((it) => it.qty > it.qty_received).forEach((it) => { %>
+								<tr><td><%= it.name %><% if (it.variant_label) { %> — <%= it.variant_label %><% } %></td><td class="text-end"><%= Math.round((it.qty - it.qty_received) * 1000) / 1000 %></td><td><input type="number" min="0" step="any" class="form-control form-control-sm rounded-0 text-end" data-recv="<%= it.id %>" value="<%= Math.round((it.qty - it.qty_received) * 1000) / 1000 %>" /></td></tr>
+								<% }) %>
+							</tbody>
+						</table>
+						<div class="form-check"><input class="form-check-input" type="checkbox" id="recv-post" checked /><label class="form-check-label" for="recv-post"><%= i18n.__('catalog.stock.po.post_now') %></label></div>
+						<div class="form-text"><%= i18n.__('catalog.stock.po.receive_hint') %></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-primary rounded-0" id="recv-go"><i class="fa-solid fa-truck-ramp-box me-1"></i><%= i18n.__('catalog.stock.po.receive') %></button></div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const ID = <%= row ? row.id : 'null' %>;
+				let VERSION = <%= row ? row.version : 0 %>;
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const num = (v) => Number(String(v == null ? "" : v).replace(",", ".")) || 0;
+				async function api(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || "Error");
+					return j;
+				}
+				const lines = $("lines");
+				function recalc() {
+					let total = 0;
+					lines.querySelectorAll("tr").forEach((tr) => {
+						const q = num(tr.querySelector('[data-f="qty"]').value);
+						const p = tr.querySelector('[data-f="price"]').value;
+						const s = p === "" ? null : q * num(p);
+						tr.querySelector("[data-sum]").textContent = s === null ? "—" : s.toFixed(2);
+						total += s || 0;
+					});
+					$("t-total").textContent = total.toFixed(2);
+					$("lines-empty").classList.toggle("d-none", !!lines.children.length);
+				}
+				lines.addEventListener("input", recalc);
+				lines.addEventListener("click", (e) => {
+					if (!e.target.closest("[data-del]")) return;
+					e.target.closest("tr").remove();
+					recalc();
+				});
+				recalc();
+
+				// ── Додавання рядка (чернетка) ──
+				const search = $("p-search");
+				if (search) {
+					let found = [];
+					let timer;
+					const variantSel = $("p-variant");
+					search.addEventListener("input", () => {
+						clearTimeout(timer);
+						timer = setTimeout(async () => {
+							const r = await api("/api/catalog/products/search/", { search: search.value.trim() }).catch(() => ({ rows: [] }));
+							found = r.rows || [];
+							$("p-options").innerHTML = found.map((p) => `<option value="${esc(p.name)} [#${p.id}]"></option>`).join("");
+						}, 300);
+					});
+					const picked = () => {
+						const m = search.value.match(/\[#(\d+)\]$/);
+						return m ? found.find((x) => x.id === parseInt(m[1], 10)) : null;
+					};
+					search.addEventListener("change", async () => {
+						const p = picked();
+						variantSel.style.display = "none";
+						variantSel.innerHTML = "";
+						if (!p) return;
+						const r = await api(`/api/catalog/products/${p.id}/bundle/variants/`, { id_product: p.id }).catch(() => ({ rows: [] }));
+						if (r.rows && r.rows.length) {
+							r.rows.forEach((v) => variantSel.add(new Option(`${v.label || "#" + v.id}${v.sku ? " · " + v.sku : ""}`, v.id)));
+							variantSel.style.display = "";
+						}
+					});
+					$("p-add").addEventListener("click", () => {
+						const p = picked();
+						if (!p) return;
+						const idVariant = variantSel.style.display === "none" ? 0 : parseInt(variantSel.value, 10) || 0;
+						if (lines.querySelector(`tr[data-product="${p.id}"][data-variant="${idVariant}"]`)) return notyf.error("<%= i18n.__('catalog.stock.po.duplicate') %>");
+						const label = idVariant ? variantSel.selectedOptions[0].text : "";
+						const tr = document.createElement("tr");
+						tr.dataset.product = p.id;
+						tr.dataset.variant = idVariant;
+						tr.innerHTML = `<td><a href="/catalog/products/${p.id}/" target="_blank">${esc(p.name)}</a>${label ? ` <span class="text-muted">— ${esc(label)}</span>` : ""}<div class="small text-muted">${esc(p.sku || "")}</div></td>
+							<td><input class="form-control form-control-sm rounded-0" data-f="supplier_sku" maxlength="64" /></td>
+							<td><input type="number" min="0.001" step="any" class="form-control form-control-sm rounded-0 text-end" data-f="qty" value="1" /></td>
+							<td><input type="number" min="0" step="any" class="form-control form-control-sm rounded-0 text-end" data-f="price" value="<%= perms.cost ? '' : '' %>" <%= perms.cost ? '' : 'disabled' %> /></td>
+							<td class="text-end" data-sum></td>
+							<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" data-del><i class="fa-solid fa-xmark"></i></button></td>`;
+						lines.appendChild(tr);
+						search.value = "";
+						variantSel.style.display = "none";
+						recalc();
+					});
+				}
+
+				// ── Збереження ──
+				const form = $("h-form");
+				form.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const items = [...lines.querySelectorAll("tr")].map((tr) => ({
+						id_product: Number(tr.dataset.product),
+						id_variant: Number(tr.dataset.variant) || 0,
+						supplier_sku: tr.querySelector('[data-f="supplier_sku"]').value,
+						qty: tr.querySelector('[data-f="qty"]').value,
+						price: tr.querySelector('[data-f="price"]').value,
+					}));
+					try {
+						const r = await api("/api/catalog/products/purchase-orders/save/", {
+							id: ID,
+							version: VERSION,
+							header: { id_supplier: form.id_supplier.value, id_warehouse: form.id_warehouse.value, currency: form.currency.value.toUpperCase(), expected_date: form.expected_date.value, external_number: form.external_number.value, comment: form.comment.value },
+							items,
+						});
+						if (!ID) return (location.href = "/catalog/stock/purchase-orders/" + r.id + "/");
+						VERSION = r.version;
+						notyf.success("<%= i18n.__('catalog.stock.po.saved') %>");
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+
+				// ── Дії ──
+				document.querySelectorAll("[data-status]").forEach((b) =>
+					b.addEventListener("click", async () => {
+						const s = b.dataset.status;
+						const q = { sent: "<%= i18n.__('catalog.stock.po.q_sent') %>", confirmed: "<%= i18n.__('catalog.stock.po.q_confirmed') %>", cancelled: "<%= i18n.__('catalog.stock.po.q_cancelled') %>" }[s];
+						if (!(await gcDialog.confirm(q, { danger: s === "cancelled" }))) return;
+						try {
+							await api(`/api/catalog/products/purchase-orders/${ID}/status/`, { status: s, version: VERSION });
+							location.reload();
+						} catch (err) {
+							notyf.error(err.message);
+						}
+					})
+				);
+				if ($("a-send")) {
+					const m = new bootstrap.Modal($("m-send"));
+					$("a-send").addEventListener("click", () => m.show());
+					$("send-go").addEventListener("click", async () => {
+						$("send-go").disabled = true;
+						try {
+							const r = await api(`/api/catalog/products/purchase-orders/${ID}/send/`, { email: $("send-email").value.trim() });
+							notyf.success("<%= i18n.__('catalog.stock.po.sent_to') %> " + r.to);
+							setTimeout(() => location.reload(), 800);
+						} catch (err) {
+							notyf.error(err.message);
+							$("send-go").disabled = false;
+						}
+					});
+				}
+				if ($("a-receive")) {
+					const m = new bootstrap.Modal($("m-receive"));
+					$("a-receive").addEventListener("click", () => m.show());
+					$("recv-go").addEventListener("click", async () => {
+						const lns = [...document.querySelectorAll("[data-recv]")].map((el) => ({ id: Number(el.dataset.recv), qty: num(el.value) })).filter((l) => l.qty > 0);
+						if (!lns.length) return notyf.error("<%= i18n.__('catalog.stock.po.nothing_to_receive') %>");
+						$("recv-go").disabled = true;
+						try {
+							const r = await api(`/api/catalog/products/purchase-orders/${ID}/receive/`, { version: VERSION, lines: lns, post: $("recv-post").checked });
+							notyf.success("<%= i18n.__('catalog.stock.po.received_ok') %>");
+							setTimeout(() => (location.href = r.posted ? location.href : "/catalog/stock/documents/" + r.id_document + "/"), 600);
+						} catch (err) {
+							notyf.error(err.message);
+							$("recv-go").disabled = false;
+						}
+					});
+				}
+				if ($("a-delete"))
+					$("a-delete").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('catalog.stock.po.q_delete') %>", { danger: true }))) return;
+						try {
+							await api(`/api/catalog/products/purchase-orders/${ID}/delete/`);
+							location.href = "/catalog/stock/purchase-orders/";
+						} catch (err) {
+							notyf.error(err.message);
+						}
+					});
+			})();
+		</script>
+	</body>
+</html>
