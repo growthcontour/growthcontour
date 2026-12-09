@@ -1,0 +1,38 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#0057B8" />
+		<title><%= i18n.__('pwa.offline.title') %></title>
+		<link rel="icon" type="image/png" sizes="192x192" href="/assets/images/favicon/android-chrome-192x192.png" />
+		<style>
+			/* Без зовнішніх стилів: сторінка має відкриватися без мережі */
+			html, body { height: 100%; margin: 0; }
+			body { display: flex; align-items: center; justify-content: center; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f4f6f9; color: #212529; }
+			@media (prefers-color-scheme: dark) { body { background: #16191d; color: #e9ecef; } .card { background: #212529 !important; border-color: #343a40 !important; } }
+			.card { max-width: 420px; margin: 16px; padding: 32px 28px; background: #fff; border: 1px solid #dee2e6; border-top: 4px solid #0057B8; text-align: center; }
+			h1 { font-size: 1.35rem; margin: 16px 0 8px; }
+			p { margin: 0 0 20px; line-height: 1.5; opacity: 0.85; }
+			button { background: #0057B8; color: #fff; border: 0; padding: 10px 24px; font-size: 1rem; cursor: pointer; }
+			svg { width: 56px; height: 56px; color: #0057B8; }
+		</style>
+	</head>
+	<body>
+		<div class="card">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0" /><path d="M5 12.5a10 10 0 0 1 14 0" /><path d="M8.5 16a5 5 0 0 1 7 0" /><path d="M12 19.5h.01" /><path d="M3 3l18 18" /></svg>
+			<h1><%= i18n.__('pwa.offline.title') %></h1>
+			<p><%= i18n.__('pwa.offline.text') %></p>
+			<button type="button" id="retry"><%= i18n.__('pwa.offline.retry') %></button>
+		</div>
+		<script>
+			document.getElementById("retry").addEventListener("click", function () {
+				location.reload();
+			});
+			// Мережа повернулась — оновлюємо сторінку саму
+			window.addEventListener("online", function () {
+				location.reload();
+			});
+		</script>
+	</body>
+</html>

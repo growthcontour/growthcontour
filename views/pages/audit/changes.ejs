@@ -1,0 +1,119 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('changes.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<span><%= i18n.__('changes.title') %></span>
+				<div>
+					<ul class="list-inline mb-0">
+						<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('changes.home') %></span></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/audit/"><%= i18n.__('changes.audit') %></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('changes.title') %></li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('changes.help') %> <a href="/catalog/history/"><%= i18n.__('changes.products_link') %></a></div>
+			<div class="card border-primary rounded-0">
+				<div class="card-header text-bg-primary rounded-0">
+					<div class="row g-2 align-items-center">
+						<div class="col-md-2">
+							<select class="form-select form-select-sm rounded-0" id="c-section">
+								<option value=""><%= i18n.__('changes.all_sections') %></option>
+								<% sections.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('changes.sections.' + s) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-3">
+							<select class="form-select form-select-sm rounded-0" id="c-user">
+								<option value=""><%= i18n.__('changes.all_users') %></option>
+								<% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name || ('#' + u.id) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><span class="input-group-text rounded-0"><%= i18n.__('changes.from') %></span><input type="date" class="form-control rounded-0" id="c-from" /></div></div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><span class="input-group-text rounded-0"><%= i18n.__('changes.to') %></span><input type="date" class="form-control rounded-0" id="c-to" /></div></div>
+					</div>
+				</div>
+				<div class="card-body p-0"><div id="c-table"></div></div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const sectionName = (s) => ({ <% sections.forEach((s) => { %><%- JSON.stringify(s) %>: <%- JSON.stringify(i18n.__('changes.sections.' + s)) %>, <% }) %> })[s] || s;
+				const URLS = { lead: "/leads/", client: "/clients/", order: "/orders/", deal: "/deals/" };
+				const filters = () => ({ section: $("c-section").value, id_user: $("c-user").value, from: $("c-from").value, to: $("c-to").value });
+				const post = (url, body) =>
+					fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) }).then((r) =>
+						r.json().then((d) => {
+							if (!r.ok || !d.ok) throw new Error(d.error || <%- JSON.stringify(i18n.__('changes.e.server')) %>);
+							return d;
+						})
+					);
+				const short = (v) => {
+					const s = String(v ?? "");
+					return s.length > 300 ? s.slice(0, 300) + "…" : s;
+				};
+
+				const table = new Tabulator("#c-table", {
+					layout: "fitColumns",
+					ajaxURL: "/api/audit/changes/",
+					ajaxRequestFunc: (url, cfg, p) => post(url, { ...filters(), page: p.page, size: p.size }),
+					pagination: true,
+					paginationMode: "remote",
+					paginationSize: 50,
+					placeholder: <%- JSON.stringify(i18n.__('changes.empty')) %>,
+					columns: [
+						{ title: <%- JSON.stringify(i18n.__('changes.c_date')) %>, field: "date_add", width: 160, headerSort: false, formatter: (c) => esc(new Date(c.getValue()).toLocaleString(LOCALE)) },
+						{ title: <%- JSON.stringify(i18n.__('changes.c_section')) %>, field: "src", width: 120, headerSort: false, formatter: (c) => esc(sectionName(c.getValue())) },
+						{
+							title: <%- JSON.stringify(i18n.__('changes.c_record')) %>,
+							field: "entity_name",
+							minWidth: 180,
+							headerSort: false,
+							formatter: (c) => {
+								const d = c.getData();
+								const base = URLS[d.src];
+								const text = esc(d.entity_name || "#" + d.id_entity);
+								return base ? `<a href="${base}${Number(d.id_entity)}${d.src === "deal" ? "" : "/"}">${text}</a>` : text;
+							},
+						},
+						{ title: <%- JSON.stringify(i18n.__('changes.c_action')) %>, field: "action_text", minWidth: 160, headerSort: false, formatter: (c) => esc(c.getValue()) + (c.getData().field_text ? `<div class="small text-muted">${esc(c.getData().field_text)}</div>` : "") },
+						{
+							title: <%- JSON.stringify(i18n.__('changes.c_change')) %>,
+							field: "new_text",
+							minWidth: 260,
+							headerSort: false,
+							formatter: (c) => {
+								const d = c.getData();
+								let h = "";
+								if (d.old_text != null || d.new_text != null)
+									h = `<s class="text-muted">${esc(short(d.old_text ?? "—") || "—")}</s> <i class="fa-solid fa-arrow-right-long mx-1 text-muted"></i> <b>${esc(short(d.new_text ?? "—") || "—")}</b>`;
+								if (d.note && d.src !== "order") h += `<div class="small fst-italic text-muted">${esc(short(d.note))}</div>`;
+								return h || "—";
+							},
+						},
+						{ title: <%- JSON.stringify(i18n.__('changes.c_user')) %>, field: "user_name", width: 170, headerSort: false, formatter: (c) => esc(c.getValue() || <%- JSON.stringify(i18n.__('changes.system')) %>) },
+					],
+				});
+				["c-section", "c-user", "c-from", "c-to"].forEach((id) => $(id).addEventListener("change", () => table.setPage(1)));
+			})();
+		</script>
+	</body>
+</html>

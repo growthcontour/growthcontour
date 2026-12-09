@@ -1,0 +1,886 @@
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+<script src="/assets/js/jquery/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
+<script src="/socket.io/socket.io.min.js"></script>
+<script src="/assets/js/notyf/notyf.min.js"></script>
+<!-- Діалоги системи замість alert / confirm / prompt браузера:
+     gcDialog.alert(text, type) — повідомлення Notyf;
+     gcDialog.confirm(text, { title, ok, danger }) → Promise<boolean> — модалка по центру;
+     gcDialog.prompt(text, value) → Promise<string|null>.
+     window.alert перехоплено глобально: старі виклики показують Notyf замість вікна браузера. -->
+<div class="modal fade" id="gcDialogModal" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered">
+		<div class="modal-content rounded-0">
+			<div class="modal-header">
+				<h5 class="modal-title" id="gcDialogTitle"><%= i18n.__('dialog.confirm_title') %></h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('dialog.cancel') %>"></button>
+			</div>
+			<div class="modal-body">
+				<div id="gcDialogText" style="white-space: pre-line"></div>
+				<input type="text" class="form-control rounded-0 mt-3 d-none" id="gcDialogInput" />
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('dialog.cancel') %></button>
+				<button type="button" class="btn btn-primary rounded-0" id="gcDialogOk"><%= i18n.__('dialog.ok') %></button>
+			</div>
+		</div>
+	</div>
+</div>
+<script>
+	(function () {
+		var notyf = null;
+		function toast(message, type) {
+			if (typeof Notyf === "undefined") return;
+			if (!notyf)
+				notyf = window.gcChatNotyf || (window.gcChatNotyf = new Notyf({
+					duration: 4000,
+					position: { x: "right", y: "top" },
+					types: [
+						{ type: "error", background: "indianred", dismissible: true, icon: false },
+						{ type: "info", background: "#0d6efd", dismissible: true, icon: false },
+					],
+				}));
+			var t = document.createElement("div");
+			t.textContent = String(message == null ? "" : message);
+			notyf.open({ type: type || "info", message: t.innerHTML.replace(/\n/g, "<br>"), dismissible: true });
+		}
+
+		var el = document.getElementById("gcDialogModal");
+		var queue = Promise.resolve();
+		var DEF_TITLE = el.querySelector("#gcDialogTitle").textContent;
+		var DEF_OK = el.querySelector("#gcDialogOk").textContent;
+
+		// Модалки по черзі: наступна відкривається після закриття попередньої
+		function open(text, opt, withInput, value) {
+			var run = function () {
+				return new Promise(function (resolve) {
+					var modal = bootstrap.Modal.getOrCreateInstance(el);
+					var ok = el.querySelector("#gcDialogOk");
+					var input = el.querySelector("#gcDialogInput");
+					var result = withInput ? null : false;
+					el.querySelector("#gcDialogTitle").textContent = (opt && opt.title) || DEF_TITLE;
+					el.querySelector("#gcDialogText").textContent = String(text == null ? "" : text);
+					ok.textContent = (opt && opt.ok) || DEF_OK;
+					ok.className = "btn rounded-0 " + (opt && opt.danger ? "btn-danger" : "btn-primary");
+					input.classList.toggle("d-none", !withInput);
+					input.value = withInput ? String(value == null ? "" : value) : "";
+					function accept() {
+						result = withInput ? input.value : true;
+						modal.hide();
+					}
+					function onKey(e) {
+						if (e.key === "Enter") {
+							e.preventDefault();
+							accept();
+						}
+					}
+					function onShown() {
+						(withInput ? input : ok).focus();
+					}
+					function onHidden() {
+						ok.removeEventListener("click", accept);
+						input.removeEventListener("keydown", onKey);
+						el.removeEventListener("shown.bs.modal", onShown);
+						el.removeEventListener("hidden.bs.modal", onHidden);
+						resolve(result);
+					}
+					ok.addEventListener("click", accept);
+					input.addEventListener("keydown", onKey);
+					el.addEventListener("shown.bs.modal", onShown);
+					el.addEventListener("hidden.bs.modal", onHidden);
+					modal.show();
+				});
+			};
+			var p = queue.then(run, run);
+			queue = p.catch(function () {});
+			return p;
+		}
+
+		window.gcDialog = {
+			alert: function (text, type) {
+				toast(text, type || "error");
+			},
+			success: function (text) {
+				toast(text, "success");
+			},
+			confirm: function (text, opt) {
+				return open(text, opt, false);
+			},
+			prompt: function (text, value, opt) {
+				return open(text, opt, true, value);
+			},
+		};
+		// Старі виклики alert() — Notyf замість вікна браузера
+		window.alert = function (text) {
+			toast(text, "error");
+		};
+	})();
+</script>
+<% if (typeof user !== 'undefined' && user) { %>
+<!-- Черга масових дій з прогресом (controllers/common/jobs.js):
+     gcJobs.run(url, body, { title }) → Promise<результат> — POST на маршрут, що повертає { job: { id } }; панель прогресу
+     внизу ліворуч, кнопка "Скасувати"; задачі, що ще йдуть, панель показує й після переходу на іншу сторінку. -->
+<div id="gcJobs" class="position-fixed bottom-0 start-0 p-3 d-flex flex-column gap-2" style="z-index: 1090; width: 360px; max-width: 100vw"></div>
+<script>
+	(function () {
+		var L = <%- JSON.stringify({ cancel: i18n.__('jobs.cancel'), done: i18n.__('jobs.done'), changed: i18n.__('jobs.changed'), skipped: i18n.__('jobs.skipped'), error: i18n.__('jobs.error'), canceled: i18n.__('jobs.canceled'), interrupted: i18n.__('jobs.interrupted'), running: i18n.__('jobs.running') }).replace(/</g, '\\u003c') %>;
+		var box = document.getElementById("gcJobs");
+		var tracked = {}; // id → { resolve, reject, el, timer }
+		var KEY = "gcJobs";
+		function esc(s) {
+			return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+				return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+			});
+		}
+		function stored() {
+			try {
+				return JSON.parse(sessionStorage.getItem(KEY) || "[]");
+			} catch (e) {
+				return [];
+			}
+		}
+		function store(list) {
+			try {
+				sessionStorage.setItem(KEY, JSON.stringify(list.slice(-10)));
+			} catch (e) {}
+		}
+		function post(url, body) {
+			return fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) }).then(function (r) {
+				return r.json().catch(function () { return {}; }).then(function (j) {
+					if (!r.ok || j.ok === false) throw new Error(j.message || j.error || L.error);
+					return j;
+				});
+			});
+		}
+		function card(id) {
+			var el = document.createElement("div");
+			el.className = "card border-primary rounded-0 shadow";
+			el.innerHTML = '<div class="card-header text-bg-primary rounded-0 py-1 small d-flex align-items-center gap-2"><span class="me-auto text-truncate" data-t></span><button type="button" class="btn-close btn-close-white btn-sm d-none" data-x></button></div>' +
+				'<div class="card-body p-2"><div class="progress rounded-0 mb-1" style="height: 8px"><div class="progress-bar" data-bar style="width: 0%"></div></div>' +
+				'<div class="d-flex small text-muted align-items-center gap-2"><span class="me-auto" data-s></span><button type="button" class="btn btn-sm btn-link p-0" data-c>' + esc(L.cancel) + "</button></div></div>";
+			el.querySelector("[data-c]").addEventListener("click", function () {
+				post("/api/jobs/" + id + "/cancel/").catch(function () {});
+			});
+			el.querySelector("[data-x]").addEventListener("click", function () {
+				el.remove();
+			});
+			box.appendChild(el);
+			return el;
+		}
+		function paint(t, j) {
+			t.el.querySelector("[data-t]").textContent = j.title || "";
+			var bar = t.el.querySelector("[data-bar]");
+			bar.style.width = j.percent + "%";
+			bar.className = "progress-bar" + (j.status === "running" ? " progress-bar-striped progress-bar-animated" : j.status === "done" ? " bg-success" : " bg-danger");
+			var text = j.status === "running" ? L.running.replace("{{n}}", j.processed).replace("{{total}}", j.total)
+				: j.status === "done" ? L.done
+				: j.status === "error" ? (j.error || L.error)
+				: L[j.status] || j.status;
+			if (j.status !== "running" && j.status !== "error") text += " · " + L.changed.replace("{{n}}", j.changed) + (j.skipped ? " · " + L.skipped.replace("{{n}}", j.skipped) : "");
+			t.el.querySelector("[data-s]").textContent = text;
+			t.el.querySelector("[data-c]").classList.toggle("d-none", j.status !== "running");
+			t.el.querySelector("[data-x]").classList.toggle("d-none", j.status === "running");
+		}
+		function finish(id, j) {
+			var t = tracked[id];
+			store(stored().filter(function (x) { return x !== id; }));
+			if (j.status === "done") {
+				if (t.resolve) t.resolve(j.result || { changed: j.changed, skipped: j.skipped });
+				setTimeout(function () { t.el.remove(); }, 8000);
+			} else if (t.reject) t.reject(new Error(j.status === "error" ? j.error || L.error : L[j.status] || j.status));
+			delete tracked[id];
+		}
+		function poll(id) {
+			var t = tracked[id];
+			post("/api/jobs/" + id + "/")
+				.then(function (r) {
+					paint(t, r.job);
+					if (r.job.status === "running") t.timer = setTimeout(function () { poll(id); }, 1000);
+					else finish(id, r.job);
+				})
+				.catch(function () {
+					t.el.remove();
+					store(stored().filter(function (x) { return x !== id; }));
+					delete tracked[id];
+				});
+		}
+		function track(id, resolve, reject) {
+			if (tracked[id]) return;
+			tracked[id] = { resolve: resolve, reject: reject, el: card(id) };
+			var list = stored();
+			if (list.indexOf(id) < 0) store(list.concat(id));
+			poll(id);
+		}
+		window.gcJobs = {
+			run: function (url, body) {
+				return post(url, body).then(function (r) {
+					var job = r.job;
+					if (!job || !job.id) return r; // маршрут виконав дію одразу
+					return new Promise(function (resolve, reject) {
+						track(job.id, resolve, reject);
+					});
+				});
+			},
+			track: function (id) {
+				track(Number(id));
+			},
+		};
+		// Задачі, що йдуть (запущені на іншій сторінці чи в іншій вкладці)
+		post("/api/jobs/active/")
+			.then(function (r) {
+				var keep = stored();
+				(r.jobs || []).forEach(function (j) {
+					if (j.status === "running" || keep.indexOf(j.id) >= 0) track(j.id);
+				});
+			})
+			.catch(function () {});
+	})();
+</script>
+<% } %>
+<script>
+	// Поведінка без обробників onclick / onerror у розмітці (сувора CSP їх блокує):
+	//   data-hide-on-error           — сховати зображення, що не завантажилось ("parent" — сховати батьківський елемент);
+	//   data-prevent-default         — клік без переходу за посиланням;
+	//   data-stop-propagation        — клік не доходить до рядка таблиці (посилання в клітинці Tabulator).
+	(function () {
+		document.addEventListener(
+			"error",
+			function (e) {
+				var el = e.target;
+				if (!el || !el.hasAttribute || !el.hasAttribute("data-hide-on-error")) return;
+				var target = el.getAttribute("data-hide-on-error") === "parent" ? el.parentNode : el;
+				if (target && target.style) target.style.display = "none";
+			},
+			true
+		);
+		document.addEventListener(
+			"click",
+			function (e) {
+				if (!e.target || !e.target.closest) return;
+				if (e.target.closest("[data-prevent-default]")) e.preventDefault();
+				if (e.target.closest("[data-stop-propagation]")) e.stopPropagation();
+			},
+			true
+		);
+	})();
+</script>
+<script>
+	// PWA: service worker (push + робота без мережі) і кнопка "Встановити застосунок"
+	(function () {
+		if ("serviceWorker" in navigator) {
+			window.addEventListener("load", function () {
+				navigator.serviceWorker.register("/sw-push.js", { scope: "/" }).catch(function () {});
+			});
+		}
+		var deferred = null;
+		window.addEventListener("beforeinstallprompt", function (e) {
+			e.preventDefault();
+			deferred = e;
+			var item = document.getElementById("pwa-install-item");
+			if (item) item.classList.remove("d-none");
+		});
+		window.addEventListener("appinstalled", function () {
+			deferred = null;
+			var item = document.getElementById("pwa-install-item");
+			if (item) item.classList.add("d-none");
+		});
+		document.addEventListener("click", function (e) {
+			if (e.target.closest("#pwa-install") && deferred) {
+				deferred.prompt();
+				deferred.userChoice.finally(function () {
+					deferred = null;
+				});
+			}
+			// Вихід: кеш статики очищається (на спільному пристрої)
+			if (e.target.closest("#logout-link") && navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("clear");
+		});
+	})();
+</script>
+<script src="/assets/js/favicon/favico.js"></script>
+<!-- Tabulator: спільні налаштування всіх таблиць (порожня таблиця, помилка завантаження, підписи пагінації, заблоковані колонки).
+     Застосовуються, щойно сторінка підключить tabulator.min.js — окремі таблиці можуть перевизначити будь-що. -->
+<script>
+	(function () {
+		var T = <%- JSON.stringify(i18n.__('header.table')).replace(/</g, '\\u003c') %>;
+		function apply(Tab) {
+			if (!Tab || Tab.__gcDefaults || !Tab.defaultOptions) return;
+			Tab.__gcDefaults = true;
+			Object.assign(Tab.defaultOptions, {
+				placeholder: T.empty,
+				dataLoaderLoading: '<span class="spinner-border spinner-border-sm"></span>',
+				dataLoaderError: T.error,
+				locale: "uk",
+				langs: {
+					uk: {
+						pagination: { page_size: T.page_size, page_title: T.page, first: "‹‹", first_title: T.first, last: "››", last_title: T.last, prev: "‹", prev_title: T.prev, next: "›", next_title: T.next, all: T.all, counter: { showing: T.showing, of: T.of, rows: T.rows, pages: T.pages } },
+					},
+				},
+			});
+		}
+		// Колонки не перетягуються й не змінюють ширину мишкою в жодній таблиці — інакше таблиця перекошується.
+		// Примусово, навіть якщо сторінка передала інше (resizable у columnDefaults чи в окремій колонці)
+		function lockColumns(cols) {
+			return (cols || []).map(function (c) {
+				var x = Object.assign({}, c, { resizable: false });
+				if (Array.isArray(c.columns)) x.columns = lockColumns(c.columns);
+				return x;
+			});
+		}
+		function wrap(Tab) {
+			if (!Tab || Tab.__gcLocked) return Tab;
+			apply(Tab);
+			class GcTabulator extends Tab {
+				constructor(el, opt) {
+					var o = Object.assign({}, opt || {});
+					o.movableColumns = false;
+					o.columnDefaults = Object.assign({}, o.columnDefaults || {}, { resizable: false });
+					if (Array.isArray(o.columns)) o.columns = lockColumns(o.columns);
+					super(el, o);
+				}
+				setColumns(cols) {
+					return super.setColumns(lockColumns(cols));
+				}
+			}
+			GcTabulator.__gcLocked = true;
+			return GcTabulator;
+		}
+		if (window.Tabulator) window.Tabulator = wrap(window.Tabulator);
+		else {
+			var cur;
+			Object.defineProperty(window, "Tabulator", { configurable: true, get: function () { return cur; }, set: function (v) { cur = wrap(v); } });
+		}
+	})();
+</script>
+<!-- favicon -->
+<script>
+	var favico = new Favico({ animation: "none" });
+	var favico_count = 0;
+</script>
+<!-- io -->
+<script>
+	var audio = new Audio("/assets/mp3/new-message.mp3");
+</script>
+<script>
+	// Лише websocket: у кількох процесах (pm2 cluster) long-polling потребує sticky-сесій
+	const socket = io({ transports: ["websocket"] });
+
+	socket.emit("user:online", { userId: <%= user.id %> });
+
+	setInterval(function () {
+	  socket.emit("heartbeat", { userId: <%= user.id %> });
+	}, 30000);
+
+	socket.emit("room", "io_notifications_header");
+		socket.emit("room", `io_manager_notifications_<%= user.id %>`);
+
+	socket.emit("room", `io_user_session_<%= user.id %>`);
+	socket.on(`io_user_session_<%= user.id %>`, function () {
+		fetch("/api/me/session-check", { headers: { Accept: "application/json" }, credentials: "same-origin" })
+			.then(function (r) { if (r.status === 401) location.href = "/login/"; })
+			.catch(function () {});
+	});
+
+	socket.on("io_notifications_header", function (data) {
+	  handleNotification(data);
+	});
+	socket.on(`io_manager_notifications_<%= user.id %>`, function (data) {
+	  handleNotification(data);
+	});
+
+	const TAB_LISTS = {
+	  chat: "#notification-chat-list",
+	  profile: "#notification-profile-list",
+	  personal: "#notification-personal-list",
+	  system: "#notification-system-list",
+	  orders: "#notification-orders-list",
+	};
+
+	// ── Плейсхолдер "Немає повідомлень" ──────────────────────────
+	// Початкові <li> без data-event-id вважаємо плейсхолдерами й ніколи не видаляємо,
+	// тільки ховаємо/показуємо залежно від наявності реальних items.
+	function markPlaceholders() {
+	  $.each(TAB_LISTS, function (tab, sel) {
+	    $(sel).children("li").not("[data-event-id]").addClass("notif-empty");
+	  });
+	}
+
+	function refreshEmptyState(sel) {
+	  const $list = $(sel);
+	  const hasItems = $list.children("li[data-event-id]").length > 0;
+	  $list.children("li.notif-empty").toggle(!hasItems);
+	}
+
+	function refreshAllEmptyStates() {
+	  $.each(TAB_LISTS, function (tab, sel) {
+	    refreshEmptyState(sel);
+	  });
+	}
+
+	// ── Рендер одного елемента ───────────────────────────────────
+	  function renderItem(data) {
+	  const esc = function (s) { return $("<div>").text(s == null ? "" : s).html(); };
+	  const title = data.title || data.name || "<%= i18n.__('header.notifications.default_title') %>";
+	  // Лише відносний шлях усередині системи; порожній токен ("…/chat//") — на список діалогів
+	  const rawUrl = String(data.url || "");
+	  const href = /^\/(?!\/)[^"'<>\s]*$/.test(rawUrl) ? rawUrl.replace(/\/contact-center\/(chat|webchat)\/\/$/, "/contact-center/") : "#";
+	  const badge = Number(data.count) > 0 ? ` <span class="badge text-bg-success">${data.count}</span>` : "";
+
+	  // Іконка залежно від каналу
+	  let iconHtml;
+	  if (data.channel === "telegram") {
+	    iconHtml = '<span class="me-2" style="background:#24a1de"><i class="fa-brands fa-telegram"></i></span>';
+	  } else {
+	    iconHtml = '<span class="me-2"><i class="fa-solid fa-bell"></i></span>';
+	  }
+
+	  // Рядок дати (якщо є)
+	  const dateHtml = data.date ? `<p class="mb-0">${esc(data.date)}</p>` : "";
+
+	  return `
+	          <div class="d-flex align-items-center justify-content-between w-100">
+	              <a class="d-flex align-items-center flex-grow-1" href="${esc(href)}">
+	                  ${iconHtml}
+	                  <div>
+	                      <p class="mb-0">${esc(title)}${badge}</p>
+	                      <p class="mb-0 notif-text">${esc(data.message || "")}</p>
+	                      ${dateHtml}
+	                  </div>
+	              </a>
+	              <button type="button" class="btn btn-sm btn-link text-secondary notif-close ms-2" aria-label="Close">
+	                  <i class="fa-solid fa-xmark"></i>
+	              </button>
+	          </div>`;
+	}
+
+	function upsertItem(data, prepend) {
+	  const sel = TAB_LISTS[data.tab] || TAB_LISTS.personal;
+	  const $list = $(sel);
+	  const key = data.collapse_key || data.event_id;
+	  const $existing = $list.find(`li[data-collapse="${key}"]`);
+	  const html = renderItem(data);
+
+	   if ($existing.length > 0) {
+	    // Подія по топіку не несе персонального лічильника —
+	    // накопичуємо його на клієнті, поки сповіщення не прочитане.
+	    if (!data.count) {
+	      const prev = parseInt($existing.attr("data-count"), 10) || 1;
+	      data = Object.assign({}, data, { count: prev + 1 });
+	    }
+	    $existing.attr("data-count", data.count || 1);
+	    $existing.html(renderItem(data));
+	    if (prepend) $existing.prependTo($list);
+	  } else {
+	     const $li = $(`<li data-collapse="${key}" data-event-id="${data.event_id}" data-count="${data.count || 1}">${html}</li>`);
+	    if (prepend) $list.prepend($li);
+	    else $list.append($li);
+	  }
+	  refreshEmptyState(sel);
+	}
+
+	function showBellDot() {
+	  if ($(".notification-button").find(".position-absolute").length === 0) {
+	    $(".notification-button").append('<span class="position-absolute top-0 start-100 translate-middle p-2 bg-danger border border-light rounded-circle"></span>');
+	  }
+	}
+
+	var seenEvents = new Set();
+
+	function handleNotification(data) {
+	  var id = data.event_id;
+	  if (id != null) {
+	    if (seenEvents.has(id)) return; // той самий пуш із іншої кімнати — ігноруємо
+	    seenEvents.add(id);
+	  }
+	  var p = audio.play();
+	  if (p && p.catch) p.catch(function () {});
+	  favico_count = favico_count === 0 ? 1 : favico_count + 1;
+	  favico.badge(favico_count);
+	  upsertItem(data, true);
+	  showBellDot();
+	}
+
+	// ── Видалення через "x" ──────────────────────────────────────
+	$(document).on("click", ".notif-close", function (e) {
+	  e.preventDefault();
+	  e.stopPropagation();
+	  const $li = $(this).closest("li");
+	  const sel = "#" + $li.closest("ul").attr("id");
+	  const eventId = $li.data("event-id");
+	  const collapseKey = $li.data("collapse");
+
+	  // Оптимістично прибираємо з UI
+	  $li.remove();
+	  refreshEmptyState(sel);
+
+	  if (!eventId && !collapseKey) return;
+
+	  $.ajax({
+	     type: "POST",
+	     url: "/api/notifications/delete/",
+	     data: { event_id: eventId, collapse_key: collapseKey },
+	     success: function () {
+	       // Якщо відкритий список діалогів контакт-центру — оновити бейджі
+	       if (/^cc_conv_\d+$/.test(String(collapseKey)) && typeof loadTab === "function") {
+	         loadTab("open", true);
+	         if (typeof loadCounters === "function") loadCounters();
+	       }
+	     },
+	     error: function (err) {
+	       console.error(err);
+	     },
+	   });
+	});
+
+	// ── Читання з БД при завантаженні ────────────────────────────
+	$(document).ready(function () {
+	  markPlaceholders();
+
+	  $.ajax({
+	    type: "POST",
+	    url: "/api/notifications/list/",
+	    success: function (data) {
+	      if (!Array.isArray(data)) {
+	        refreshAllEmptyStates();
+	        return;
+	      }
+
+	      // прибираємо тільки реальні items (плейсхолдери лишаємо)
+	      $.each(TAB_LISTS, function (tab, sel) {
+	        $(sel).children("li[data-event-id]").remove();
+	      });
+
+	      data.forEach(function (item) {
+	        const tab = TAB_LISTS[item.tab] ? item.tab : "personal";
+	        upsertItem({ ...item, tab: tab }, false);
+	      });
+
+	      refreshAllEmptyStates();
+
+	      if (
+	        data.some(function (x) {
+	          return !x.read;
+	        })
+	      )
+	        showBellDot();
+	    },
+	    error: function (e) {
+	      console.error(e);
+	      refreshAllEmptyStates();
+	    },
+	  });
+	});
+
+	$("#notification_panel").on("shown.bs.offcanvas", function () {
+	  favico.reset();
+	  favico_count = 0;
+	  $(".notification-button").find(".position-absolute").remove();
+	  $.ajax({ type: "POST", url: "/api/notifications/seen/" }).fail(function (e) {
+	    console.error(e);
+	  });
+	});
+
+	document.addEventListener("visibilitychange", function () {
+	  if (document.visibilityState === "visible") {
+	    favico.reset();
+	    favico_count = 0;
+	  }
+	});
+</script>
+<!-- END io -->
+<!-- END SIM -->
+<% if (typeof can === 'function' && can('chat')) { %>
+<!-- Чат компанії: сам чат (сторінка /chat/, панель справа, "Пульс" на головній) -->
+<script src="/assets/js/chat/chat.js"></script>
+<!-- Лічильник непрочитаних у шапці, звук і сповіщення на робочому столі, термінові повідомлення й нагадування.
+     "Не турбувати" і неробочий час (quiet з /api/chat/unread/) — без звуку й сповіщень, крім термінових -->
+<script>
+	(function () {
+		var badge = document.getElementById("chat-unread-badge");
+		if (typeof socket === "undefined") return;
+		var ME = <%= Number(user.id) %>;
+		var onChatPage = location.pathname.indexOf("/chat/") === 0;
+		var panel = document.getElementById("chat_panel");
+		var panelOpen = false;
+		var total = null;
+		var lastMsg = null;
+		var timer = null;
+		var quiet = false;
+
+		function esc(s) {
+			return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+				return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+			});
+		}
+		// Notyf — та сама, що й у чаті (одна на сторінку)
+		function notyf() {
+			if (!window.gcChatNotyf)
+				window.gcChatNotyf = new Notyf({
+					duration: 4000,
+					position: { x: "right", y: "top" },
+					types: [
+						{ type: "error", background: "indianred", dismissible: true, icon: false },
+						{ type: "info", background: "#0d6efd", dismissible: true, icon: false },
+					],
+				});
+			return window.gcChatNotyf;
+		}
+		// Чат на цій сторінці: сторінка чату або панель справа (панель вмикається при першому відкритті)
+		function chatRoot() {
+			return document.querySelector('.chat-root[data-chat-mode="page"]') || (panel && panel.querySelector(".chat-root"));
+		}
+		function withChat(fn) {
+			var root = chatRoot();
+			if (!root || !window.gcChat) return;
+			if (panel && panel.contains(root)) bootstrap.Offcanvas.getOrCreateInstance(panel).show();
+			window.gcChat.boot(root).then(function (r) {
+				fn(r.chatApi);
+			});
+		}
+		// Відкрити повідомлення в чаті цієї сторінки (без переходу)
+		function openChat(d) {
+			if (!chatRoot()) return (location.href = "/chat/?room=" + encodeURIComponent(d.code || "") + "&message=" + Number(d.id_message));
+			withChat(function (api) {
+				api.open(Number(d.id_room), Number(d.id_message));
+			});
+		}
+		// Термінове (не зникає саме) і нагадування — через Notyf; клік відкриває повідомлення
+		function popup(kind, title, body, d) {
+			var n = notyf().open({ type: kind === "urgent" ? "error" : "info", message: "<strong>" + esc(title) + "</strong>" + (body ? "<br>" + esc(body) : ""), duration: kind === "urgent" ? 0 : 15000, dismissible: true });
+			n.on("click", function () {
+				notyf().dismiss(n);
+				openChat(d);
+			});
+			beep();
+			if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+				var dn = new Notification(title, { body: body, tag: "chat-" + kind + "-" + d.id_message, requireInteraction: kind === "urgent" });
+				dn.onclick = function () {
+					window.focus();
+					openChat(d);
+				};
+			}
+		}
+		function beep() {
+			try {
+				audio.currentTime = 0;
+				audio.play().catch(function () {});
+			} catch (e) {}
+		}
+
+		function show(n) {
+			if (!badge) return;
+			badge.textContent = n > 99 ? "99+" : String(n);
+			badge.classList.toggle("d-none", !n);
+		}
+		// Сповіщаємо, лише якщо людина зараз не дивиться на чат
+		function alertNew() {
+			var looking = !document.hidden && (onChatPage || panelOpen);
+			if (looking || (quiet && !(lastMsg && lastMsg.urgent))) return;
+			beep();
+			if (document.hidden && lastMsg && "Notification" in window && Notification.permission === "granted") {
+				var body = lastMsg.body ? String(lastMsg.body).replace(/@\[([^\]\n]{1,100})\]\((?:[udo]:\d+|all)\)/g, "@$1").replace(/\s+/g, " ").slice(0, 160) : lastMsg.files && lastMsg.files.length ? "📎 " + lastMsg.files[0].name : "";
+				var n = new Notification((lastMsg.author && lastMsg.author.name) || "<%= i18n.__('header.chat.new_message') %>", { body: body, tag: "chat-" + lastMsg.id_room, icon: lastMsg.author && lastMsg.author.avatar ? lastMsg.author.avatar : undefined });
+				var room = lastMsg.id_room;
+				n.onclick = function () {
+					window.focus();
+					openChat({ id_room: room, id_message: 0 });
+				};
+			}
+		}
+		function refresh() {
+			fetch("/api/chat/unread/", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
+				.then(function (r) { return r.json(); })
+				.then(function (r) {
+					if (!r || !r.ok) return;
+					var prev = total;
+					total = r.total;
+					quiet = !!r.quiet;
+					show(total);
+					if (prev !== null && total > prev) alertNew();
+				})
+				.catch(function () {});
+		}
+		function soon() {
+			clearTimeout(timer);
+			timer = setTimeout(refresh, 400);
+		}
+		socket.on("chat:message", function (m) {
+			if (m && m.id_user !== ME && m.type !== "system") lastMsg = m;
+			soon();
+		});
+		socket.on("chat:read", soon);
+		socket.on("chat:room", soon);
+		socket.on("chat:room:remove", soon);
+		socket.on("connect", soon);
+		// Термінове — повтор, доки не прочитають (сервер шле, поки людина не відкрила повідомлення)
+		socket.on("chat:urgent", function (d) {
+			if (d) popup("urgent", "<%= i18n.__('header.chat.urgent') %>" + (d.author ? " · " + d.author : ""), d.body || "", d);
+		});
+		socket.on("chat:reminder", function (d) {
+			if (d) popup("reminder", "<%= i18n.__('header.chat.reminder') %>" + (d.note ? ": " + d.note : ""), d.body || "", d);
+		});
+
+		if (panel) {
+			panel.addEventListener("shown.bs.offcanvas", function () {
+				panelOpen = true;
+			});
+			panel.addEventListener("hide.bs.offcanvas", function () {
+				panelOpen = false;
+			});
+		}
+		// Сторінка запису: "Обговорити" в шапці панелі — вибір чатів з карткою запису
+		var share = document.getElementById("chat-share-record");
+		if (share)
+			share.addEventListener("click", function () {
+				var rec = { type: share.dataset.type, id: Number(share.dataset.id) };
+				withChat(function (api) {
+					api.share(rec);
+				});
+			});
+		refresh();
+	})();
+</script>
+<% } %>
+<% if (typeof user !== 'undefined' && user) { %>
+<!-- Помилки JavaScript на сторінках → журнал помилок системи (і Sentry, якщо задано SENTRY_DSN). Не більше 10 за сторінку. -->
+<script>
+	(function () {
+		"use strict";
+		var sent = 0;
+		var last = "";
+		function report(type, message, stack, source, line) {
+			var key = type + "|" + message;
+			if (sent >= 10 || key === last || !message) return;
+			// Помилки чужих скриптів (розширення браузера, CDN без CORS) — без подробиць, їх не надсилаємо
+			if (message === "Script error." || /^(chrome|moz|safari)-extension:/.test(String(source || ""))) return;
+			sent++;
+			last = key;
+			try {
+				fetch("/api/client-errors/", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: type, message: String(message).slice(0, 500), stack: String(stack || "").slice(0, 4000), source: source || "", line: line || 0, page: location.pathname }) }).catch(function () {});
+			} catch (e) {}
+		}
+		window.addEventListener("error", function (e) {
+			if (e.error || e.message) report((e.error && e.error.name) || "Error", e.message || (e.error && e.error.message), e.error && e.error.stack, e.filename, e.lineno);
+		});
+		window.addEventListener("unhandledrejection", function (e) {
+			var r = e.reason || {};
+			report(r.name || "UnhandledRejection", r.message || String(e.reason || ""), r.stack, "", 0);
+		});
+	})();
+</script>
+<!-- Глобальний пошук: Ctrl+K (⌘K) з будь-якої сторінки -->
+<script>
+	(function () {
+		"use strict";
+		var L = {
+			placeholder: "<%= i18n.__('header.search.placeholder') %>",
+			hint: "<%= i18n.__('header.search.hint') %>",
+			empty: "<%= i18n.__('header.search.empty') %>",
+			error: "<%= i18n.__('header.search.error') %>",
+			orders: "<%= i18n.__('header.search.orders') %>",
+			clients: "<%= i18n.__('header.search.clients') %>",
+			products: "<%= i18n.__('header.search.products') %>",
+			leads: "<%= i18n.__('header.search.leads') %>",
+		};
+		var ICON = { orders: "fa-cart-shopping", clients: "fa-user", products: "fa-box", leads: "fa-bullseye" };
+		var esc = function (s) {
+			return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+				return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+			});
+		};
+		var el, input, out, modal, timer, seq = 0, active = -1;
+
+		function build() {
+			el = document.createElement("div");
+			el.className = "modal fade";
+			el.id = "gc-search";
+			el.tabIndex = -1;
+			el.innerHTML =
+				'<div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content rounded-0">' +
+				'<div class="modal-header p-2"><i class="fa-solid fa-magnifying-glass mx-2 text-muted"></i>' +
+				'<input type="search" class="form-control border-0 shadow-none" autocomplete="off" placeholder="' + esc(L.placeholder) + '"></div>' +
+				'<div class="modal-body p-0" style="max-height:60vh;overflow:auto"><div class="p-3 small text-muted">' + esc(L.hint) + "</div></div></div></div>";
+			document.body.appendChild(el);
+			input = el.querySelector("input");
+			out = el.querySelector(".modal-body");
+			modal = bootstrap.Modal.getOrCreateInstance(el);
+			el.addEventListener("shown.bs.modal", function () {
+				input.focus();
+				input.select();
+			});
+			input.addEventListener("input", function () {
+				clearTimeout(timer);
+				timer = setTimeout(run, 250);
+			});
+			input.addEventListener("keydown", function (e) {
+				var links = out.querySelectorAll("a[data-hit]");
+				if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+					e.preventDefault();
+					if (!links.length) return;
+					active = (active + (e.key === "ArrowDown" ? 1 : -1) + links.length) % links.length;
+					links.forEach(function (a, i) {
+						a.classList.toggle("active", i === active);
+					});
+					links[active].scrollIntoView({ block: "nearest" });
+				} else if (e.key === "Enter") {
+					e.preventDefault();
+					var a = links[active >= 0 ? active : 0];
+					if (a) location.href = a.getAttribute("href");
+				}
+			});
+		}
+
+		function run() {
+			var q = input.value.trim();
+			active = -1;
+			if (q.length < 2) {
+				out.innerHTML = '<div class="p-3 small text-muted">' + esc(L.hint) + "</div>";
+				return;
+			}
+			var my = ++seq;
+			fetch("/api/search/global/", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ q: q }) })
+				.then(function (r) {
+					return r.json();
+				})
+				.then(function (j) {
+					if (my !== seq) return;
+					if (!j.ok) throw new Error(j.error);
+					if (!j.groups.length) {
+						out.innerHTML = '<div class="p-3 text-muted">' + esc(L.empty) + "</div>";
+						return;
+					}
+					out.innerHTML = j.groups
+						.map(function (g) {
+							return (
+								'<div class="px-3 pt-2 pb-1 small fw-semibold text-muted border-bottom">' + esc(L[g.type] || g.type) + '</div><div class="list-group list-group-flush">' +
+								g.items
+									.map(function (it) {
+										return '<a data-hit class="list-group-item list-group-item-action rounded-0" href="' + esc(it.url) + '"><i class="fa-solid ' + ICON[g.type] + ' me-2 text-muted"></i>' + esc(it.title) + (it.sub ? '<div class="small text-muted ms-4">' + esc(it.sub) + "</div>" : "") + "</a>";
+									})
+									.join("") +
+								"</div>"
+							);
+						})
+						.join("");
+				})
+				.catch(function () {
+					if (my === seq) out.innerHTML = '<div class="p-3 text-danger">' + esc(L.error) + "</div>";
+				});
+		}
+
+		document.addEventListener("keydown", function (e) {
+			if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K" || e.code === "KeyK")) {
+				e.preventDefault();
+				if (!el) build();
+				modal.show();
+			}
+		});
+		// Будь-який елемент з data-gc-search відкриває пошук (кнопка в шапці)
+		document.addEventListener("click", function (e) {
+			if (!e.target.closest("[data-gc-search]")) return;
+			e.preventDefault();
+			if (!el) build();
+			modal.show();
+		});
+	})();
+</script>
+<% } %>

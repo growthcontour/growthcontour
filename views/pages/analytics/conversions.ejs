@@ -1,0 +1,212 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('analytics.conversions.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('analytics.conversions.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('analytics.conversions.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/analytics/"><%= i18n.__('analytics.conversions.breadcrumb.analytics') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('analytics.conversions.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/analytics/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('analytics.conversions.help') %></div>
+				<div class="row g-3 mb-3">
+					<div class="col-lg-4">
+						<div class="card border-primary rounded-0 h-100">
+							<div class="card-header text-bg-primary rounded-0"><i class="fa-solid fa-sliders me-1"></i><%= i18n.__('analytics.conversions.general') %></div>
+							<div class="card-body">
+								<label class="form-label small mb-1" for="c-trigger"><%= i18n.__('analytics.conversions.trigger') %></label>
+								<select class="form-select rounded-0" id="c-trigger" <%= perms.edit ? '' : 'disabled' %>>
+									<option value="paid" <%= settings.trigger === 'paid' ? 'selected' : '' %>><%= i18n.__('analytics.conversions.trigger_paid') %></option>
+									<option value="new" <%= settings.trigger === 'new' ? 'selected' : '' %>><%= i18n.__('analytics.conversions.trigger_new') %></option>
+								</select>
+								<div class="form-text"><%= i18n.__('analytics.conversions.trigger_help') %></div>
+								<hr />
+								<div class="small fw-semibold mb-1"><%= i18n.__('analytics.conversions.click_title') %></div>
+								<div class="form-text mt-0"><%= i18n.__('analytics.conversions.click_help') %></div>
+								<pre class="bg-light border p-2 small mb-0">"click": { "fbp": "…", "fbc": "…", "fbclid": "…", "gclid": "…", "ga_client_id": "…", "ip": "…", "user_agent": "…" }</pre>
+								<hr />
+								<div id="c-stats" class="small"></div>
+							</div>
+						</div>
+					</div>
+					<div class="col-lg-4">
+						<div class="card border-primary rounded-0 h-100">
+							<div class="card-header text-bg-primary rounded-0"><i class="fa-brands fa-meta me-1"></i><%= i18n.__('analytics.conversions.meta') %></div>
+							<div class="card-body">
+								<div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="m-enabled" <%= settings.meta.enabled ? 'checked' : '' %> <%= perms.edit ? '' : 'disabled' %> /><label class="form-check-label" for="m-enabled"><%= i18n.__('analytics.conversions.enabled') %></label></div>
+								<label class="form-label small mb-1" for="m-pixel"><%= i18n.__('analytics.conversions.pixel_id') %></label>
+								<input class="form-control rounded-0 mb-2" id="m-pixel" value="<%= settings.meta.pixel_id %>" <%= perms.edit ? '' : 'disabled' %> />
+								<label class="form-label small mb-1" for="m-token"><%= i18n.__('analytics.conversions.token') %></label>
+								<input class="form-control rounded-0 mb-1" id="m-token" type="password" autocomplete="new-password" placeholder="<%= settings.meta.has_token ? i18n.__('analytics.conversions.saved_secret') : '' %>" <%= perms.edit ? '' : 'disabled' %> />
+								<div class="form-text mt-0 mb-2"><%= i18n.__('analytics.conversions.token_help') %></div>
+								<label class="form-label small mb-1" for="m-test"><%= i18n.__('analytics.conversions.test_code') %></label>
+								<input class="form-control rounded-0 mb-1" id="m-test" value="<%= settings.meta.test_code %>" <%= perms.edit ? '' : 'disabled' %> />
+								<div class="form-text mt-0"><%= i18n.__('analytics.conversions.test_code_help') %></div>
+								<% if (settings.meta.enabled_at) { %><div class="small text-muted mt-2"><%= i18n.__('analytics.conversions.since') %> <%= settings.meta.enabled_at %></div><% } %>
+								<% if (perms.edit) { %><button type="button" class="btn btn-outline-primary rounded-0 mt-3" data-test="meta"><i class="fa-solid fa-vial me-1"></i><%= i18n.__('analytics.conversions.test') %></button><% } %>
+							</div>
+						</div>
+					</div>
+					<div class="col-lg-4">
+						<div class="card border-primary rounded-0 h-100">
+							<div class="card-header text-bg-primary rounded-0"><i class="fa-brands fa-google me-1"></i><%= i18n.__('analytics.conversions.google') %></div>
+							<div class="card-body">
+								<div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="g-enabled" <%= settings.google.enabled ? 'checked' : '' %> <%= perms.edit ? '' : 'disabled' %> /><label class="form-check-label" for="g-enabled"><%= i18n.__('analytics.conversions.enabled') %></label></div>
+								<label class="form-label small mb-1" for="g-mid"><%= i18n.__('analytics.conversions.measurement_id') %></label>
+								<input class="form-control rounded-0 mb-2" id="g-mid" placeholder="G-XXXXXXXXXX" value="<%= settings.google.measurement_id %>" <%= perms.edit ? '' : 'disabled' %> />
+								<label class="form-label small mb-1" for="g-secret"><%= i18n.__('analytics.conversions.api_secret') %></label>
+								<input class="form-control rounded-0 mb-1" id="g-secret" type="password" autocomplete="new-password" placeholder="<%= settings.google.has_secret ? i18n.__('analytics.conversions.saved_secret') : '' %>" <%= perms.edit ? '' : 'disabled' %> />
+								<div class="form-text mt-0"><%= i18n.__('analytics.conversions.google_help') %></div>
+								<% if (settings.google.enabled_at) { %><div class="small text-muted mt-2"><%= i18n.__('analytics.conversions.since') %> <%= settings.google.enabled_at %></div><% } %>
+								<% if (perms.edit) { %><button type="button" class="btn btn-outline-primary rounded-0 mt-3" data-test="google"><i class="fa-solid fa-vial me-1"></i><%= i18n.__('analytics.conversions.test') %></button><% } %>
+							</div>
+						</div>
+					</div>
+				</div>
+				<% if (perms.edit) { %><div class="mb-3"><button type="button" class="btn btn-primary rounded-0" id="c-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('analytics.conversions.save') %></button></div><% } %>
+
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex align-items-center gap-2">
+						<span class="me-auto"><i class="fa-solid fa-list me-1"></i><%= i18n.__('analytics.conversions.log') %></span>
+						<select class="form-select form-select-sm rounded-0 w-auto" id="f-platform">
+							<option value=""><%= i18n.__('analytics.conversions.all_platforms') %></option>
+							<option value="meta">Meta</option>
+							<option value="google">Google</option>
+						</select>
+						<select class="form-select form-select-sm rounded-0 w-auto" id="f-status">
+							<option value=""><%= i18n.__('analytics.conversions.all_statuses') %></option>
+							<option value="ok"><%= i18n.__('analytics.conversions.st.ok') %></option>
+							<option value="error"><%= i18n.__('analytics.conversions.st.error') %></option>
+						</select>
+						<% if (perms.edit) { %><button type="button" class="btn btn-sm btn-light rounded-0" id="c-retry"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('analytics.conversions.retry') %></button><% } %>
+					</div>
+					<div id="grid"></div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const notyf = new Notyf({ duration: 5000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const nf = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 2 });
+				const T = <%- JSON.stringify({ ok: i18n.__('analytics.conversions.st.ok'), error: i18n.__('analytics.conversions.st.error'), saved: i18n.__('analytics.conversions.saved'), test_ok: i18n.__('analytics.conversions.test_ok'), test_fail: i18n.__('analytics.conversions.test_fail'), retried: i18n.__('analytics.conversions.retried'), select: i18n.__('analytics.conversions.select_errors'), order: i18n.__('analytics.conversions.col.order'), platform: i18n.__('analytics.conversions.col.platform'), status: i18n.__('analytics.conversions.col.status'), attempts: i18n.__('analytics.conversions.col.attempts'), value: i18n.__('analytics.conversions.col.value'), response: i18n.__('analytics.conversions.col.response'), date: i18n.__('analytics.conversions.col.date'), stats: i18n.__('analytics.conversions.stats'), empty: i18n.__('analytics.conversions.empty') }) %>;
+				async function api(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.message || j.error || "Error");
+					return j;
+				}
+
+				const grid = new Tabulator("#grid", {
+					layout: "fitColumns",
+					height: "60vh",
+					placeholder: T.empty,
+					selectableRows: true,
+					columns: [
+						{ formatter: "rowSelection", titleFormatter: "rowSelection", hozAlign: "center", headerSort: false, width: 44 },
+						{ title: T.date, field: "date_edit", width: 170 },
+						{ title: T.order, field: "reference", width: 140, formatter: (c) => `<a href="/orders/${c.getRow().getData().id_order}/" target="_blank">${esc(c.getValue() || "#" + c.getRow().getData().id_order)}</a>` },
+						{ title: T.platform, field: "platform", width: 110, formatter: (c) => (c.getValue() === "meta" ? "Meta" : "Google") },
+						{ title: T.status, field: "status", width: 120, formatter: (c) => `<span class="badge rounded-0 text-bg-${c.getValue() === "ok" ? "success" : "danger"}">${esc(T[c.getValue()] || c.getValue())}</span>` },
+						{ title: T.attempts, field: "attempts", width: 100, hozAlign: "center" },
+						{ title: T.value, field: "value", width: 140, hozAlign: "right", formatter: (c) => (c.getValue() == null ? "" : nf.format(c.getValue()) + " " + esc(c.getRow().getData().currency || "")) },
+						{ title: T.response, field: "response", formatter: "textarea", formatterParams: {}, minWidth: 260 },
+					],
+				});
+
+				function renderStats(stats) {
+					const by = {};
+					stats.forEach((s) => ((by[s.platform] = by[s.platform] || { ok: 0, error: 0, value: 0 })[s.status] = Number(s.n)) && s.status === "ok" && (by[s.platform].value = Number(s.value) || 0));
+					$("c-stats").innerHTML =
+						`<div class="fw-semibold mb-1">${esc(T.stats)}</div>` +
+						(Object.keys(by).length
+							? Object.entries(by)
+									.map(([p, v]) => `<div>${p === "meta" ? "Meta" : "Google"}: <span class="text-success">${v.ok} ${esc(T.ok)}</span>${v.error ? `, <span class="text-danger">${v.error} ${esc(T.error)}</span>` : ""}</div>`)
+									.join("")
+							: `<div class="text-muted">${esc(T.empty)}</div>`);
+				}
+
+				async function load() {
+					const r = await api("/api/analytics/conversions/log/", { platform: $("f-platform").value, status: $("f-status").value });
+					grid.setData(r.rows);
+					renderStats(r.stats);
+				}
+				$("f-platform").addEventListener("change", () => load().catch((e) => notyf.error(e.message)));
+				$("f-status").addEventListener("change", () => load().catch((e) => notyf.error(e.message)));
+
+				if ($("c-save"))
+					$("c-save").addEventListener("click", async () => {
+						try {
+							await api("/api/analytics/conversions/save/", {
+								trigger: $("c-trigger").value,
+								meta: { enabled: $("m-enabled").checked, pixel_id: $("m-pixel").value, token: $("m-token").value, test_code: $("m-test").value },
+								google: { enabled: $("g-enabled").checked, measurement_id: $("g-mid").value, api_secret: $("g-secret").value },
+							});
+							notyf.success(T.saved);
+							setTimeout(() => location.reload(), 600);
+						} catch (e) {
+							notyf.error(e.message);
+						}
+					});
+
+				document.querySelectorAll("[data-test]").forEach((b) =>
+					b.addEventListener("click", async () => {
+						b.disabled = true;
+						try {
+							const r = await api("/api/analytics/conversions/test/", { platform: b.dataset.test });
+							if (r.result.ok) notyf.success(T.test_ok + (r.result.text ? ": " + r.result.text.slice(0, 200) : ""));
+							else notyf.error(T.test_fail + ": " + r.result.text.slice(0, 300));
+						} catch (e) {
+							notyf.error(e.message);
+						} finally {
+							b.disabled = false;
+						}
+					})
+				);
+
+				if ($("c-retry"))
+					$("c-retry").addEventListener("click", async () => {
+						const ids = grid.getSelectedData().filter((r) => r.status === "error").map((r) => r.id);
+						if (!ids.length) return notyf.error(T.select);
+						try {
+							const r = await api("/api/analytics/conversions/retry/", { ids });
+							notyf.success(T.retried.replace("{{count}}", r.count));
+							load();
+						} catch (e) {
+							notyf.error(e.message);
+						}
+					});
+
+				load().catch((e) => notyf.error(e.message));
+			})();
+		</script>
+	</body>
+</html>

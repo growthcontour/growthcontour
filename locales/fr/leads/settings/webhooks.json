@@ -1,0 +1,70 @@
+{
+	"leads": {
+		"webhooks": {
+			"title": "Webhooks des leads",
+			"new": "Nouveau webhook",
+			"edit_title": "Webhook",
+			"intro": "Un webhook est l'adresse d'un autre système (site, Zapier, Make, n8n, votre serveur) où nous envoyons automatiquement les données du lead dès qu'il se passe quelque chose : nouveau lead, changement de statut ou d'étape, attribution d'un responsable.",
+			"empty": "Aucun webhook pour l'instant",
+			"delete_title": "Supprimer le webhook ?",
+			"delete_text": "L'envoi vers cette adresse s'arrêtera et le journal des livraisons sera supprimé.",
+			"col_last": "Dernière livraison",
+			"col_event": "Événement",
+			"col_response": "Réponse",
+			"cards": {
+				"general": "Où et quand envoyer",
+				"security": "Sécurité",
+				"format": "Ce que nous envoyons"
+			},
+			"f": {
+				"name": "Nom",
+				"url": "Adresse (URL)",
+				"method": "Méthode",
+				"events": "Événements",
+				"secret": "Secret de signature",
+				"headers": "En-têtes supplémentaires"
+			},
+			"ph": {
+				"name": "Ex. : Synchronisation avec le site",
+				"secret": "Vide — sans signature"
+			},
+			"gen_secret": "Générer",
+			"ev": {
+				"lead_created": "Nouveau lead",
+				"lead_updated": "Lead modifié",
+				"lead_status_changed": "Statut modifié",
+				"lead_stage_changed": "Étape modifiée",
+				"lead_assigned": "Responsable modifié",
+				"lead_converted": "Lead converti",
+				"lead_deleted": "Lead supprimé"
+			},
+			"hint": {
+				"secret": "Chaque requête est signée : X-GC-Signature = HMAC sha256 du corps avec ce secret. Le destinataire vérifie la signature — il sait ainsi que la requête vient de nous.",
+				"headers": "\"Nom: valeur\", un par ligne (ex. clé API du destinataire).",
+				"format": "Corps JSON avec l'événement et les données complètes du lead ; en-têtes — événement, numéro de livraison, heure et signature.",
+				"verify": "Vérification de la signature côté destinataire (PHP) :",
+				"retry": "Réponse 2xx — livré. Sinon — nouvelles tentatives après 1, 5, 15, 60 et 180 minutes ; après la 6e tentative — \"non livré\" (relance manuelle possible depuis le journal). Nous attendons la réponse jusqu'à 10 secondes."
+			},
+			"test": "Envoyer un test",
+			"test_ok": "Test livré, HTTP",
+			"test_fail": "Test non livré :",
+			"log": "Journal des livraisons",
+			"log_retention": "Les livraisons réussies sont conservées 30 jours, les échecs 90.",
+			"res": {
+				"success": "Livré",
+				"pending": "En file d'attente",
+				"failed": "Non livré",
+				"cancelled": "Annulé"
+			},
+			"next_try": "Prochaine tentative :",
+			"retry": "Réessayer",
+			"retried": "Mis en file d'attente",
+			"e": {
+				"bad_url": "Indiquez une adresse http(s)://…",
+				"private_url": "L'adresse mène à un réseau interne — non autorisé",
+				"dns_failed": "Domaine de l'adresse introuvable",
+				"events": "Choisissez au moins un événement"
+			}
+		}
+	}
+}
