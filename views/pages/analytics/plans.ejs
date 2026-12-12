@@ -1,0 +1,168 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('analytics.plans.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#grid .tabulator-row.row-company { font-weight: 600; background: #eef4fb; }
+			#grid .tabulator-cell.plan-cell { background: #fffbe6; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('analytics.plans.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('analytics.plans.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/analytics/"><%= i18n.__('analytics.plans.breadcrumb.analytics') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('analytics.plans.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><a href="/analytics/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0"><%= i18n.__('analytics.plans.title') %></div>
+					<div class="card-body">
+						<div class="form-text mt-0 mb-3"><%= i18n.__('analytics.plans.help') %></div>
+						<div class="d-flex flex-wrap gap-3 align-items-end mb-3">
+							<div><label class="form-label small mb-1"><%= i18n.__('analytics.plans.month') %></label><input type="month" class="form-control rounded-0" id="f-period" value="<%= period %>" /></div>
+							<div>
+								<div class="form-label small mb-1"><%= i18n.__('analytics.plans.show') %></div>
+								<div class="d-flex flex-wrap gap-3">
+									<% metrics.forEach((m) => { %>
+									<div class="form-check"><input class="form-check-input" type="checkbox" id="m-<%= m %>" data-metric="<%= m %>" <%= ['revenue', 'orders', 'avg_check', 'deals_amount'].includes(m) ? 'checked' : '' %> /><label class="form-check-label" for="m-<%= m %>"><%= i18n.__('analytics.plans.m.' + m) %></label></div>
+									<% }) %>
+								</div>
+							</div>
+							<% if (perms.edit) { %><button type="button" class="btn btn-outline-secondary rounded-0 ms-auto" id="copy"><i class="fa-regular fa-copy me-1"></i><%= i18n.__('analytics.plans.copy_prev') %></button><% } %>
+						</div>
+						<div class="small text-muted mb-2" id="elapsed"></div>
+						<% if (perms.edit) { %><div class="form-text mt-0 mb-2"><%= i18n.__('analytics.plans.edit_hint') %></div><% } %>
+					</div>
+					<div id="grid"></div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const EDIT = <%- perms.edit ? "true" : "false" %>;
+				const METRICS = <%- JSON.stringify(metrics) %>;
+				const MONEY = new Set(["revenue", "avg_check", "paid", "deals_amount"]);
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const nf = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
+				const fmt = (m, v) => (v === null || v === undefined ? "—" : nf.format(v) + (MONEY.has(m) ? " <%= baseCurrency %>" : ""));
+				const label = (m) => ({ revenue: "<%= i18n.__('analytics.plans.m.revenue') %>", orders: "<%= i18n.__('analytics.plans.m.orders') %>", avg_check: "<%= i18n.__('analytics.plans.m.avg_check') %>", paid: "<%= i18n.__('analytics.plans.m.paid') %>", deals_won: "<%= i18n.__('analytics.plans.m.deals_won') %>", deals_amount: "<%= i18n.__('analytics.plans.m.deals_amount') %>", new_clients: "<%= i18n.__('analytics.plans.m.new_clients') %>" })[m];
+				async function api(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.message || j.error || "Error");
+					return j;
+				}
+				const progress = (x) => {
+					if (!x || x.pct === null) return '<span class="text-muted">—</span>';
+					const cls = x.pct >= 100 ? "bg-success" : x.forecast_pct >= 100 ? "" : "bg-warning";
+					return `<div class="progress rounded-0" style="height:8px"><div class="progress-bar ${cls}" style="width:${Math.min(100, x.pct)}%"></div></div><div class="small">${x.pct}% · <span class="text-muted"><%= i18n.__('analytics.plans.forecast_short') %> ${x.forecast_pct}%</span></div>`;
+				};
+
+				function columns() {
+					const shown = METRICS.filter((m) => $("m-" + m).checked);
+					return [
+						{ title: "<%= i18n.__('analytics.plans.manager') %>", field: "name", frozen: true, minWidth: 200, headerSort: false, formatter: (c) => esc(c.getValue()) },
+						...shown.map((m) => ({
+							title: label(m),
+							headerHozAlign: "center",
+							columns: [
+								{
+									title: "<%= i18n.__('analytics.plans.plan') %>",
+									field: "plan_" + m,
+									hozAlign: "right",
+									width: 120,
+									headerSort: false,
+									cssClass: EDIT ? "plan-cell" : "",
+									editor: EDIT ? "number" : false,
+									editable: (cell) => EDIT && cell.getRow().getData().id_user >= 0,
+									formatter: (c) => fmt(m, c.getValue()),
+								},
+								{ title: "<%= i18n.__('analytics.plans.fact') %>", field: "fact_" + m, hozAlign: "right", width: 120, headerSort: false, formatter: (c) => fmt(m, c.getValue()) },
+								{ title: "<%= i18n.__('analytics.plans.progress') %>", field: "x_" + m, width: 150, headerSort: false, formatter: (c) => progress(c.getValue()) },
+							],
+						})),
+					];
+				}
+				// Рядок звіту → плоскі поля для таблиці
+				const flat = (r, name) => {
+					const o = { id_user: r.id_user, name };
+					METRICS.forEach((m) => {
+						const x = r.metrics[m];
+						o["plan_" + m] = x.plan;
+						o["fact_" + m] = x.fact;
+						o["x_" + m] = x;
+					});
+					return o;
+				};
+				const grid = new Tabulator("#grid", {
+					layout: "fitDataStretch",
+					placeholder: "<%= i18n.__('analytics.plans.empty') %>",
+					columns: columns(),
+					rowFormatter: (row) => row.getData().id_user === 0 && row.getElement().classList.add("row-company"),
+				});
+				grid.on("cellEdited", async (cell) => {
+					const field = cell.getField();
+					const metric = field.slice(5);
+					const d = cell.getRow().getData();
+					try {
+						await api("/api/analytics/plans/save/", { period: $("f-period").value, items: [{ id_user: d.id_user, metric, target: cell.getValue() }] });
+						notyf.success("<%= i18n.__('analytics.plans.saved') %>");
+						load();
+					} catch (e) {
+						notyf.error(e.message);
+						cell.restoreOldValue();
+					}
+				});
+				async function load() {
+					try {
+						const r = await api("/api/analytics/plans/", { period: $("f-period").value });
+						$("elapsed").textContent = "<%= i18n.__('analytics.plans.elapsed') %>".replace("%e", r.elapsed).replace("%d", r.days);
+						grid.replaceData([flat(r.company, "<%= i18n.__('analytics.plans.company') %>"), ...r.rows.map((x) => flat(x, x.id_user === -2 ? "<%= i18n.__('analytics.plans.unassigned') %>" : x.name))]);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				document.querySelectorAll("[data-metric]").forEach((el) => el.addEventListener("change", () => grid.setColumns(columns())));
+				$("f-period").addEventListener("change", load);
+				if ($("copy"))
+					$("copy").addEventListener("click", async () => {
+						try {
+							const r = await api("/api/analytics/plans/copy/", { period: $("f-period").value });
+							notyf.success("<%= i18n.__('analytics.plans.copied') %>".replace("%n", r.copied));
+							load();
+						} catch (e) {
+							notyf.error(e.message);
+						}
+					});
+				grid.on("tableBuilt", load);
+			})();
+		</script>
+	</body>
+</html>

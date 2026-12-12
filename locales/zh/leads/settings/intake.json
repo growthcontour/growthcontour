@@ -1,0 +1,150 @@
+{
+	"leads": {
+		"intake": {
+			"title": "线索接收",
+			"breadcrumb": {
+				"home": "首页",
+				"leads": "线索",
+				"settings": "线索设置",
+				"current": "线索接收"
+			},
+			"intro": "访问密钥是网站、落地页、表单或其他服务向系统提交请求时使用的地址和密码。每个网站或表单使用单独的密钥：各自的允许域名和 IP、管道、来源和负责人，以及请求日志。",
+			"new": "新建密钥",
+			"edit_title": "线索接收密钥",
+			"edit": "编辑",
+			"log": "请求日志",
+			"delete": "删除",
+			"close": "关闭",
+			"save": "保存",
+			"generate": "创建密钥",
+			"saved": "已保存",
+			"deleted": "已删除",
+			"delete_title": "删除密钥？",
+			"delete_text": "使用此密钥的网站将无法再提交线索。请求日志会保留。",
+			"empty": "暂无密钥 — 请创建第一个",
+			"default": "默认",
+			"first_stage": "管道第一阶段",
+			"created": "密钥已创建",
+			"copy_warning": "请立即复制密钥 — 之后将无法再看到（数据库中只保存指纹）。丢失了？请吊销并新建一个。",
+			"copy": "复制",
+			"copied": "已复制",
+			"continue": "完成",
+			"revoke": "吊销密钥",
+			"revoke_text": "密钥将永久失效。无法恢复 — 只能新建。",
+			"revoke_reason": "原因（可选）",
+			"revoked": "密钥已吊销",
+			"col_state": "状态",
+			"col_usage": "请求数",
+			"col_last_used": "最后请求",
+			"col_date_add": "创建时间",
+			"col_date": "日期",
+			"col_result": "结果",
+			"col_lead": "线索",
+			"col_domain": "域名",
+			"col_payload": "收到的内容",
+			"state": {
+				"active": "启用",
+				"disabled": "停用",
+				"expired": "已过期",
+				"revoked": "已吊销"
+			},
+			"cards": {
+				"general": "常规",
+				"access": "允许请求的来源",
+				"target": "线索去向",
+				"protect": "垃圾与重复",
+				"fields": "表单字段",
+				"howto": "如何接入",
+				"stats": "使用情况"
+			},
+			"f": {
+				"name": "名称",
+				"expires_at": "有效期至",
+				"note": "备注",
+				"key": "密钥",
+				"is_active": "启用",
+				"source_check_mode": "来源检查",
+				"allowed_domains": "允许的域名",
+				"allowed_ips": "允许的 IP",
+				"pipeline": "管道",
+				"stage": "阶段",
+				"status": "状态",
+				"source": "来源",
+				"priority": "优先级",
+				"manager": "负责人",
+				"tags": "标签",
+				"notify_manager": "新线索时通知负责人",
+				"dedupe_hours": "重复判定（小时）",
+				"rate_limit": "每个 IP 每分钟请求数",
+				"honeypot": "蜜罐字段",
+				"field_map": "字段映射",
+				"success_redirect": "提交后页面"
+			},
+			"ph": {
+				"name": "例如：mysite.com 首页表单"
+			},
+			"mode": {
+				"any": "域名或 IP（推荐）",
+				"all": "域名和 IP 均必须",
+				"off": "不检查"
+			},
+			"hint": {
+				"domains": "每行一个。子域名自动允许。浏览器中的表单必须填写。",
+				"ips": "每行一个，可用子网（10.0.0.0/24）。用于来自网站服务器的请求。",
+				"dedupe": "此时间内相同的电话或邮箱不会成为新线索，而是作为对现有线索的评论。0 — 不检查。",
+				"rate_limit": "防止批量提交。0 — 不限。",
+				"honeypot": "表单隐藏字段的名称。人看不到；如果机器人填写了它，请求将被当作垃圾丢弃。",
+				"fields": "系统识别这些字段名称。其余表单字段保存在线索的\"附加字段\"中。",
+				"field_map": "如果表单字段名称不同：\"form_field = our_field\"，每行一个。custom.name — 存入附加字段。",
+				"success_redirect": "仅适用于不带 JavaScript 的普通 HTML 表单：提交后跳转的页面。"
+			},
+			"howto": {
+				"endpoint": "地址",
+				"auth": "密钥通过 Authorization: Bearer … 请求头（或 X-Api-Key）传递。普通 HTML 表单则通过隐藏字段 _token 传递。格式为 JSON 或普通表单。name、phone、email 至少需要一个。",
+				"tab_curl": "cURL",
+				"tab_html": "HTML 表单",
+				"tab_js": "JavaScript",
+				"tab_php": "PHP",
+				"tab_response": "响应",
+				"html_hint": "HTML 中的密钥对每位访客可见 — 务必设置允许的域名和蜜罐字段。服务器对服务器（PHP、cURL）更可靠。",
+				"js_hint": "仅允许来自密钥中指定域名的浏览器请求。",
+				"errors": "每个请求都在下方日志中：收到的内容、处理结果和被拒原因。"
+			},
+			"stats": {
+				"usage": "已接收",
+				"errors": "已拒绝",
+				"last_used": "最后请求"
+			},
+			"log_empty": "暂无请求",
+			"log_retention": "成功的请求保留 30 天，被拒绝和垃圾请求保留 90 天。",
+			"res": {
+				"all": "全部",
+				"success": "新线索",
+				"duplicate": "重复",
+				"spam": "垃圾",
+				"rejected": "已拒绝"
+			},
+			"reason": {
+				"no_token": "无密钥",
+				"bad_token": "未知密钥",
+				"revoked": "密钥已吊销",
+				"disabled": "密钥已停用",
+				"expired": "密钥已过期",
+				"domain_denied": "域名不允许",
+				"ip_denied": "IP 不允许",
+				"source_incomplete": "\"域名和 IP\"模式，但其中一个列表为空",
+				"rate_limited": "请求过多",
+				"honeypot": "蜜罐字段已填写",
+				"empty_contact": "没有姓名、电话或邮箱",
+				"bad_email": "邮箱无效",
+				"bad_phone": "电话无效"
+			},
+			"e": {
+				"name": "请填写名称",
+				"stage": "该阶段不属于所选管道",
+				"revoked": "密钥已吊销 — 无法修改"
+			},
+			"n_new": "新线索 #{{id}}"
+		}
+	}
+}

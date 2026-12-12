@@ -1,0 +1,358 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('api.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css" />
+		<style>
+			#docs .swagger-ui .topbar { display: none; }
+			.api-secret { font-family: monospace; word-break: break-all; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<span><%= i18n.__('api.title') %></span>
+				<div>
+					<ul class="list-inline mb-0">
+						<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('api.breadcrumb.home') %></span></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('api.breadcrumb.current') %></li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-3"><%= i18n.__('api.help') %> <code><%= base %></code></div>
+			<ul class="nav nav-tabs mb-3" role="tablist">
+				<li class="nav-item"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-keys" type="button"><%= i18n.__('api.t.keys') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-hooks" type="button"><%= i18n.__('api.t.webhooks') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-docs" type="button" id="tab-docs"><%= i18n.__('api.t.docs') %></button></li>
+			</ul>
+
+			<div class="tab-content">
+				<!-- ═══ Ключі ═══ -->
+				<div class="tab-pane fade show active" id="t-keys">
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex align-items-center">
+							<span class="me-auto"><%= i18n.__('api.keys.title') %></span>
+							<% if (perm.add) { %><button type="button" class="btn btn-sm btn-light rounded-0" id="k-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('api.keys.new') %></button><% } %>
+						</div>
+						<div class="card-body p-0" id="k-list"></div>
+					</div>
+				</div>
+
+				<!-- ═══ Вебхуки ═══ -->
+				<div class="tab-pane fade" id="t-hooks">
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex align-items-center">
+							<span class="me-auto"><%= i18n.__('api.hooks.title') %></span>
+							<% if (perm.add) { %><button type="button" class="btn btn-sm btn-light rounded-0" id="h-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('api.hooks.new') %></button><% } %>
+						</div>
+						<div class="card-body p-0">
+							<div class="form-text px-3 pt-2"><%= i18n.__('api.hooks.help') %></div>
+							<div id="h-list"></div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ Документація ═══ -->
+				<div class="tab-pane fade" id="t-docs">
+					<div class="mb-2 small"><a href="/api/v1/openapi.json" target="_blank">openapi.json</a></div>
+					<div id="docs" class="bg-white"></div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Ключ -->
+		<div class="modal fade" id="k-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('api.keys.edit') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<input type="hidden" id="k-id" />
+						<div class="row g-3">
+							<div class="col-md-6"><label class="form-label" for="k-name"><%= i18n.__('api.keys.name') %></label><input class="form-control rounded-0" id="k-name" maxlength="128" /></div>
+							<div class="col-md-6">
+								<label class="form-label" for="k-user"><%= i18n.__('api.keys.user') %></label>
+								<select class="form-select rounded-0" id="k-user">
+									<% users.forEach(function (u) { %><option value="<%= u.id %>"<% if (Number(u.id) === Number(user.userId || user.id)) { %> selected<% } %>><%= u.name || u.email %></option><% }); %>
+								</select>
+								<div class="form-text"><%= i18n.__('api.keys.user_hint') %></div>
+							</div>
+							<div class="col-12">
+								<label class="form-label"><%= i18n.__('api.keys.scopes') %></label>
+								<div class="row">
+									<% scopes.forEach(function (s) { %>
+									<div class="col-md-6"><div class="form-check"><input class="form-check-input k-scope" type="checkbox" value="<%= s %>" id="ks-<%= s.replace(':', '-') %>" /><label class="form-check-label" for="ks-<%= s.replace(':', '-') %>"><code><%= s %></code> — <%= i18n.__('api.scope.' + s.replace(':', '_')) %></label></div></div>
+									<% }); %>
+								</div>
+							</div>
+							<div class="col-md-6"><label class="form-label" for="k-ips"><%= i18n.__('api.keys.ips') %></label><input class="form-control rounded-0" id="k-ips" placeholder="203.0.113.10, 2001:db8::1" /><div class="form-text"><%= i18n.__('api.keys.ips_hint') %></div></div>
+							<div class="col-md-3"><label class="form-label" for="k-rate"><%= i18n.__('api.keys.rate') %></label><input type="number" min="10" max="6000" class="form-control rounded-0" id="k-rate" value="120" /></div>
+							<div class="col-md-3"><label class="form-label" for="k-quota"><%= i18n.__('api.quota.day') %></label><input type="number" min="0" max="4294967295" class="form-control rounded-0" id="k-quota" value="0" /><div class="form-text"><%= i18n.__('api.quota.hint') %></div></div>
+							<div class="col-md-3"><label class="form-label" for="k-expires"><%= i18n.__('api.keys.expires') %></label><input type="date" class="form-control rounded-0" id="k-expires" /></div>
+							<div class="col-12 k-edit-only"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="k-active" /><label class="form-check-label" for="k-active"><%= i18n.__('api.keys.active') %></label></div></div>
+						</div>
+						<div class="alert alert-success rounded-0 mt-3 mb-0 d-none" id="k-secret-box">
+							<div class="fw-semibold mb-1"><%= i18n.__('api.keys.created') %></div>
+							<div class="api-secret" id="k-secret"></div>
+							<button type="button" class="btn btn-sm btn-outline-success rounded-0 mt-2" id="k-copy"><i class="fa-regular fa-copy me-1"></i><%= i18n.__('api.copy') %></button>
+						</div>
+						<div class="mt-3 k-edit-only"><div class="fw-semibold small mb-1"><%= i18n.__('api.keys.requests') %></div><div id="k-requests" class="small"></div></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.del) { %><button type="button" class="btn btn-outline-danger rounded-0 me-auto k-edit-only" id="k-revoke"><%= i18n.__('api.keys.revoke') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('api.close') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="k-save"><%= i18n.__('api.save') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Вебхук -->
+		<div class="modal fade" id="h-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('api.hooks.edit') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<input type="hidden" id="h-id" />
+						<div class="row g-3">
+							<div class="col-md-5"><label class="form-label" for="h-name"><%= i18n.__('api.hooks.name') %></label><input class="form-control rounded-0" id="h-name" maxlength="128" /></div>
+							<div class="col-md-7"><label class="form-label" for="h-url"><%= i18n.__('api.hooks.url') %></label><input type="url" class="form-control rounded-0" id="h-url" placeholder="https://example.com/webhooks/gc" /></div>
+							<div class="col-md-7"><label class="form-label" for="h-secret"><%= i18n.__('api.hooks.secret') %></label><input class="form-control rounded-0" id="h-secret" maxlength="200" autocomplete="off" /><div class="form-text"><%= i18n.__('api.hooks.secret_hint') %></div></div>
+							<div class="col-md-4"><label class="form-label" for="h-quota"><%= i18n.__('api.quota.day_hooks') %></label><input type="number" min="0" max="4294967295" class="form-control rounded-0" id="h-quota" value="0" /><div class="form-text"><%= i18n.__('api.quota.hint') %></div></div>
+							<div class="col-md-5 d-flex align-items-end"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="h-active" checked /><label class="form-check-label" for="h-active"><%= i18n.__('api.hooks.active') %></label></div></div>
+							<div class="col-12">
+								<label class="form-label"><%= i18n.__('api.hooks.events') %></label>
+								<div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="h-all" value="*" /><label class="form-check-label" for="h-all"><code>*</code> — <%= i18n.__('api.hooks.all') %></label></div>
+								<div class="row" id="h-events">
+									<% events.forEach(function (e) { %>
+									<div class="col-md-4"><div class="form-check"><input class="form-check-input h-ev" type="checkbox" value="<%= e %>" id="he-<%= e.replace('.', '-') %>" /><label class="form-check-label" for="he-<%= e.replace('.', '-') %>"><code><%= e %></code></label></div></div>
+									<% }); %>
+								</div>
+							</div>
+						</div>
+						<div class="alert alert-success rounded-0 mt-3 mb-0 d-none" id="h-secret-box">
+							<div class="fw-semibold mb-1"><%= i18n.__('api.hooks.secret_created') %></div>
+							<div class="api-secret" id="h-secret-value"></div>
+						</div>
+						<div class="mt-3 h-edit-only"><div class="fw-semibold small mb-1"><%= i18n.__('api.hooks.deliveries') %></div><div id="h-deliveries" class="small"></div></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.del) { %><button type="button" class="btn btn-outline-danger rounded-0 me-auto h-edit-only" id="h-delete"><%= i18n.__('api.hooks.delete') %></button><% } %>
+						<button type="button" class="btn btn-outline-primary rounded-0 h-edit-only" id="h-test"><%= i18n.__('api.hooks.test') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('api.close') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="h-save"><%= i18n.__('api.save') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" }, types: [{ type: "error", background: "indianred" }] });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				async function call(url, b) {
+					const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+					const r = await res.json().catch(() => ({}));
+					if (!res.ok || r.ok === false) throw new Error(r.message || res.statusText);
+					return r;
+				}
+				// Друге натискання підтверджує небезпечну дію (без системних діалогів)
+				function confirmTwice(btn, fn) {
+					const label = btn.textContent;
+					let armed = false;
+					btn.addEventListener("click", () => {
+						if (!armed) {
+							armed = true;
+							btn.textContent = <%- JSON.stringify(i18n.__('api.confirm_again')) %>;
+							setTimeout(() => {
+								armed = false;
+								btn.textContent = label;
+							}, 3000);
+							return;
+						}
+						armed = false;
+						btn.textContent = label;
+						fn();
+					});
+				}
+				const statusBadge = (s) => `<span class="badge rounded-0 text-bg-${s === "active" || s === "success" ? "success" : s === "pending" || s === "running" ? "info" : s === "disabled" ? "secondary" : "danger"}">${esc(({ active: <%- JSON.stringify(i18n.__('api.status.active')) %>, disabled: <%- JSON.stringify(i18n.__('api.status.disabled')) %>, revoked: <%- JSON.stringify(i18n.__('api.status.revoked')) %>, pending: <%- JSON.stringify(i18n.__('api.status.pending')) %>, running: <%- JSON.stringify(i18n.__('api.status.running')) %>, success: <%- JSON.stringify(i18n.__('api.status.success')) %>, failed: <%- JSON.stringify(i18n.__('api.status.failed')) %> })[s] || s)}</span>`;
+
+				/* ─── Денні квоти (0 = без обмежень): використано сьогодні / ліміт ─── */
+				const quotaCell = (x) =>
+					x.limit_day
+						? `<div class="small ${x.used_today >= x.limit_day ? "text-danger fw-semibold" : "text-muted"}">${<%- JSON.stringify(i18n.__('api.quota.today')) %>.replace("%n", Number(x.used_today)).replace("%m", Number(x.limit_day))}${x.rejected_today ? " · " + <%- JSON.stringify(i18n.__('api.quota.rejected')) %>.replace("%n", Number(x.rejected_today)) : ""}</div>`
+						: "";
+				/* ─── Ключі ─── */
+				let keysList = [];
+				const kModal = new bootstrap.Modal($("k-modal"));
+				async function loadKeys() {
+					keysList = (await call("/api/settings/api/keys/")).rows;
+					$("k-list").innerHTML = keysList.length
+						? '<table class="table table-sm mb-0 align-middle"><thead><tr><th><%= i18n.__('api.keys.name') %></th><th><%= i18n.__('api.keys.key') %></th><th><%= i18n.__('api.keys.user') %></th><th><%= i18n.__('api.keys.scopes') %></th><th><%= i18n.__('api.keys.last_used') %></th><th class="text-end"><%= i18n.__('api.keys.usage') %></th><th></th></tr></thead><tbody>' +
+							keysList.map((k) => `<tr role="button" data-id="${k.id}"><td class="fw-semibold">${esc(k.name)}</td><td><code>${esc(k.prefix)}…${esc(k.last4)}</code></td><td class="small">${esc(k.user_name || "#" + k.id_user)}</td><td class="small">${k.scopes.map((s) => "<code>" + esc(s) + "</code>").join(" ")}</td><td class="small text-muted">${esc(k.last_used_at || "—")}</td><td class="text-end">${Number(k.usage_count)}${quotaCell(k)}</td><td>${statusBadge(k.status)}</td></tr>`).join("") +
+							"</tbody></table>"
+						: `<p class="text-muted small p-3 mb-0"><%= i18n.__('api.keys.empty') %></p>`;
+				}
+				async function openKey(k) {
+					$("k-id").value = k ? k.id : "";
+					$("k-name").value = k ? k.name : "";
+					$("k-user").value = k ? k.id_user : $("k-user").value;
+					$("k-user").disabled = !!k;
+					document.querySelectorAll(".k-scope").forEach((c) => (c.checked = k ? k.scopes.includes(c.value) : false));
+					$("k-ips").value = k ? (k.allowed_ips || []).join(", ") : "";
+					$("k-rate").value = k ? k.rate_per_min : 120;
+					$("k-quota").value = k ? k.limit_day || 0 : 0;
+					$("k-expires").value = k && k.expires_at ? String(k.expires_at).slice(0, 10) : "";
+					$("k-active").checked = !k || k.status === "active";
+					document.querySelectorAll(".k-edit-only").forEach((el) => el.classList.toggle("d-none", !k || k.status === "revoked"));
+					$("k-secret-box").classList.add("d-none");
+					$("k-save").classList.toggle("d-none", !!k && k.status === "revoked");
+					kModal.show();
+					if (k) {
+						const { rows } = await call("/api/settings/api/keys/requests/", { id: k.id });
+						$("k-requests").innerHTML = rows.length ? '<div style="max-height: 200px; overflow: auto"><table class="table table-sm mb-0"><tbody>' + rows.map((r) => `<tr><td class="text-muted text-nowrap">${esc(r.date_add)}</td><td><code>${esc(r.method)} ${esc(r.path)}</code></td><td class="${r.status >= 400 ? "text-danger" : "text-success"}">${r.status}</td><td class="text-end text-muted">${r.ms} ms</td><td class="text-muted">${esc(r.ip || "")}</td></tr>`).join("") + "</tbody></table></div>" : `<span class="text-muted"><%= i18n.__('api.keys.no_requests') %></span>`;
+					}
+				}
+				if ($("k-new")) $("k-new").addEventListener("click", () => openKey(null));
+				$("k-list").addEventListener("click", (e) => {
+					const tr = e.target.closest("[data-id]");
+					if (tr) openKey(keysList.find((k) => k.id === Number(tr.dataset.id))).catch((err) => notyf.error(err.message));
+				});
+				$("k-save").addEventListener("click", async () => {
+					const body = { id: $("k-id").value, name: $("k-name").value, id_user: $("k-user").value, scopes: [...document.querySelectorAll(".k-scope:checked")].map((c) => c.value), allowed_ips: $("k-ips").value, rate_per_min: $("k-rate").value, quota_day: Number($("k-quota").value) || 0, expires_at: $("k-expires").value, status: $("k-active").checked ? "active" : "disabled" };
+					try {
+						if (body.id) {
+							await call("/api/settings/api/keys/update/", body);
+							kModal.hide();
+						} else {
+							const { key } = await call("/api/settings/api/keys/create/", body);
+							$("k-secret").textContent = key;
+							$("k-secret-box").classList.remove("d-none");
+							$("k-save").classList.add("d-none");
+						}
+						loadKeys();
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+				$("k-copy").addEventListener("click", () => navigator.clipboard && navigator.clipboard.writeText($("k-secret").textContent).then(() => notyf.success(<%- JSON.stringify(i18n.__('api.copied')) %>)));
+				if ($("k-revoke"))
+					confirmTwice($("k-revoke"), async () => {
+						try {
+							await call("/api/settings/api/keys/revoke/", { id: $("k-id").value });
+							kModal.hide();
+							loadKeys();
+						} catch (err) {
+							notyf.error(err.message);
+						}
+					});
+				loadKeys().catch((e) => notyf.error(e.message));
+
+				/* ─── Вебхуки ─── */
+				let hooksList = [];
+				const hModal = new bootstrap.Modal($("h-modal"));
+				async function loadHooks() {
+					hooksList = (await call("/api/settings/api/webhooks/")).rows;
+					$("h-list").innerHTML = hooksList.length
+						? '<table class="table table-sm mb-0 align-middle"><thead><tr><th><%= i18n.__('api.hooks.name') %></th><th><%= i18n.__('api.hooks.url') %></th><th><%= i18n.__('api.hooks.events') %></th><th><%= i18n.__('api.hooks.last') %></th><th></th></tr></thead><tbody>' +
+							hooksList.map((h) => `<tr role="button" data-id="${h.id}"><td class="fw-semibold">${esc(h.name)}</td><td class="small text-truncate" style="max-width: 280px">${esc(h.url)}</td><td class="small">${h.events.map((e) => "<code>" + esc(e) + "</code>").join(" ")}</td><td class="small">${h.last_error ? '<span class="text-danger">' + esc(h.last_error) + "</span>" : esc(h.last_ok_at || "—")}${Number(h.pending) ? ` · <%= i18n.__('api.hooks.pending') %> ${Number(h.pending)}` : ""}${quotaCell(h)}</td><td>${statusBadge(h.status)}</td></tr>`).join("") +
+							"</tbody></table>"
+						: `<p class="text-muted small p-3 mb-0"><%= i18n.__('api.hooks.empty') %></p>`;
+				}
+				const syncAll = () => document.querySelectorAll(".h-ev").forEach((c) => (c.disabled = $("h-all").checked));
+				$("h-all").addEventListener("change", syncAll);
+				async function openHook(h) {
+					$("h-id").value = h ? h.id : "";
+					$("h-name").value = h ? h.name : "";
+					$("h-url").value = h ? h.url : "";
+					$("h-secret").value = "";
+					$("h-secret").placeholder = h ? <%- JSON.stringify(i18n.__('api.hooks.secret_keep')) %> : <%- JSON.stringify(i18n.__('api.hooks.secret_auto')) %>;
+					$("h-active").checked = !h || h.status === "active";
+					$("h-quota").value = h ? h.limit_day || 0 : 0;
+					$("h-all").checked = !!h && h.events.includes("*");
+					document.querySelectorAll(".h-ev").forEach((c) => (c.checked = !!h && (h.events.includes(c.value) || h.events.includes(c.value.split(".")[0] + ".*"))));
+					syncAll();
+					document.querySelectorAll(".h-edit-only").forEach((el) => el.classList.toggle("d-none", !h));
+					$("h-secret-box").classList.add("d-none");
+					hModal.show();
+					if (h) loadDeliveries(h.id);
+				}
+				async function loadDeliveries(idHook) {
+					const { rows } = await call("/api/settings/api/webhooks/deliveries/", { id: idHook });
+					$("h-deliveries").innerHTML = rows.length
+						? '<div style="max-height: 220px; overflow: auto"><table class="table table-sm mb-0"><tbody>' + rows.map((r) => `<tr><td class="text-muted text-nowrap">${esc(r.date_add)}</td><td><code>${esc(r.event)}</code>${r.id_entity ? " #" + esc(r.id_entity) : ""}</td><td>${statusBadge(r.status)}</td><td class="text-muted">${r.attempts}× ${esc(r.response_code || "")} ${esc(r.error || "")}</td><td class="text-end">${r.status === "failed" ? `<button type="button" class="btn btn-sm btn-outline-primary rounded-0 py-0" data-retry="${r.id}"><%= i18n.__('api.hooks.retry') %></button>` : ""}</td></tr>`).join("") + "</tbody></table></div>"
+						: `<span class="text-muted"><%= i18n.__('api.hooks.no_deliveries') %></span>`;
+				}
+				$("h-deliveries").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-retry]");
+					if (!b) return;
+					try {
+						await call("/api/settings/api/webhooks/retry/", { id: b.dataset.retry });
+						setTimeout(() => loadDeliveries($("h-id").value), 1500);
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+				if ($("h-new")) $("h-new").addEventListener("click", () => openHook(null));
+				$("h-list").addEventListener("click", (e) => {
+					const tr = e.target.closest("[data-id]");
+					if (tr) openHook(hooksList.find((h) => h.id === Number(tr.dataset.id))).catch((err) => notyf.error(err.message));
+				});
+				$("h-save").addEventListener("click", async () => {
+					const events = $("h-all").checked ? ["*"] : [...document.querySelectorAll(".h-ev:checked")].map((c) => c.value);
+					try {
+						const r = await call("/api/settings/api/webhooks/save/", { id: $("h-id").value, name: $("h-name").value, url: $("h-url").value, secret: $("h-secret").value, events, quota_day: Number($("h-quota").value) || 0, status: $("h-active").checked ? "active" : "disabled" });
+						if (r.secret) {
+							$("h-id").value = r.id;
+							$("h-secret-value").textContent = r.secret;
+							$("h-secret-box").classList.remove("d-none");
+						} else hModal.hide();
+						loadHooks();
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+				$("h-test").addEventListener("click", async () => {
+					try {
+						await call("/api/settings/api/webhooks/test/", { id: $("h-id").value });
+						notyf.success(<%- JSON.stringify(i18n.__('api.hooks.test_sent')) %>);
+						setTimeout(() => loadDeliveries($("h-id").value), 3000);
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+				if ($("h-delete"))
+					confirmTwice($("h-delete"), async () => {
+						try {
+							await call("/api/settings/api/webhooks/delete/", { id: $("h-id").value });
+							hModal.hide();
+							loadHooks();
+						} catch (err) {
+							notyf.error(err.message);
+						}
+					});
+				loadHooks().catch((e) => notyf.error(e.message));
+
+				/* ─── Документація ─── */
+				let docs = false;
+				$("tab-docs").addEventListener("shown.bs.tab", () => {
+					if (docs || !window.SwaggerUIBundle) return;
+					docs = true;
+					SwaggerUIBundle({ url: "/api/v1/openapi.json", dom_id: "#docs", deepLinking: false, defaultModelsExpandDepth: -1 });
+				});
+			})();
+		</script>
+	</body>
+</html>

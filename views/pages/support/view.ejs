@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<% const t = ticket; const fmt = (d) => (d ? new Date(d).toLocaleString() : '—'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<span><%= t.number || ('#' + t.id) %> · <%= t.subject %></span>
+				<div>
+					<ul class="list-inline mb-0">
+						<li class="list-inline-item"><a href="/" aria-label="/"><i class="fas fa-home"></i></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/support/"><%= i18n.__('support.title') %></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= t.number || ('#' + t.id) %></li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3">
+			<div class="row g-3">
+				<div class="col-lg-8">
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0"><%= i18n.__('support.description') %></div>
+						<div class="card-body" style="white-space: pre-wrap"><%= t.description || '—' %></div>
+					</div>
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0"><%= i18n.__('support.comments') %></div>
+						<div class="card-body" id="c-list"><div class="text-muted small"><span class="spinner-border spinner-border-sm me-2"></span></div></div>
+						<% if (canEdit) { %>
+						<div class="card-footer bg-white">
+							<form id="c-form">
+								<label class="visually-hidden" for="c-text"><%= i18n.__('support.reply_ph') %></label>
+								<textarea class="form-control rounded-0 mb-2" id="c-text" rows="3" maxlength="20000" placeholder="<%= i18n.__('support.reply_ph') %>" required></textarea>
+								<div class="d-flex align-items-center gap-3">
+									<div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="c-internal" /><label class="form-check-label small" for="c-internal"><%= i18n.__('support.internal') %></label></div>
+									<button type="submit" class="btn btn-primary btn-sm rounded-0 ms-auto"><i class="fa-solid fa-paper-plane me-1"></i><%= i18n.__('support.send') %></button>
+								</div>
+							</form>
+						</div>
+						<% } %>
+					</div>
+				</div>
+
+				<div class="col-lg-4">
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0"><%= t.number || ('#' + t.id) %></div>
+						<div class="card-body">
+							<div class="mb-2">
+								<label class="form-label small mb-1" for="e-status"><%= i18n.__('support.status') %></label>
+								<select class="form-select form-select-sm rounded-0" id="e-status"<%= canEdit ? '' : ' disabled' %>><% statuses.forEach(function (s) { %><option value="<%= s %>"<%= s === t.status ? ' selected' : '' %>><%= i18n.__('support.st.' + s) %></option><% }) %></select>
+							</div>
+							<div class="mb-2">
+								<label class="form-label small mb-1" for="e-priority"><%= i18n.__('support.priority') %></label>
+								<select class="form-select form-select-sm rounded-0" id="e-priority"<%= canEdit ? '' : ' disabled' %>><% priorities.forEach(function (p) { %><option value="<%= p %>"<%= p === t.priority ? ' selected' : '' %>><%= i18n.__('support.pr.' + p) %></option><% }) %></select>
+							</div>
+							<div class="mb-3">
+								<label class="form-label small mb-1" for="e-user"><%= i18n.__('support.assignee') %></label>
+								<select class="form-select form-select-sm rounded-0" id="e-user"<%= canEdit ? '' : ' disabled' %>>
+									<option value=""><%= i18n.__('support.nobody') %></option>
+									<% if (t.id_user) { %><option value="<%= t.id_user %>" selected><%= t.user_name || ('#' + t.id_user) %></option><% } %>
+								</select>
+							</div>
+							<dl class="row small mb-0">
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.due') %></dt>
+								<dd class="col-7<%= t.overdue ? ' text-danger fw-semibold' : '' %>"><%= fmt(t.due_at) %><% if (t.overdue) { %> · <%= i18n.__('support.overdue_badge') %><% } %></dd>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.client') %></dt>
+								<dd class="col-7"><% if (t.id_client) { %><a href="/clients/<%= t.id_client %>/"><%= t.client_name || ('#' + t.id_client) %></a><% } else { %>—<% } %></dd>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.order') %></dt>
+								<dd class="col-7"><% if (t.id_order) { %><a href="/orders/<%= t.id_order %>/"><%= t.order_reference || ('#' + t.id_order) %></a><% } else { %>—<% } %></dd>
+								<% if (t.conversation_token) { %>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.src.chat') %></dt>
+								<dd class="col-7"><a href="/contact-center/chat/<%= t.conversation_token %>/"><%= i18n.__('support.open_chat') %></a></dd>
+								<% } %>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.source') %></dt>
+								<dd class="col-7"><%= i18n.__('support.src.' + t.source) %></dd>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.creator') %></dt>
+								<dd class="col-7"><%= t.creator_name || '—' %></dd>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.created') %></dt>
+								<dd class="col-7"><%= fmt(t.date_add) %></dd>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.first_response') %></dt>
+								<dd class="col-7"><%= fmt(t.first_response_at) %></dd>
+								<dt class="col-5 fw-normal text-muted"><%= i18n.__('support.resolved_at') %></dt>
+								<dd class="col-7"><%= fmt(t.resolved_at) %></dd>
+							</dl>
+						</div>
+						<% if (canDelete) { %>
+						<div class="card-footer bg-white text-end"><button type="button" class="btn btn-outline-danger btn-sm rounded-0" id="e-delete"><i class="fa-solid fa-trash me-1"></i><%= i18n.__('support.delete') %></button></div>
+						<% } %>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script>
+			(function () {
+				const ID = <%= t.id %>;
+				const NUMBER = <%- JSON.stringify(t.number || '#' + t.id) %>;
+				const L = <%- JSON.stringify(i18n.__('support')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const notyf = new Notyf({ position: { x: "right", y: "top" }, duration: 4000, types: [{ type: "error", background: "indianred", icon: false }] });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fmt = (d) => (d ? new Date(d).toLocaleString([], { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+				const USERS = {};
+
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+
+				function item(c) {
+					if (c.kind !== "comment") {
+						let v = c.text;
+						if (c.kind === "status") v = (L.st || {})[c.text] || c.text;
+						if (c.kind === "priority") v = (L.pr || {})[c.text] || c.text;
+						if (c.kind === "assign") v = c.text || L.nobody;
+						const label = { status: L.ev_status, priority: L.ev_priority, assign: L.ev_assign }[c.kind] || "%s";
+						return '<div class="small text-muted border-start border-3 ps-2 mb-2"><i class="fa-solid fa-circle-info me-1"></i>' + esc(label.replace("%s", v)) + " · " + esc(c.user_name || "") + " · " + esc(fmt(c.date_add)) + "</div>";
+					}
+					return (
+						'<div class="mb-3 p-2 border rounded-0' + (Number(c.is_internal) ? " bg-warning-subtle" : "") + '">' +
+						'<div class="small text-muted mb-1"><strong>' + esc(c.user_name || "—") + "</strong> · " + esc(fmt(c.date_add)) + (Number(c.is_internal) ? ' <span class="badge text-bg-warning rounded-0">' + esc(L.internal_badge) + "</span>" : "") + "</div>" +
+						'<div style="white-space: pre-wrap">' + esc(c.text) + "</div></div>"
+					);
+				}
+
+				async function loadComments() {
+					try {
+						const d = await post("/api/support/tickets/" + ID + "/comments/");
+						d.rows.forEach((c) => c.id_user && c.user_name && (USERS[c.id_user] = c.user_name));
+						$("c-list").innerHTML = d.rows.length ? d.rows.map(item).join("") : '<div class="text-muted small">' + esc(L.no_comments) + "</div>";
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+
+				async function save(field, value) {
+					try {
+						await post("/api/support/tickets/" + ID + "/update/", { [field]: value });
+						notyf.success(L.saved);
+						setTimeout(() => location.reload(), 500);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				$("e-status").addEventListener("change", (e) => save("status", e.target.value));
+				$("e-priority").addEventListener("change", (e) => save("priority", e.target.value));
+				$("e-user").addEventListener("change", (e) => save("id_user", parseInt(e.target.value, 10) || null));
+				// Список відповідальних — при першому відкритті
+				$("e-user").addEventListener("focus", async function once() {
+					$("e-user").removeEventListener("focus", once);
+					try {
+						const d = await post("/api/support/users/", {});
+						const cur = $("e-user").value;
+						d.rows.forEach((u) => {
+							USERS[u.id] = u.name;
+							if (String(u.id) === cur) return;
+							const o = document.createElement("option");
+							o.value = u.id;
+							o.textContent = u.name;
+							$("e-user").appendChild(o);
+						});
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				});
+
+				const form = $("c-form");
+				if (form)
+					form.addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const btn = form.querySelector("[type=submit]");
+						btn.disabled = true;
+						try {
+							await post("/api/support/tickets/" + ID + "/comment/", { text: $("c-text").value, is_internal: $("c-internal").checked });
+							$("c-text").value = "";
+							await loadComments();
+						} catch (err) {
+							notyf.error(err.message);
+						} finally {
+							btn.disabled = false;
+						}
+					});
+
+				const del = $("e-delete");
+				if (del)
+					del.addEventListener("click", async () => {
+						if (!(await gcDialog.confirm(L.delete_q.replace("%s", NUMBER)))) return;
+						try {
+							await post("/api/support/tickets/" + ID + "/delete/");
+							location.href = "/support/";
+						} catch (e) {
+							notyf.error(e.message);
+						}
+					});
+
+				loadComments();
+			})();
+		</script>
+	</body>
+</html>

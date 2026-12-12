@@ -1,0 +1,282 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('fields.title') %></title>
+		<%- include('../../../partials/head'); %>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('fields.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('fields.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('fields.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<% if (perm.add) { %>
+					<div class="col-auto"><button type="button" class="btn btn-primary rounded-0" id="f-add"><i class="fa-solid fa-plus"></i> <%= i18n.__('fields.add') %></button></div>
+					<% } %>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('fields.help') %></div>
+			<ul class="nav nav-tabs mb-3" id="f-entities">
+				<% entities.forEach((e, i) => { %><li class="nav-item"><button type="button" class="nav-link rounded-0<%= i === 0 ? ' active' : '' %>" data-entity="<%= e %>"><%= i18n.__('fields.entities.' + e) %></button></li><% }) %>
+			</ul>
+			<div class="table-responsive">
+				<table class="table table-sm table-bordered align-middle">
+					<thead>
+						<tr>
+							<th style="width: 70px"></th>
+							<th><%= i18n.__('fields.c_name') %></th>
+							<th><%= i18n.__('fields.c_code') %></th>
+							<th><%= i18n.__('fields.c_type') %></th>
+							<th class="text-center"><%= i18n.__('fields.c_required') %></th>
+							<th class="text-center"><%= i18n.__('fields.c_list') %></th>
+							<th class="text-center"><%= i18n.__('fields.c_active') %></th>
+							<th class="text-end"><%= i18n.__('fields.c_usage') %></th>
+							<th style="width: 90px"></th>
+						</tr>
+					</thead>
+					<tbody id="f-rows"></tbody>
+				</table>
+			</div>
+		</div>
+
+		<!-- Поле -->
+		<form class="modal fade" id="f-modal" tabindex="-1" aria-hidden="true" autocomplete="off">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header">
+						<h5 class="modal-title" id="f-modal-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					</div>
+					<div class="modal-body">
+						<input type="hidden" name="id" />
+						<div class="row g-2 mb-2">
+							<div class="col-md-6">
+								<label class="form-label small mb-1"><%= i18n.__('fields.c_code') %></label>
+								<input type="text" name="code" class="form-control rounded-0 font-monospace" maxlength="64" pattern="[a-z][a-z0-9_]*" required />
+								<div class="form-text"><%= i18n.__('fields.code_help') %></div>
+							</div>
+							<div class="col-md-6">
+								<label class="form-label small mb-1"><%= i18n.__('fields.c_type') %></label>
+								<select name="type" class="form-select rounded-0">
+									<% types.forEach((t) => { %><option value="<%= t %>"><%= i18n.__('fields.types.' + t) %></option><% }) %>
+								</select>
+							</div>
+						</div>
+						<div id="f-langs"></div>
+						<div class="d-flex flex-wrap gap-3 my-2">
+							<div class="form-check"><input class="form-check-input" type="checkbox" name="required" id="f-req" /><label class="form-check-label" for="f-req"><%= i18n.__('fields.c_required') %></label></div>
+							<div class="form-check"><input class="form-check-input" type="checkbox" name="show_in_list" id="f-list" /><label class="form-check-label" for="f-list"><%= i18n.__('fields.list_help') %></label></div>
+							<div class="form-check"><input class="form-check-input" type="checkbox" name="active" id="f-act" checked /><label class="form-check-label" for="f-act"><%= i18n.__('fields.c_active') %></label></div>
+						</div>
+						<div id="f-options" class="d-none">
+							<div class="fw-semibold small mb-1"><%= i18n.__('fields.options') %></div>
+							<div id="f-opt-rows"></div>
+							<button type="button" class="btn btn-sm btn-outline-secondary rounded-0 mt-1" id="f-opt-add"><i class="fa-solid fa-plus"></i> <%= i18n.__('fields.option_add') %></button>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('fields.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('fields.save') %></button>
+					</div>
+				</div>
+			</div>
+		</form>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script>
+			(function () {
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const PERM = { add: <%= !!perm.add %>, edit: <%= !!perm.edit %>, del: <%= !!perm.del %> };
+				const UI_LANG = <%- JSON.stringify(Number(user && user.id_lang) || 0) %>;
+				const typeName = (t) => ({ <% types.forEach((t) => { %><%- JSON.stringify(t) %>: <%- JSON.stringify(i18n.__('fields.types.' + t)) %>, <% }) %> })[t] || t;
+				let ENTITY = <%- JSON.stringify(entities[0]) %>;
+				let DATA = { fields: [], usage: {}, languages: [] };
+
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ entity: ENTITY, ...(body || {}) }) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || <%- JSON.stringify(i18n.__('fields.e.server')) %>);
+					return d;
+				}
+				const nameOf = (map) => {
+					const def = DATA.languages.find((l) => l.is_default);
+					const v = map[UI_LANG] || (def && map[def.id]) || Object.values(map)[0];
+					return typeof v === "object" ? (v && v.name) || "" : v || "";
+				};
+				const yes = (v) => (v ? '<i class="fa-solid fa-check text-success"></i>' : '<span class="text-muted">—</span>');
+
+				function render() {
+					const rows = DATA.fields;
+					if (!rows.length) {
+						$("f-rows").innerHTML = `<tr><td colspan="9" class="text-muted small py-3">${esc(<%- JSON.stringify(i18n.__('fields.none')) %>)}</td></tr>`;
+						return;
+					}
+					$("f-rows").innerHTML = rows
+						.map(
+							(f, i) => `<tr data-id="${f.id}"${f.active ? "" : ' class="text-muted"'}>
+							<td class="text-nowrap">${PERM.edit ? `<button type="button" class="btn btn-sm btn-link py-0 px-1" data-move="-1" ${i ? "" : "disabled"}><i class="fa-solid fa-arrow-up"></i></button><button type="button" class="btn btn-sm btn-link py-0 px-1" data-move="1" ${i < rows.length - 1 ? "" : "disabled"}><i class="fa-solid fa-arrow-down"></i></button>` : ""}</td>
+							<td class="fw-semibold">${esc(nameOf(f.i18n))}${f.options.length ? `<div class="small text-muted fw-normal">${f.options.filter((o) => o.active).map((o) => esc(nameOf(o.i18n))).join(", ")}</div>` : ""}</td>
+							<td><code>${esc(f.code)}</code></td>
+							<td>${esc(typeName(f.type))}</td>
+							<td class="text-center">${yes(f.required)}</td>
+							<td class="text-center">${yes(f.show_in_list)}</td>
+							<td class="text-center">${yes(f.active)}</td>
+							<td class="text-end">${Number(DATA.usage[f.id] || 0)}</td>
+							<td class="text-end text-nowrap">${PERM.edit ? `<button type="button" class="btn btn-sm btn-link py-0" data-edit><i class="fa-solid fa-pen"></i></button>` : ""}${PERM.del ? `<button type="button" class="btn btn-sm btn-link text-danger py-0" data-del><i class="fa-solid fa-trash"></i></button>` : ""}</td>
+						</tr>`
+						)
+						.join("");
+				}
+				const load = () =>
+					post("/api/settings/fields/data/")
+						.then((d) => {
+							DATA = d;
+							render();
+						})
+						.catch((e) => gcDialog.alert(e.message));
+
+				$("f-entities").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-entity]");
+					if (!b) return;
+					ENTITY = b.dataset.entity;
+					document.querySelectorAll("#f-entities [data-entity]").forEach((x) => x.classList.toggle("active", x === b));
+					load();
+				});
+
+				/* ─── Модалка поля ─── */
+				const M = $("f-modal");
+				const optRow = (o) =>
+					`<div class="d-flex gap-1 align-items-center mb-1" data-opt="${o && o.id ? o.id : ""}">
+						<input type="color" class="form-control form-control-color rounded-0" value="${esc((o && o.color) || "#6c757d")}" data-color>
+						${DATA.languages.map((l) => `<input type="text" class="form-control form-control-sm rounded-0" maxlength="255" placeholder="${esc(l.name)}" data-lang="${l.id}" value="${esc((o && o.i18n && o.i18n[l.id]) || "")}">`).join("")}
+						<div class="form-check ms-1" title="${esc(<%- JSON.stringify(i18n.__('fields.c_active')) %>)}"><input class="form-check-input" type="checkbox" data-active ${!o || o.active ? "checked" : ""}></div>
+						<button type="button" class="btn btn-sm btn-link text-danger" data-opt-del><i class="fa-solid fa-xmark"></i></button>
+					</div>`;
+				function toggleOptions() {
+					const t = M.querySelector('[name="type"]').value;
+					$("f-options").classList.toggle("d-none", t !== "select" && t !== "multiselect");
+				}
+				function open(f) {
+					M.querySelector('[name="id"]').value = f ? f.id : "";
+					M.querySelector('[name="code"]').value = f ? f.code : "";
+					M.querySelector('[name="type"]').value = f ? f.type : "text";
+					M.querySelector('[name="required"]').checked = !!(f && f.required);
+					M.querySelector('[name="show_in_list"]').checked = !!(f && f.show_in_list);
+					M.querySelector('[name="active"]').checked = !f || f.active;
+					$("f-modal-title").textContent = f ? nameOf(f.i18n) : <%- JSON.stringify(i18n.__('fields.add')) %>;
+					$("f-langs").innerHTML = DATA.languages
+						.map(
+							(l) => `<div class="row g-2 mb-2" data-lang-row="${l.id}">
+							<div class="col-md-6"><label class="form-label small mb-1">${esc(<%- JSON.stringify(i18n.__('fields.c_name')) %>)} · ${esc(l.name)}</label><input type="text" class="form-control rounded-0" maxlength="255" data-name value="${esc((f && f.i18n[l.id] && f.i18n[l.id].name) || "")}"></div>
+							<div class="col-md-6"><label class="form-label small mb-1">${esc(<%- JSON.stringify(i18n.__('fields.placeholder')) %>)} · ${esc(l.name)}</label><input type="text" class="form-control rounded-0" maxlength="255" data-ph value="${esc((f && f.i18n[l.id] && f.i18n[l.id].placeholder) || "")}"></div>
+						</div>`
+						)
+						.join("");
+					$("f-opt-rows").innerHTML = (f ? f.options : []).map(optRow).join("") || optRow(null);
+					toggleOptions();
+					bootstrap.Modal.getOrCreateInstance(M).show();
+				}
+				M.querySelector('[name="type"]').addEventListener("change", toggleOptions);
+				$("f-opt-add").addEventListener("click", () => $("f-opt-rows").insertAdjacentHTML("beforeend", optRow(null)));
+				$("f-opt-rows").addEventListener("click", (e) => {
+					const d = e.target.closest("[data-opt-del]");
+					if (d) d.closest("[data-opt]").remove();
+				});
+				// Код з назви, поки код порожній
+				M.addEventListener("input", (e) => {
+					if (!e.target.matches("[data-name]")) return;
+					const code = M.querySelector('[name="code"]');
+					if (code.dataset.touched) return;
+					const v = e.target.value
+						.toLowerCase()
+						.normalize("NFKD")
+						.replace(/[^a-z0-9]+/g, "_")
+						.replace(/^_+|_+$/g, "");
+					if (v && !M.querySelector('[name="id"]').value) code.value = /^[a-z]/.test(v) ? v.slice(0, 64) : ("f_" + v).slice(0, 64);
+				});
+				M.querySelector('[name="code"]').addEventListener("input", (e) => (e.target.dataset.touched = "1"));
+				M.addEventListener("hidden.bs.modal", () => delete M.querySelector('[name="code"]').dataset.touched);
+
+				M.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const i18n = {};
+					M.querySelectorAll("[data-lang-row]").forEach((r) => (i18n[r.dataset.langRow] = { name: r.querySelector("[data-name]").value, placeholder: r.querySelector("[data-ph]").value }));
+					const options = [...M.querySelectorAll("#f-opt-rows [data-opt]")].map((r) => {
+						const tr = {};
+						r.querySelectorAll("[data-lang]").forEach((x) => (tr[x.dataset.lang] = x.value));
+						return { id: r.dataset.opt || null, color: r.querySelector("[data-color]").value, active: r.querySelector("[data-active]").checked, i18n: tr };
+					});
+					try {
+						const d = await post("/api/settings/fields/save/", {
+							id: M.querySelector('[name="id"]').value || null,
+							code: M.querySelector('[name="code"]').value,
+							type: M.querySelector('[name="type"]').value,
+							required: M.querySelector('[name="required"]').checked,
+							show_in_list: M.querySelector('[name="show_in_list"]').checked,
+							active: M.querySelector('[name="active"]').checked,
+							i18n,
+							options,
+						});
+						DATA.fields = d.fields;
+						render();
+						bootstrap.Modal.getOrCreateInstance(M).hide();
+						gcDialog.success(<%- JSON.stringify(i18n.__('fields.saved')) %>);
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				if ($("f-add")) $("f-add").addEventListener("click", () => open(null));
+				$("f-rows").addEventListener("click", async (e) => {
+					const tr = e.target.closest("[data-id]");
+					if (!tr) return;
+					const id = Number(tr.dataset.id);
+					const f = DATA.fields.find((x) => x.id === id);
+					if (e.target.closest("[data-edit]")) return open(f);
+					const mv = e.target.closest("[data-move]");
+					if (mv) {
+						const ids = DATA.fields.map((x) => x.id);
+						const i = ids.indexOf(id);
+						const j = i + Number(mv.dataset.move);
+						if (j < 0 || j >= ids.length) return;
+						[ids[i], ids[j]] = [ids[j], ids[i]];
+						try {
+							DATA.fields = (await post("/api/settings/fields/reorder/", { ids })).fields;
+							render();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+						return;
+					}
+					if (e.target.closest("[data-del]")) {
+						const n = Number(DATA.usage[id] || 0);
+						if (!(await gcDialog.confirm(<%- JSON.stringify(i18n.__('fields.delete_q')) %>.replace("%s", nameOf(f.i18n)).replace("%d", n), { danger: true }))) return;
+						try {
+							DATA.fields = (await post("/api/settings/fields/delete/", { id })).fields;
+							delete DATA.usage[id];
+							render();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					}
+				});
+
+				load();
+			})();
+		</script>
+	</body>
+</html>

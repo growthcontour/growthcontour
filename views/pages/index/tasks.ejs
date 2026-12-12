@@ -1,0 +1,379 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('tasks.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#grid .tabulator-group { background: #eef4fb; }
+			#grid .tabulator-group.g-overdue { background: #fdecec; color: #b02a37; }
+			.task-done { text-decoration: line-through; color: #6c757d; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('tasks.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('tasks.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('tasks.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto"><button type="button" class="btn btn-primary rounded-0" id="add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('tasks.add') %></button></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="row g-3 mb-3">
+					<div class="col-6 col-md-3"><div class="card rounded-0 h-100" style="border-left: 3px solid #dc3545"><div class="card-body py-2"><div class="small text-muted"><%= i18n.__('tasks.g.overdue') %></div><div class="fs-4 fw-semibold" id="c-overdue"><%= counts.overdue %></div></div></div></div>
+					<div class="col-6 col-md-3"><div class="card rounded-0 h-100" style="border-left: 3px solid #0057b8"><div class="card-body py-2"><div class="small text-muted"><%= i18n.__('tasks.g.today') %></div><div class="fs-4 fw-semibold" id="c-today"><%= counts.today %></div></div></div></div>
+				</div>
+
+				<ul class="nav nav-tabs" id="tabs">
+					<li class="nav-item"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-list"><i class="fa-solid fa-list-check me-1"></i><%= i18n.__('tasks.t_list') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-cal" id="tab-cal"><i class="fa-regular fa-calendar me-1"></i><%= i18n.__('tasks.t_calendar') %></button></li>
+				</ul>
+				<div class="tab-content border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="t-list">
+						<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+							<div class="btn-group" id="f-scope">
+								<button type="button" class="btn btn-outline-primary rounded-0 active" data-scope="mine"><%= i18n.__('tasks.scope.mine') %></button>
+								<button type="button" class="btn btn-outline-primary rounded-0" data-scope="created"><%= i18n.__('tasks.scope.created') %></button>
+								<% if (perms.team) { %><button type="button" class="btn btn-outline-primary rounded-0" data-scope="team"><%= i18n.__('tasks.scope.team') %></button><% } %>
+							</div>
+							<% if (perms.team) { %>
+							<select class="form-select rounded-0 w-auto d-none" id="f-user">
+								<option value=""><%= i18n.__('tasks.all_users') %></option>
+								<% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %>
+							</select>
+							<% } %>
+							<select class="form-select rounded-0 w-auto" id="f-status">
+								<option value="open"><%= i18n.__('tasks.status.open') %></option>
+								<option value="done"><%= i18n.__('tasks.status.done') %></option>
+								<option value="all"><%= i18n.__('tasks.status.all') %></option>
+							</select>
+							<input type="search" class="form-control rounded-0 w-auto flex-grow-1" id="f-q" placeholder="<%= i18n.__('tasks.search') %>" />
+						</div>
+						<div id="grid"></div>
+					</div>
+					<div class="tab-pane fade" id="t-cal">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('tasks.calendar_help') %></div>
+						<div id="cal"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Задача -->
+		<div class="modal fade" id="m-task" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="f-task" autocomplete="off">
+					<div class="modal-header"><h1 class="modal-title fs-6" id="m-title"><%= i18n.__('tasks.add') %></h1><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div class="mb-2"><label class="form-label"><%= i18n.__('tasks.f.title') %></label><input class="form-control rounded-0" name="title" maxlength="255" required /></div>
+						<div class="row g-2 mb-2">
+							<div class="col-md-4"><label class="form-label"><%= i18n.__('tasks.f.date') %></label><input type="date" class="form-control rounded-0" name="date" required /></div>
+							<div class="col-md-3"><label class="form-label"><%= i18n.__('tasks.f.time') %></label><input type="time" class="form-control rounded-0" name="time" /></div>
+							<div class="col-md-5">
+								<label class="form-label"><%= i18n.__('tasks.f.reminder') %></label>
+								<select class="form-select rounded-0" name="reminder">
+									<% ['none', '10', '30', '60', '1440'].forEach((r) => { %><option value="<%= r === 'none' ? '' : r %>" <%= r === '30' ? 'selected' : '' %>><%= i18n.__('index.calendar.reminder.' + r) %></option><% }) %>
+								</select>
+							</div>
+						</div>
+						<div class="row g-2 mb-2">
+							<div class="col-md-4">
+								<label class="form-label"><%= i18n.__('tasks.f.priority') %></label>
+								<select class="form-select rounded-0" name="priority"><% [1, 2, 3, 4].forEach((n) => { %><option value="<%= n %>" <%= n === 2 ? 'selected' : '' %>><%= i18n.__('index.calendar.priority.' + n) %></option><% }) %></select>
+							</div>
+							<div class="col-md-8">
+								<label class="form-label"><%= i18n.__('tasks.f.type') %></label>
+								<select class="form-select rounded-0" name="type"><option value="">—</option><% types.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %></option><% }) %></select>
+							</div>
+						</div>
+						<div class="mb-2 position-relative">
+							<label class="form-label"><%= i18n.__('tasks.f.assignees') %></label>
+							<input class="form-control rounded-0" id="u-search" placeholder="<%= i18n.__('tasks.f.assignees_ph') %>" />
+							<div class="list-group rounded-0 position-absolute w-100 d-none" style="z-index: 1060; max-height: 220px; overflow: auto" id="u-results"></div>
+							<div class="d-flex flex-wrap gap-1 mt-1" id="u-list"></div>
+							<div class="form-text"><%= i18n.__('tasks.f.assignees_hint') %></div>
+						</div>
+						<div class="mb-2 position-relative">
+							<label class="form-label"><%= i18n.__('tasks.f.links') %></label>
+							<input class="form-control rounded-0" id="l-search" placeholder="<%= i18n.__('tasks.f.links_ph') %>" />
+							<div class="list-group rounded-0 position-absolute w-100 d-none" style="z-index: 1060; max-height: 220px; overflow: auto" id="l-results"></div>
+							<div class="d-flex flex-wrap gap-1 mt-1" id="l-list"></div>
+						</div>
+						<div><label class="form-label"><%= i18n.__('tasks.f.description') %></label><textarea class="form-control rounded-0" name="description" rows="3" maxlength="65000"></textarea></div>
+					</div>
+					<div class="modal-footer"><button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('tasks.save') %></button></div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const ME = <%= user.id %>;
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" } });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const pad = (n) => String(n).padStart(2, "0");
+				const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+				async function api(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false || j.error) throw new Error(j.error || "Error");
+					return j;
+				}
+				const GROUPS = ["overdue", "today", "tomorrow", "week", "later", "done"];
+				const groupName = (g) => ({ overdue: "<%= i18n.__('tasks.g.overdue') %>", today: "<%= i18n.__('tasks.g.today') %>", tomorrow: "<%= i18n.__('tasks.g.tomorrow') %>", week: "<%= i18n.__('tasks.g.week') %>", later: "<%= i18n.__('tasks.g.later') %>", done: "<%= i18n.__('tasks.g.done') %>" })[g];
+				const prioName = (n) => ({ 1: "<%= i18n.__('index.calendar.priority.1') %>", 2: "<%= i18n.__('index.calendar.priority.2') %>", 3: "<%= i18n.__('index.calendar.priority.3') %>", 4: "<%= i18n.__('index.calendar.priority.4') %>" })[n];
+				const prioClass = (n) => (n >= 4 ? "text-bg-danger" : n === 3 ? "text-bg-warning" : "text-bg-light border");
+				const when = (d) => {
+					const x = new Date(d.date_start);
+					return d.all_day ? x.toLocaleDateString() : x.toLocaleString([], { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+				};
+
+				let scope = "mine";
+				const grid = new Tabulator("#grid", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('tasks.empty') %>",
+					groupBy: "group",
+					groupValues: [GROUPS],
+					groupHeader: (v, count) => `${esc(groupName(v))} <span class="badge text-bg-secondary rounded-0 ms-1">${count}</span>`,
+					groupStartOpen: (v) => v !== "done",
+					columns: [
+						{ title: "", field: "status", width: 50, hozAlign: "center", headerSort: false, formatter: (c) => `<input class="form-check-input" type="checkbox" data-done="${c.getRow().getData().id}" ${c.getValue() === 2 ? "checked" : ""}>` },
+						{
+							title: "<%= i18n.__('tasks.col.task') %>",
+							field: "title",
+							headerSort: false,
+							formatter: (c) => {
+								const d = c.getRow().getData();
+								const links = d.links.map((l) => (l.url ? `<a href="${l.url}" class="badge text-bg-light border rounded-0 text-decoration-none me-1">${esc(l.name)}</a>` : "")).join("");
+								return `<a href="#" data-open="${d.id}" class="${d.status === 2 ? "task-done" : "fw-semibold"}">${esc(d.title)}</a>${d.type_name ? ` <span class="small text-muted">· ${esc(d.type_name)}</span>` : ""}${links ? `<div class="mt-1">${links}</div>` : ""}`;
+							},
+						},
+						{ title: "<%= i18n.__('tasks.col.when') %>", field: "date_start", width: 170, headerSort: false, formatter: (c) => `<span class="${c.getRow().getData().group === "overdue" ? "text-danger fw-semibold" : ""}">${esc(when(c.getRow().getData()))}</span>` },
+						{ title: "<%= i18n.__('tasks.col.priority') %>", field: "priority", width: 120, headerSort: false, formatter: (c) => `<span class="badge rounded-0 ${prioClass(c.getValue())}">${esc(prioName(c.getValue()))}</span>` },
+						{ title: "<%= i18n.__('tasks.col.assignees') %>", field: "assignees", width: 200, headerSort: false, formatter: (c) => esc(c.getValue().map((u) => u.name).join(", ")) },
+						{ title: "<%= i18n.__('tasks.col.creator') %>", field: "creator", width: 160, headerSort: false, formatter: (c) => esc(c.getValue()) },
+						{ title: "", field: "id", width: 60, headerSort: false, hozAlign: "center", formatter: (c) => `<a href="#" class="text-primary" data-open="${c.getValue()}"><i class="fa-regular fa-pen-to-square"></i></a>` },
+					],
+				});
+				async function load() {
+					try {
+						const r = await api("/api/tasks/list", { scope, status: $("f-status").value, q: $("f-q").value.trim(), id_user: $("f-user") ? $("f-user").value : "" });
+						grid.replaceData(r.rows);
+						$("c-overdue").textContent = r.counts.overdue;
+						$("c-today").textContent = r.counts.today;
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				document.querySelectorAll("[data-scope]").forEach((b) =>
+					b.addEventListener("click", () => {
+						document.querySelectorAll("[data-scope]").forEach((x) => x.classList.toggle("active", x === b));
+						scope = b.dataset.scope;
+						if ($("f-user")) $("f-user").classList.toggle("d-none", scope !== "team");
+						load();
+					})
+				);
+				["f-status", "f-user"].forEach((id) => $(id) && $(id).addEventListener("change", load));
+				let qt;
+				$("f-q").addEventListener("input", () => {
+					clearTimeout(qt);
+					qt = setTimeout(load, 300);
+				});
+				// Відмітка "виконано" — статус календаря (2 виконано / 1 заплановано)
+				$("grid").addEventListener("change", async (e) => {
+					const cb = e.target.closest("[data-done]");
+					if (!cb) return;
+					try {
+						await api(`/api/calendar/events/${cb.dataset.done}/status`, { status: cb.checked ? 2 : 1 });
+						notyf.success(cb.checked ? "<%= i18n.__('tasks.done_ok') %>" : "<%= i18n.__('tasks.reopened') %>");
+						load();
+						if (cal) cal.refetchEvents();
+					} catch (err) {
+						cb.checked = !cb.checked;
+						notyf.error(err.message);
+					}
+				});
+
+				/* ─── Модальне вікно задачі ─── */
+				const modal = new bootstrap.Modal($("m-task"));
+				const form = $("f-task");
+				let editing = null; // { id, data }
+				let assignees = new Map();
+				let links = new Map();
+				const chip = (k, label, rm) => `<span class="badge text-bg-light border rounded-0 p-2">${esc(label)} <button type="button" class="btn-close ms-1" style="font-size:.6rem" data-rm="${esc(k)}" data-kind="${rm}"></button></span>`;
+				function renderChips() {
+					$("u-list").innerHTML = [...assignees.entries()].map(([id, n]) => chip(id, n, "u")).join("");
+					$("l-list").innerHTML = [...links.entries()].map(([k, l]) => chip(k, l.name, "l")).join("");
+				}
+				["u-list", "l-list"].forEach((id) =>
+					$(id).addEventListener("click", (e) => {
+						const b = e.target.closest("[data-rm]");
+						if (!b) return;
+						(b.dataset.kind === "u" ? assignees : links).delete(b.dataset.kind === "u" ? Number(b.dataset.rm) : b.dataset.rm);
+						renderChips();
+					})
+				);
+				const formPost = async (url, data) => (await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: new URLSearchParams(data || {}) })).json();
+				function picker(input, results, fetcher, onPick) {
+					let t;
+					input.addEventListener("input", () => {
+						clearTimeout(t);
+						const q = input.value.trim();
+						if (q.length < 2) return results.classList.add("d-none");
+						t = setTimeout(async () => {
+							const rows = await fetcher(q).catch(() => []);
+							results.innerHTML = rows.map((r, i) => `<button type="button" class="list-group-item list-group-item-action small py-1" data-i="${i}">${r.html}</button>`).join("");
+							results._rows = rows;
+							results.classList.toggle("d-none", !rows.length);
+						}, 300);
+					});
+					results.addEventListener("click", (e) => {
+						const b = e.target.closest("[data-i]");
+						if (!b) return;
+						onPick(results._rows[Number(b.dataset.i)]);
+						input.value = "";
+						results.classList.add("d-none");
+					});
+				}
+				picker($("u-search"), $("u-results"), async (q) => ((await formPost("/api/calendar/users/search", { q })) || []).map((u) => ({ id: Number(u.id), name: u.user_name || [u.first_name, u.last_name].filter(Boolean).join(" ") || "#" + u.id, html: esc(u.user_name || [u.first_name, u.last_name].filter(Boolean).join(" ")) })), (u) => {
+					assignees.set(u.id, u.name);
+					renderChips();
+				});
+				picker($("l-search"), $("l-results"), async (q) => ((await api("/api/calendar/links/search", { q }).catch(() => ({ rows: [] }))).rows || []).map((l) => ({ ...l, html: `${esc(l.name)} <span class="text-muted">${esc(l.sub || "")}</span>` })), (l) => {
+					links.set(l.type + ":" + l.id, { type: l.type, id: l.id, name: l.name });
+					renderChips();
+				});
+				function open(data) {
+					editing = data;
+					form.reset();
+					assignees = new Map();
+					links = new Map();
+					$("m-title").textContent = data ? "<%= i18n.__('tasks.edit') %>" : "<%= i18n.__('tasks.add') %>";
+					const d = data ? new Date(data.date_start) : new Date(Date.now() + 3600000);
+					form.title.value = data ? data.title : "";
+					form.date.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+					form.time.value = data && data.all_day ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+					form.priority.value = data ? data.priority : 2;
+					form.type.value = data && data.id_event_type ? data.id_event_type : "";
+					form.reminder.value = data ? (data.reminder_minutes === null || data.reminder_minutes === undefined ? "" : String(data.reminder_minutes)) : "30";
+					form.description.value = data ? data.description || "" : "";
+					(data ? data.participants || [] : []).forEach((p) => p.id_user !== ME && assignees.set(p.id_user, p.name || p.user_name || "#" + p.id_user));
+					(data ? data.links || [] : []).forEach((l) => links.set(l.type + ":" + l.id, l));
+					renderChips();
+					modal.show();
+				}
+				$("add").addEventListener("click", () => open(null));
+				document.addEventListener("click", async (e) => {
+					const a = e.target.closest("[data-open]");
+					if (!a) return;
+					e.preventDefault();
+					await openById(a.dataset.open);
+				});
+				async function openById(id) {
+					try {
+						const ev = await api(`/api/calendar/events/${id}`, {});
+						if (!ev.is_owner) return notyf.error("<%= i18n.__('tasks.not_owner') %>");
+						open(ev);
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				}
+				form.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const allDay = !form.time.value;
+					const start = new Date(`${form.date.value}T${form.time.value || "00:00"}:00`);
+					const end = new Date(start.getTime() + (allDay ? 0 : 30 * 60000));
+					const ids = [...assignees.keys()];
+					const body = {
+						title: form.title.value.trim(),
+						description: form.description.value.trim() || null,
+						date_start: local(start),
+						date_end: local(end),
+						all_day: allDay ? 1 : 0,
+						tz_offset: -new Date().getTimezoneOffset(),
+						priority: Number(form.priority.value),
+						status: editing ? editing.status || 1 : 1,
+						visibility: ids.length ? 2 : 1,
+						notify_scope: ids.length ? 2 : 1,
+						is_busy: 0,
+						id_event_type: form.type.value ? Number(form.type.value) : null,
+						reminder_minutes: form.reminder.value === "" ? null : Number(form.reminder.value),
+						participant_ids: ids,
+						links: [...links.values()].map((l) => ({ type: l.type, id: Number(l.id) })),
+					};
+					try {
+						await api(editing ? `/api/calendar/events/${editing.id}/edit` : "/api/calendar/events/add", body);
+						modal.hide();
+						notyf.success("<%= i18n.__('tasks.saved') %>");
+						load();
+						if (cal) cal.refetchEvents();
+					} catch (err) {
+						notyf.error(err.message);
+					}
+				});
+
+				/* ─── Календар ─── */
+				let cal = null;
+				$("tab-cal").addEventListener("shown.bs.tab", () => {
+					if (cal) return cal.updateSize();
+					cal = new FullCalendar.Calendar($("cal"), {
+						initialView: "timeGridWeek",
+						locale: document.documentElement.lang || "en",
+						firstDay: 1,
+						height: 700,
+						nowIndicator: true,
+						editable: true,
+						slotMinTime: "07:00:00",
+						slotMaxTime: "22:00:00",
+						headerToolbar: { left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek" },
+						events: (info, ok, fail) =>
+							api("/api/calendar/events", { start: info.startStr.slice(0, 19), end: info.endStr.slice(0, 19), show_company: 0, show_busy: 0 })
+								.then((r) => ok(Array.isArray(r) ? r : r.events || []))
+								.catch(fail),
+						eventClick: (info) => {
+							info.jsEvent.preventDefault();
+							openById(info.event.id);
+						},
+						eventDrop: (info) => reschedule(info),
+						eventResize: (info) => reschedule(info),
+					});
+					cal.render();
+				});
+				async function reschedule(info) {
+					if (!info.event.extendedProps.is_owner) return info.revert();
+					const s = info.event.start;
+					const en = info.event.end || new Date(s.getTime() + 30 * 60000);
+					try {
+						await api(`/api/calendar/events/${info.event.id}/reschedule`, { date_start: local(s), date_end: local(en) });
+						load();
+					} catch (err) {
+						info.revert();
+						notyf.error(err.message);
+					}
+				}
+				grid.on("tableBuilt", load);
+			})();
+		</script>
+	</body>
+</html>

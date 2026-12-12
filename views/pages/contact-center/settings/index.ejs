@@ -1,0 +1,346 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('contact_center.settings.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('contact_center.settings.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('contact_center.settings.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/contact-center/"><%= i18n.__('contact_center.settings.breadcrumb.parent') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('contact_center.settings.breadcrumb.current') %></li>
+							</ul>
+						</div>
+					</div>
+					<% if (canEdit) { %>
+					<div class="col-auto"><button type="button" class="btn btn-primary rounded-0" id="cs-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('contact_center.settings.save') %></button></div>
+					<% } %>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<ul class="nav nav-tabs mb-3" role="tablist">
+				<li class="nav-item"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-routing" type="button"><%= i18n.__('contact_center.settings.t.routing') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-sla" type="button"><%= i18n.__('contact_center.settings.t.sla') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-csat" type="button"><%= i18n.__('contact_center.settings.t.csat') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-replies" type="button"><%= i18n.__('contact_center.settings.t.replies') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-stats" type="button" id="tab-stats"><%= i18n.__('contact_center.settings.t.stats') %></button></li>
+			</ul>
+
+			<div class="tab-content">
+				<!-- ═══ Розподіл ═══ -->
+				<div class="tab-pane fade show active" id="t-routing">
+					<div class="card border-primary rounded-0">
+						<div class="card-body">
+							<div class="form-text mt-0 mb-3"><%= i18n.__('contact_center.settings.routing.help') %></div>
+							<div class="row g-3">
+								<div class="col-md-4">
+									<label class="form-label" for="r-mode"><%= i18n.__('contact_center.settings.routing.mode') %></label>
+									<select class="form-select rounded-0" id="r-mode">
+										<% ['off', 'round_robin', 'least_busy'].forEach(function (m) { %><option value="<%= m %>"<% if (settings.routing.mode === m) { %> selected<% } %>><%= i18n.__('contact_center.settings.routing.m_' + m) %></option><% }); %>
+									</select>
+								</div>
+								<div class="col-md-4">
+									<label class="form-label" for="r-max"><%= i18n.__('contact_center.settings.routing.max_open') %></label>
+									<input type="number" min="0" max="1000" class="form-control rounded-0" id="r-max" value="<%= settings.routing.max_open %>" />
+									<div class="form-text"><%= i18n.__('contact_center.settings.routing.max_open_hint') %></div>
+								</div>
+								<div class="col-md-4">
+									<label class="form-label" for="r-reassign"><%= i18n.__('contact_center.settings.routing.reassign') %></label>
+									<input type="number" min="0" max="1440" class="form-control rounded-0" id="r-reassign" value="<%= settings.routing.reassign_minutes %>" />
+									<div class="form-text"><%= i18n.__('contact_center.settings.routing.reassign_hint') %></div>
+								</div>
+								<div class="col-12">
+									<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="r-online"<% if (settings.routing.online_only) { %> checked<% } %> /><label class="form-check-label" for="r-online"><%= i18n.__('contact_center.settings.routing.online_only') %></label></div>
+								</div>
+								<div class="col-md-6">
+									<label class="form-label" for="r-groups"><%= i18n.__('contact_center.settings.routing.groups') %></label>
+									<select class="form-select rounded-0" id="r-groups" multiple size="6">
+										<% groups.forEach(function (g) { %><option value="<%= g.id %>"<% if (settings.routing.groups.includes(g.id)) { %> selected<% } %>><%= g.name %></option><% }); %>
+									</select>
+								</div>
+								<div class="col-12">
+									<label class="form-label"><%= i18n.__('contact_center.settings.routing.per_channel') %></label>
+									<div class="table-responsive">
+										<table class="table table-sm align-middle mb-0">
+											<thead><tr><th><%= i18n.__('contact_center.settings.channel') %></th><th><%= i18n.__('contact_center.settings.routing.channel_groups') %></th></tr></thead>
+											<tbody>
+												<% channels.forEach(function (ch) { %>
+												<tr>
+													<td class="text-nowrap"><%= ch.name %> <span class="text-muted small"><%= ch.type %></span></td>
+													<td>
+														<select class="form-select form-select-sm rounded-0 r-ch" data-channel="<%= ch.id %>" multiple size="3">
+															<% groups.forEach(function (g) { %><option value="<%= g.id %>"<% if (settings.routing.channels[ch.id] && settings.routing.channels[ch.id].groups.includes(g.id)) { %> selected<% } %>><%= g.name %></option><% }); %>
+														</select>
+													</td>
+												</tr>
+												<% }); %>
+											</tbody>
+										</table>
+									</div>
+									<div class="form-text"><%= i18n.__('contact_center.settings.routing.per_channel_hint') %></div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ SLA ═══ -->
+				<div class="tab-pane fade" id="t-sla">
+					<div class="card border-primary rounded-0">
+						<div class="card-body">
+							<div class="form-text mt-0 mb-3"><%= i18n.__('contact_center.settings.sla.help') %></div>
+							<div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="s-enabled"<% if (settings.sla.enabled) { %> checked<% } %> /><label class="form-check-label" for="s-enabled"><%= i18n.__('contact_center.settings.sla.enabled') %></label></div>
+							<div class="row g-3">
+								<div class="col-md-3"><label class="form-label" for="s-first"><%= i18n.__('contact_center.settings.sla.first') %></label><input type="number" min="1" max="10080" class="form-control rounded-0" id="s-first" value="<%= settings.sla.first_minutes %>" /></div>
+								<div class="col-md-3"><label class="form-label" for="s-next"><%= i18n.__('contact_center.settings.sla.next') %></label><input type="number" min="1" max="10080" class="form-control rounded-0" id="s-next" value="<%= settings.sla.next_minutes %>" /></div>
+								<div class="col-md-3"><label class="form-label" for="s-warn"><%= i18n.__('contact_center.settings.sla.warn') %></label><input type="number" min="10" max="99" class="form-control rounded-0" id="s-warn" value="<%= settings.sla.warn_percent %>" /></div>
+								<div class="col-md-3">
+									<label class="form-label" for="s-notify"><%= i18n.__('contact_center.settings.sla.notify') %></label>
+									<select class="form-select rounded-0" id="s-notify">
+										<% ['responsible', 'group', 'both'].forEach(function (m) { %><option value="<%= m %>"<% if (settings.sla.notify === m) { %> selected<% } %>><%= i18n.__('contact_center.settings.sla.n_' + m) %></option><% }); %>
+									</select>
+								</div>
+								<div class="col-md-4">
+									<label class="form-label" for="s-group"><%= i18n.__('contact_center.settings.sla.group') %></label>
+									<select class="form-select rounded-0" id="s-group">
+										<option value="">—</option>
+										<% groups.forEach(function (g) { %><option value="<%= g.id %>"<% if (settings.sla.group === g.id) { %> selected<% } %>><%= g.name %></option><% }); %>
+									</select>
+								</div>
+								<div class="col-12"><hr class="my-1" /></div>
+								<div class="col-12">
+									<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="h-enabled"<% if (settings.sla.hours.enabled) { %> checked<% } %> /><label class="form-check-label" for="h-enabled"><%= i18n.__('contact_center.settings.sla.hours') %></label></div>
+									<div class="form-text"><%= i18n.__('contact_center.settings.sla.hours_hint') %></div>
+								</div>
+								<div class="col-md-6">
+									<% [1, 2, 3, 4, 5, 6, 7].forEach(function (d) { %>
+									<div class="form-check form-check-inline"><input class="form-check-input h-day" type="checkbox" id="h-d<%= d %>" value="<%= d %>"<% if (settings.sla.hours.days.includes(d)) { %> checked<% } %> /><label class="form-check-label" for="h-d<%= d %>"><%= i18n.__('contact_center.settings.days.' + d) %></label></div>
+									<% }); %>
+								</div>
+								<div class="col-md-3"><label class="form-label" for="h-from"><%= i18n.__('contact_center.settings.sla.from') %></label><input type="time" class="form-control rounded-0" id="h-from" value="<%= settings.sla.hours.from %>" /></div>
+								<div class="col-md-3"><label class="form-label" for="h-to"><%= i18n.__('contact_center.settings.sla.to') %></label><input type="time" class="form-control rounded-0" id="h-to" value="<%= settings.sla.hours.to %>" /></div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ CSAT ═══ -->
+				<div class="tab-pane fade" id="t-csat">
+					<div class="card border-primary rounded-0">
+						<div class="card-body">
+							<div class="form-text mt-0 mb-3"><%= i18n.__('contact_center.settings.csat.help') %></div>
+							<div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="c-enabled"<% if (settings.csat.enabled) { %> checked<% } %> /><label class="form-check-label" for="c-enabled"><%= i18n.__('contact_center.settings.csat.enabled') %></label></div>
+							<div class="row g-3">
+								<div class="col-md-6">
+									<label class="form-label" for="c-text"><%= i18n.__('contact_center.settings.csat.text') %></label>
+									<textarea class="form-control rounded-0" id="c-text" rows="4" maxlength="1000" placeholder="<%= i18n.__('contact_center.settings.csat.text_ph') %>"><%= settings.csat.text %></textarea>
+								</div>
+								<div class="col-md-6">
+									<label class="form-label" for="c-thanks"><%= i18n.__('contact_center.settings.csat.thanks') %></label>
+									<textarea class="form-control rounded-0" id="c-thanks" rows="4" maxlength="1000" placeholder="<%= i18n.__('contact_center.settings.csat.thanks_ph') %>"><%= settings.csat.thanks %></textarea>
+								</div>
+								<div class="col-md-3"><label class="form-label" for="c-wait"><%= i18n.__('contact_center.settings.csat.wait') %></label><input type="number" min="1" max="168" class="form-control rounded-0" id="c-wait" value="<%= settings.csat.wait_hours %>" /></div>
+								<div class="col-md-9">
+									<label class="form-label" for="c-channels"><%= i18n.__('contact_center.settings.csat.channels') %></label>
+									<select class="form-select rounded-0" id="c-channels" multiple size="4">
+										<% channels.filter(function (ch) { return ch.type !== 'webchat'; }).forEach(function (ch) { %><option value="<%= ch.id %>"<% if (settings.csat.channels.includes(ch.id)) { %> selected<% } %>><%= ch.name %> (<%= ch.type %>)</option><% }); %>
+									</select>
+									<div class="form-text"><%= i18n.__('contact_center.settings.csat.channels_hint') %></div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ Швидкі відповіді ═══ -->
+				<div class="tab-pane fade" id="t-replies">
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex align-items-center">
+							<span class="me-auto"><%= i18n.__('contact_center.settings.replies.title') %></span>
+							<button type="button" class="btn btn-sm btn-light rounded-0" id="rp-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('contact_center.settings.replies.add') %></button>
+						</div>
+						<div class="card-body p-0">
+							<div class="form-text px-3 pt-2"><%= i18n.__('contact_center.settings.replies.help') %></div>
+							<div id="rp-list"></div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ Статистика ═══ -->
+				<div class="tab-pane fade" id="t-stats">
+					<div class="d-flex align-items-center gap-2 mb-3">
+						<label class="form-label mb-0" for="st-days"><%= i18n.__('contact_center.settings.stats.period') %></label>
+						<select class="form-select form-select-sm rounded-0 w-auto" id="st-days">
+							<% [7, 30, 90].forEach(function (d) { %><option value="<%= d %>"<% if (d === 30) { %> selected<% } %>><%= i18n.__('contact_center.settings.stats.days', { n: String(d) }) %></option><% }); %>
+						</select>
+					</div>
+					<div class="row g-3 mb-3" id="st-cards"></div>
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0"><%= i18n.__('contact_center.settings.stats.managers') %></div>
+						<div class="card-body p-0" id="st-managers"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Швидка відповідь -->
+		<div class="modal fade" id="rp-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('contact_center.settings.replies.edit') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<input type="hidden" id="rp-id" />
+						<div class="row g-3">
+							<div class="col-md-8"><label class="form-label" for="rp-title"><%= i18n.__('contact_center.settings.replies.f_title') %></label><input class="form-control rounded-0" id="rp-title" maxlength="128" /></div>
+							<div class="col-md-4"><label class="form-label" for="rp-shortcut"><%= i18n.__('contact_center.settings.replies.f_shortcut') %></label><div class="input-group"><span class="input-group-text rounded-0">/</span><input class="form-control rounded-0" id="rp-shortcut" maxlength="32" /></div></div>
+							<div class="col-12"><label class="form-label" for="rp-text"><%= i18n.__('contact_center.settings.replies.f_text') %></label><textarea class="form-control rounded-0" id="rp-text" rows="6" maxlength="4000"></textarea><div class="form-text"><%= i18n.__('contact_center.settings.replies.vars') %></div></div>
+							<div class="col-md-4"><label class="form-label" for="rp-sort"><%= i18n.__('contact_center.settings.replies.f_sort') %></label><input type="number" min="0" class="form-control rounded-0" id="rp-sort" value="0" /></div>
+							<div class="col-md-8 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="rp-personal"<% if (!canEdit) { %> checked disabled<% } %> /><label class="form-check-label" for="rp-personal"><%= i18n.__('contact_center.settings.replies.f_personal') %></label></div></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-outline-danger rounded-0 me-auto d-none" id="rp-delete"><%= i18n.__('contact_center.settings.replies.delete') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('contact_center.settings.cancel') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="rp-save"><%= i18n.__('contact_center.settings.save') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const ME = <%- JSON.stringify(Number(user.userId || user.id)) %>;
+				const CAN_EDIT = <%- JSON.stringify(!!canEdit) %>;
+				const notyf = new Notyf({ duration: 4000, position: { x: "right", y: "top" }, types: [{ type: "error", background: "indianred" }] });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const multi = (el) => [...el.selectedOptions].map((o) => Number(o.value));
+				async function call(url, b) {
+					const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+					const r = await res.json().catch(() => ({}));
+					if (!res.ok || r.ok === false) throw new Error(r.message || res.statusText);
+					return r;
+				}
+
+				if ($("cs-save"))
+					$("cs-save").addEventListener("click", async () => {
+						const channels = {};
+						document.querySelectorAll(".r-ch").forEach((s) => (channels[s.dataset.channel] = { groups: multi(s) }));
+						try {
+							await call("/api/contact-center/settings/save/", {
+								routing: { mode: $("r-mode").value, groups: multi($("r-groups")), channels, online_only: $("r-online").checked, max_open: $("r-max").value, reassign_minutes: $("r-reassign").value },
+								sla: { enabled: $("s-enabled").checked, first_minutes: $("s-first").value, next_minutes: $("s-next").value, warn_percent: $("s-warn").value, notify: $("s-notify").value, group: $("s-group").value, hours: { enabled: $("h-enabled").checked, days: [...document.querySelectorAll(".h-day:checked")].map((x) => Number(x.value)), from: $("h-from").value, to: $("h-to").value } },
+								csat: { enabled: $("c-enabled").checked, text: $("c-text").value, thanks: $("c-thanks").value, wait_hours: $("c-wait").value, channels: multi($("c-channels")) },
+							});
+							notyf.success(<%- JSON.stringify(i18n.__('contact_center.settings.saved')) %>);
+						} catch (e) {
+							notyf.error(e.message);
+						}
+					});
+
+				/* ─── Швидкі відповіді ─── */
+				let replies = [];
+				const modal = new bootstrap.Modal($("rp-modal"));
+				async function loadReplies() {
+					replies = (await call("/api/contact-center/settings/replies/")).rows;
+					$("rp-list").innerHTML = replies.length
+						? '<table class="table table-sm mb-0 align-middle"><thead><tr><th><%= i18n.__('contact_center.settings.replies.f_title') %></th><th><%= i18n.__('contact_center.settings.replies.f_shortcut') %></th><th><%= i18n.__('contact_center.settings.replies.owner') %></th><th class="text-end"><%= i18n.__('contact_center.settings.replies.uses') %></th></tr></thead><tbody>' +
+							replies
+								.map((r) => `<tr role="button" data-id="${r.id}"><td><div class="fw-semibold">${esc(r.title)}</div><div class="small text-muted text-truncate" style="max-width: 600px">${esc(r.text)}</div></td><td>${r.shortcut ? "<code>/" + esc(r.shortcut) + "</code>" : ""}</td><td class="small">${r.id_user ? esc(r.user_name || "#" + r.id_user) : <%- JSON.stringify(i18n.__('contact_center.settings.replies.shared')) %>}</td><td class="text-end">${Number(r.uses)}</td></tr>`)
+								.join("") +
+							"</tbody></table>"
+						: `<p class="text-muted small p-3 mb-0"><%= i18n.__('contact_center.settings.replies.empty') %></p>`;
+				}
+				function edit(r) {
+					$("rp-id").value = r ? r.id : "";
+					$("rp-title").value = r ? r.title : "";
+					$("rp-shortcut").value = r ? r.shortcut || "" : "";
+					$("rp-text").value = r ? r.text : "";
+					$("rp-sort").value = r ? r.sort : 0;
+					$("rp-personal").checked = r ? !!r.id_user : !CAN_EDIT;
+					$("rp-personal").disabled = !!r || !CAN_EDIT;
+					const mine = !r || (r.id_user ? Number(r.id_user) === ME : CAN_EDIT);
+					$("rp-save").disabled = !mine;
+					$("rp-delete").classList.toggle("d-none", !r || !mine);
+					modal.show();
+				}
+				$("rp-add").addEventListener("click", () => edit(null));
+				$("rp-list").addEventListener("click", (e) => {
+					const tr = e.target.closest("[data-id]");
+					if (tr) edit(replies.find((x) => x.id === Number(tr.dataset.id)));
+				});
+				$("rp-save").addEventListener("click", async () => {
+					try {
+						await call("/api/contact-center/replies/save/", { id: $("rp-id").value, title: $("rp-title").value, shortcut: $("rp-shortcut").value, text: $("rp-text").value, sort: $("rp-sort").value, personal: $("rp-personal").checked });
+						modal.hide();
+						loadReplies();
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				});
+				// Видалення — повторне натискання підтверджує (без системних діалогів)
+				let armed = false;
+				$("rp-delete").addEventListener("click", async () => {
+					if (!armed) {
+						armed = true;
+						$("rp-delete").textContent = <%- JSON.stringify(i18n.__('contact_center.settings.replies.delete_confirm')) %>;
+						setTimeout(() => {
+							armed = false;
+							$("rp-delete").textContent = <%- JSON.stringify(i18n.__('contact_center.settings.replies.delete')) %>;
+						}, 3000);
+						return;
+					}
+					try {
+						await call("/api/contact-center/replies/delete/", { id: $("rp-id").value });
+						modal.hide();
+						loadReplies();
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				});
+				loadReplies().catch((e) => notyf.error(e.message));
+
+				/* ─── Статистика ─── */
+				const dur = (sec) => {
+					const s = Math.round(Number(sec) || 0);
+					if (!s) return "—";
+					return s >= 3600 ? Math.floor(s / 3600) + " " + <%- JSON.stringify(i18n.__('contact_center.settings.stats.h')) %> + " " + Math.round((s % 3600) / 60) + " " + <%- JSON.stringify(i18n.__('contact_center.settings.stats.m')) %> : s >= 60 ? Math.round(s / 60) + " " + <%- JSON.stringify(i18n.__('contact_center.settings.stats.m')) %> : s + " " + <%- JSON.stringify(i18n.__('contact_center.settings.stats.s')) %>;
+				};
+				const pct = (a, b) => (Number(b) ? Math.round((Number(a) / Number(b)) * 100) + "%" : "—");
+				async function loadStats() {
+					const { stats } = await call("/api/contact-center/settings/stats/", { days: $("st-days").value });
+					const card = (label, value) => `<div class="col-6 col-lg-3"><div class="card border-primary rounded-0 h-100"><div class="card-body"><div class="small text-muted">${esc(label)}</div><div class="fs-4 fw-semibold">${esc(value)}</div></div></div></div>`;
+					const s = stats.sla;
+					const c = stats.csat;
+					$("st-cards").innerHTML =
+						card(<%- JSON.stringify(i18n.__('contact_center.settings.stats.first')) %>, dur(s.avg_first_sec)) +
+						card(<%- JSON.stringify(i18n.__('contact_center.settings.stats.avg')) %>, dur(s.avg_sec)) +
+						card(<%- JSON.stringify(i18n.__('contact_center.settings.stats.in_sla')) %>, pct(Number(s.total) - Number(s.breached || 0), s.total)) +
+						card(<%- JSON.stringify(i18n.__('contact_center.settings.stats.csat')) %>, c.answered ? Number(c.avg_score).toFixed(2) + " · " + pct(c.good, c.answered) : "—");
+					$("st-managers").innerHTML = stats.managers.length
+						? '<table class="table table-sm mb-0"><thead><tr><th><%= i18n.__('contact_center.settings.stats.manager') %></th><th class="text-end"><%= i18n.__('contact_center.settings.stats.answered') %></th><th class="text-end"><%= i18n.__('contact_center.settings.stats.avg') %></th><th class="text-end"><%= i18n.__('contact_center.settings.stats.in_sla') %></th><th class="text-end"><%= i18n.__('contact_center.settings.stats.csat') %></th></tr></thead><tbody>' +
+							stats.managers.map((m) => `<tr><td>${esc(m.name || "#" + m.id)}</td><td class="text-end">${Number(m.answered)}</td><td class="text-end">${dur(m.avg_sec)}</td><td class="text-end">${pct(Number(m.answered) - Number(m.breached || 0), m.answered)}</td><td class="text-end">${m.csat ? Number(m.csat).toFixed(2) : "—"}</td></tr>`).join("") +
+							"</tbody></table>"
+						: `<p class="text-muted small p-3 mb-0"><%= i18n.__('contact_center.settings.stats.empty') %></p>`;
+				}
+				$("tab-stats").addEventListener("shown.bs.tab", () => loadStats().catch((e) => notyf.error(e.message)));
+				$("st-days").addEventListener("change", () => loadStats().catch((e) => notyf.error(e.message)));
+			})();
+		</script>
+	</body>
+</html>

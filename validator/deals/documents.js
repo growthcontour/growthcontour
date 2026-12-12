@@ -1,0 +1,29 @@
+"use strict";
+/**
+ * Схеми маршрутів документів угод (routes/deals/documents.js).
+ * Згенеровано за полями, які читають обробники; поля зі складною будовою глибше перевіряють контролери.
+ */
+const { F, params } = require("../core");
+
+const loose = { type: "object", maxProperties: 300 };
+
+module.exports = {
+	// GET /deals/:id/print/:type/
+	idPrintTypePage: { params: { type: "object", properties: { id: { type: "integer", minimum: 1 }, type: { type: "string", minLength: 1, maxLength: 40, pattern: "^[a-z0-9_-]+$" } }, required: ["id", "type"] } },
+	// GET /deals/:id/documents/:did/
+	idDocumentsDidPage: { params: params("id did") },
+	// GET /deals/:id/documents/:did/pdf/
+	documentsDidPdfPage: { params: params("id did") },
+	// POST /api/deals/:id/documents/
+	dealsIdDocuments: { params: params("id") },
+	// POST /api/deals/:id/documents/issue/
+	idDocumentsIssue: { params: params("id"), body: F("type:str40", ["type"]) },
+	// POST /api/deals/:id/documents/:did/void/
+	documentsDidVoid: { params: params("id did") },
+	// POST /api/deals/:id/documents/:did/mail-form/
+	didMailForm: { params: params("id did") },
+	// POST /api/deals/:id/documents/:did/sign-link/
+	didSignLink: { params: params("id did") },
+	// POST /api/deals/:id/documents/:did/send/
+	documentsDidSend: { params: params("id did"), body: F("to:str1000 subject:txt500 message:txt20000 sign:bool") },
+};

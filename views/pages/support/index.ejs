@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<%- include('../../partials/head'); %>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<span><%= i18n.__('support.tickets') %></span>
+				<div>
+					<ul class="list-inline mb-0">
+						<li class="list-inline-item"><a href="/" aria-label="/"><i class="fas fa-home"></i></a></li>
+						<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('support.title') %></li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3">
+			<div class="card border-primary rounded-0 mb-3">
+				<div class="card-header text-bg-primary rounded-0 d-flex flex-wrap gap-2 align-items-center">
+					<select class="form-select form-select-sm rounded-0 w-auto" id="f-status" aria-label="<%= i18n.__('support.status') %>">
+						<option value="active"><%= i18n.__('support.active') %></option>
+						<option value=""><%= i18n.__('support.all_statuses') %></option>
+						<% statuses.forEach(function (s) { %><option value="<%= s %>" data-count="<%= s %>" data-label="<%= i18n.__('support.st.' + s) %>"><%= i18n.__('support.st.' + s) %></option><% }) %>
+					</select>
+					<select class="form-select form-select-sm rounded-0 w-auto" id="f-priority" aria-label="<%= i18n.__('support.priority') %>">
+						<option value=""><%= i18n.__('support.all_priorities') %></option>
+						<% priorities.forEach(function (p) { %><option value="<%= p %>"><%= i18n.__('support.pr.' + p) %></option><% }) %>
+					</select>
+					<input type="search" class="form-control form-control-sm rounded-0 w-auto" id="f-q" placeholder="<%= i18n.__('support.search') %>" aria-label="<%= i18n.__('support.search') %>" style="min-width: 260px" />
+					<div class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" id="f-mine" /><label class="form-check-label" for="f-mine"><%= i18n.__('support.mine') %></label></div>
+					<div class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" id="f-overdue" /><label class="form-check-label" for="f-overdue"><%= i18n.__('support.overdue') %></label></div>
+					<% if (canAdd) { %><button type="button" class="btn btn-light btn-sm rounded-0 ms-auto" data-bs-toggle="modal" data-bs-target="#m-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('support.new') %></button><% } %>
+				</div>
+				<div class="table-responsive">
+					<table class="table table-sm table-hover align-middle mb-0">
+						<thead>
+							<tr>
+								<th><%= i18n.__('support.number') %></th>
+								<th><%= i18n.__('support.subject') %></th>
+								<th><%= i18n.__('support.client') %></th>
+								<th><%= i18n.__('support.status') %></th>
+								<th><%= i18n.__('support.priority') %></th>
+								<th><%= i18n.__('support.assignee') %></th>
+								<th><%= i18n.__('support.due') %></th>
+								<th><%= i18n.__('support.created') %></th>
+							</tr>
+						</thead>
+						<tbody id="t-body"></tbody>
+					</table>
+				</div>
+				<div class="card-body text-center d-none" id="t-more-box"><button type="button" class="btn btn-sm btn-outline-primary rounded-0" id="t-more"><%= i18n.__('support.more') %></button></div>
+			</div>
+		</div>
+
+		<% if (canAdd) { %>
+		<div class="modal fade" id="m-new" tabindex="-1" aria-labelledby="m-new-title" aria-hidden="true">
+			<div class="modal-dialog modal-lg">
+				<form class="modal-content rounded-0" id="f-new">
+					<div class="modal-header text-bg-primary rounded-0">
+						<h5 class="modal-title" id="m-new-title"><%= i18n.__('support.new') %></h5>
+						<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="<%= i18n.__('common.cancel') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="mb-2"><label class="form-label small" for="n-subject"><%= i18n.__('support.subject') %></label><input class="form-control rounded-0" id="n-subject" maxlength="255" required /></div>
+						<div class="row g-2 mb-2">
+							<div class="col-md-4">
+								<label class="form-label small" for="n-priority"><%= i18n.__('support.priority') %></label>
+								<select class="form-select rounded-0" id="n-priority"><% priorities.forEach(function (p) { %><option value="<%= p %>"<%= p === 'normal' ? ' selected' : '' %>><%= i18n.__('support.pr.' + p) %></option><% }) %></select>
+							</div>
+							<div class="col-md-4"><label class="form-label small" for="n-order"><%= i18n.__('support.order_id') %></label><input type="number" min="1" class="form-control rounded-0" id="n-order" /></div>
+							<div class="col-md-4 position-relative">
+								<label class="form-label small" for="n-client-q"><%= i18n.__('support.client') %></label>
+								<input type="search" class="form-control rounded-0" id="n-client-q" autocomplete="off" placeholder="<%= i18n.__('support.client_ph') %>" />
+								<input type="hidden" id="n-client" />
+								<div class="list-group rounded-0 position-absolute w-100 shadow-sm" style="z-index: 5" id="n-client-list"></div>
+							</div>
+						</div>
+						<div class="mb-1"><label class="form-label small" for="n-desc"><%= i18n.__('support.description') %></label><textarea class="form-control rounded-0" id="n-desc" rows="6" maxlength="20000"></textarea></div>
+						<div class="small text-muted" id="n-sla"></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('common.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('support.create') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+		<script src="/assets/js/notyf/notyf.min.js"></script>
+		<script>
+			(function () {
+				const L = <%- JSON.stringify(i18n.__('support')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const notyf = new Notyf({ position: { x: "right", y: "top" }, duration: 4000, types: [{ type: "error", background: "indianred", icon: false }] });
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fmt = (d) => (d ? new Date(d).toLocaleString([], { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+				const ST_CLS = { new: "text-bg-primary", open: "text-bg-info", pending: "text-bg-warning", resolved: "text-bg-success", closed: "text-bg-secondary" };
+				const PR_CLS = { low: "text-bg-light border", normal: "text-bg-light border", high: "text-bg-warning", urgent: "text-bg-danger" };
+				let PAGE = 1;
+
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+				const filters = () => ({ status: $("f-status").value, priority: $("f-priority").value, q: $("f-q").value.trim(), mine: $("f-mine").checked, overdue: $("f-overdue").checked, page: PAGE, size: 50 });
+
+				function row(t) {
+					return (
+						'<tr role="button" data-href="/support/' + t.id + '/">' +
+						'<td class="text-nowrap"><a href="/support/' + t.id + '/">' + esc(t.number || "#" + t.id) + "</a></td>" +
+						"<td>" + esc(t.subject) + "</td>" +
+						"<td>" + (t.id_client ? '<a href="/clients/' + t.id_client + '/">' + esc(t.client_name || "#" + t.id_client) + "</a>" : "—") + "</td>" +
+						'<td><span class="badge rounded-0 ' + (ST_CLS[t.status] || "text-bg-secondary") + '">' + esc((L.st || {})[t.status] || t.status) + "</span></td>" +
+						'<td><span class="badge rounded-0 ' + (PR_CLS[t.priority] || "") + '">' + esc((L.pr || {})[t.priority] || t.priority) + "</span></td>" +
+						"<td>" + esc(t.user_name || L.nobody) + "</td>" +
+						'<td class="text-nowrap' + (t.overdue ? ' text-danger fw-semibold" title="' + esc(L.overdue_badge) : "") + '">' + esc(fmt(t.due_at)) + "</td>" +
+						'<td class="text-nowrap small text-muted">' + esc(fmt(t.date_add)) + "</td></tr>"
+					);
+				}
+
+				async function load(reset) {
+					if (reset) PAGE = 1;
+					try {
+						const d = await post("/api/support/tickets/list/", filters());
+						const html = d.data.map(row).join("");
+						if (reset) $("t-body").innerHTML = html || '<tr><td colspan="8" class="text-center text-muted py-3">' + esc(L.empty) + "</td></tr>";
+						else $("t-body").insertAdjacentHTML("beforeend", html);
+						$("t-more-box").classList.toggle("d-none", PAGE >= d.last_page);
+						document.querySelectorAll("[data-count]").forEach((el) => (el.textContent = el.dataset.label + " (" + ((d.counts || {})[el.dataset.count] || 0) + ")"));
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+
+				$("t-body").addEventListener("click", (e) => {
+					if (e.target.closest("a")) return;
+					const tr = e.target.closest("[data-href]");
+					if (tr) location.href = tr.dataset.href;
+				});
+				["f-status", "f-priority", "f-mine", "f-overdue"].forEach((id) => $(id).addEventListener("change", () => load(true)));
+				let qTimer = null;
+				$("f-q").addEventListener("input", () => {
+					clearTimeout(qTimer);
+					qTimer = setTimeout(() => load(true), 300);
+				});
+				$("t-more").addEventListener("click", () => {
+					PAGE++;
+					load(false);
+				});
+				load(true);
+
+				// Нове звернення. Відкрите з чату / замовлення / клієнта: /support/?new=1&conv=&order=&client=
+				const form = $("f-new");
+				const QS = new URLSearchParams(location.search);
+				const PRE = { conv: parseInt(QS.get("conv"), 10) || 0, order: parseInt(QS.get("order"), 10) || 0, client: parseInt(QS.get("client"), 10) || 0 };
+				if (form) {
+					const SLA = <%- JSON.stringify(sla) %>;
+					$("n-sla").textContent = L.sla_hint.replace("%s", <%- JSON.stringify(priorities) %>.map((p) => (L.pr || {})[p] + " " + SLA[p] + " " + L.hours).join(", "));
+					let cTimer = null;
+					$("n-client-q").addEventListener("input", () => {
+						clearTimeout(cTimer);
+						$("n-client").value = "";
+						const q = $("n-client-q").value.trim();
+						if (q.length < 2) return ($("n-client-list").innerHTML = "");
+						cTimer = setTimeout(async () => {
+							try {
+								const r = await fetch("/api/clients/search/", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ q }) });
+								const list = await r.json();
+								$("n-client-list").innerHTML = (Array.isArray(list) ? list : [])
+									.map((c) => '<button type="button" class="list-group-item list-group-item-action small py-1" data-id="' + c.id + '" data-name="' + esc(c.display_name) + '">' + esc(c.display_name || "#" + c.id) + (c.phone || c.email ? ' <span class="text-muted">' + esc(c.phone || c.email) + "</span>" : "") + "</button>")
+									.join("");
+							} catch (e) {
+								$("n-client-list").innerHTML = "";
+							}
+						}, 300);
+					});
+					$("n-client-list").addEventListener("click", (e) => {
+						const b = e.target.closest("[data-id]");
+						if (!b) return;
+						$("n-client").value = b.dataset.id;
+						$("n-client-q").value = b.dataset.name;
+						$("n-client-list").innerHTML = "";
+					});
+					if (QS.get("new")) {
+						if (PRE.order) $("n-order").value = PRE.order;
+						if (PRE.client) {
+							$("n-client").value = PRE.client;
+							$("n-client-q").value = "#" + PRE.client;
+						}
+						bootstrap.Modal.getOrCreateInstance($("m-new")).show();
+					}
+					form.addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const btn = form.querySelector("[type=submit]");
+						btn.disabled = true;
+						try {
+							const r = await post("/api/support/tickets/create/", {
+								subject: $("n-subject").value.trim(),
+								priority: $("n-priority").value,
+								description: $("n-desc").value,
+								id_client: parseInt($("n-client").value, 10) || null,
+								id_order: parseInt($("n-order").value, 10) || null,
+								id_conversation: PRE.conv || null,
+							});
+							notyf.success(L.created_ok);
+							location.href = r.url;
+						} catch (err) {
+							notyf.error(err.message);
+							btn.disabled = false;
+						}
+					});
+				}
+			})();
+		</script>
+	</body>
+</html>

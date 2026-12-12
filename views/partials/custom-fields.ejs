@@ -1,0 +1,91 @@
+<%# Блок "Додаткові поля" запису (controllers/fields). Параметри: cfApi — "/api/<розділ>/<id>/fields/", cfEdit — чи можна змінювати %>
+<div class="card rounded-0 mb-3 d-none" id="cf-card">
+    <div class="card-header text-bg-primary rounded-0 fw-semibold py-2 d-flex align-items-center"><%= i18n.__('fields.section') %>
+        <% if (cfEdit) { %><button type="button" class="btn btn-sm btn-outline-secondary rounded-0 py-0 ms-auto" id="cf-edit"><i class="fa-solid fa-pen"></i> <%= i18n.__('fields.edit') %></button><% } %>
+    </div>
+    <div class="card-body py-2" id="cf-body"></div>
+</div>
+<script>
+// Додаткові поля запису: перегляд і редагування на місці (cfApi — адреса API полів запису)
+(function () {
+    const API = <%- JSON.stringify(cfApi) %>;
+    const card = document.getElementById("cf-card");
+    if (!card) return;
+    const body = document.getElementById("cf-body");
+    const btn = document.getElementById("cf-edit");
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    let FIELDS = [];
+    let editing = false;
+
+    async function post(url, data) {
+        const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error(d.error || <%- JSON.stringify(i18n.__('fields.e.server')) %>);
+        return d;
+    }
+
+    function view() {
+        editing = false;
+        if (btn) btn.classList.remove("d-none");
+        body.innerHTML = '<dl class="row mb-0 small">' + FIELDS.map((f) => {
+            let v = f.text == null ? '<span class="text-muted">—</span>' : esc(f.text);
+            if (f.text != null && f.type === "url") v = '<a href="' + esc(f.value) + '" target="_blank" rel="noopener noreferrer">' + esc(f.value) + "</a>";
+            if (f.text != null && f.type === "email") v = '<a href="mailto:' + esc(f.value) + '">' + esc(f.value) + "</a>";
+            if (f.text != null && f.type === "phone") v = '<a href="tel:' + esc(String(f.value).replace(/[^+0-9]/g, "")) + '">' + esc(f.value) + "</a>";
+            if (f.text != null && (f.type === "select" || f.type === "multiselect"))
+                v = f.options.filter((o) => (f.type === "select" ? o.id === f.value : (f.value || []).includes(o.id))).map((o) => '<span class="badge rounded-0" style="background:' + esc(o.color) + '">' + esc(o.name) + "</span>").join(" ");
+            if (f.type === "textarea" && f.text != null) v = esc(f.text).replace(/\n/g, "<br>");
+            return '<dt class="col-sm-5 fw-normal text-muted">' + esc(f.name) + (f.required ? " *" : "") + '</dt><dd class="col-sm-7 mb-1">' + v + "</dd>";
+        }).join("") + "</dl>";
+    }
+
+    function input(f) {
+        const ph = esc(f.placeholder || "");
+        const v = f.value;
+        const name = 'data-cf="' + f.id + '"';
+        switch (f.type) {
+            case "textarea": return '<textarea class="form-control form-control-sm rounded-0" rows="3" ' + name + ' placeholder="' + ph + '">' + esc(v || "") + "</textarea>";
+            case "number": return '<input type="number" step="any" class="form-control form-control-sm rounded-0" ' + name + ' value="' + esc(v == null ? "" : v) + '" placeholder="' + ph + '">';
+            case "date": return '<input type="date" class="form-control form-control-sm rounded-0" ' + name + ' value="' + esc(v || "") + '">';
+            case "boolean": return '<select class="form-select form-select-sm rounded-0" ' + name + '><option value=""></option><option value="1"' + (v === true ? " selected" : "") + ">" + esc(<%- JSON.stringify(i18n.__('fields.yes')) %>) + '</option><option value="0"' + (v === false ? " selected" : "") + ">" + esc(<%- JSON.stringify(i18n.__('fields.no')) %>) + "</option></select>";
+            case "select": return '<select class="form-select form-select-sm rounded-0" ' + name + '><option value=""></option>' + f.options.filter((o) => o.active || o.id === v).map((o) => '<option value="' + o.id + '"' + (o.id === v ? " selected" : "") + ">" + esc(o.name) + "</option>").join("") + "</select>";
+            case "multiselect": return '<select multiple class="form-select form-select-sm rounded-0" size="' + Math.min(6, Math.max(2, f.options.length)) + '" ' + name + ">" + f.options.filter((o) => o.active || (v || []).includes(o.id)).map((o) => '<option value="' + o.id + '"' + ((v || []).includes(o.id) ? " selected" : "") + ">" + esc(o.name) + "</option>").join("") + "</select>";
+            default: return '<input type="' + (f.type === "email" ? "email" : f.type === "url" ? "url" : f.type === "phone" ? "tel" : "text") + '" class="form-control form-control-sm rounded-0" ' + name + ' value="' + esc(v || "") + '" placeholder="' + ph + '">';
+        }
+    }
+
+    function edit() {
+        editing = true;
+        if (btn) btn.classList.add("d-none");
+        body.innerHTML = FIELDS.map((f) => '<div class="mb-2"><label class="form-label small mb-1">' + esc(f.name) + (f.required ? " *" : "") + "</label>" + input(f) + "</div>").join("")
+            + '<div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-primary rounded-0" data-cf-save>' + esc(<%- JSON.stringify(i18n.__('fields.save')) %>) + '</button><button type="button" class="btn btn-sm btn-light rounded-0" data-cf-cancel>' + esc(<%- JSON.stringify(i18n.__('fields.cancel')) %>) + "</button></div>";
+    }
+
+    body.addEventListener("click", async (e) => {
+        if (e.target.closest("[data-cf-cancel]")) return view();
+        if (!e.target.closest("[data-cf-save]")) return;
+        const values = {};
+        body.querySelectorAll("[data-cf]").forEach((el) => {
+            values[el.dataset.cf] = el.multiple ? [...el.selectedOptions].map((o) => o.value) : el.value;
+        });
+        try {
+            const d = await post(API + "save/", { values });
+            FIELDS = d.fields;
+            view();
+            if (d.changed) gcDialog.success(<%- JSON.stringify(i18n.__('fields.saved')) %>);
+        } catch (err) {
+            gcDialog.alert(err.message);
+        }
+    });
+    if (btn) btn.addEventListener("click", edit);
+
+    post(API)
+        .then((d) => {
+            FIELDS = d.fields || [];
+            if (!FIELDS.length) return;
+            card.classList.remove("d-none");
+            view();
+        })
+        .catch(() => {});
+})();
+</script>

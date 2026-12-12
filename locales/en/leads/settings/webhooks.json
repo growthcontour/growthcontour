@@ -1,0 +1,70 @@
+{
+	"leads": {
+		"webhooks": {
+			"title": "Lead webhooks",
+			"new": "New webhook",
+			"edit_title": "Webhook",
+			"intro": "A webhook is an address of another system (a site, Zapier, Make, n8n, your own server) where we automatically send lead data as soon as something happens to it: a new lead, a status or stage change, a responsible person assigned.",
+			"empty": "No webhooks yet",
+			"delete_title": "Delete the webhook?",
+			"delete_text": "Sending to this address will stop, and the delivery log will be deleted.",
+			"col_last": "Last delivery",
+			"col_event": "Event",
+			"col_response": "Response",
+			"cards": {
+				"general": "Where and when to send",
+				"security": "Security",
+				"format": "What we send"
+			},
+			"f": {
+				"name": "Name",
+				"url": "Address (URL)",
+				"method": "Method",
+				"events": "Events",
+				"secret": "Signing secret",
+				"headers": "Additional headers"
+			},
+			"ph": {
+				"name": "E.g.: Site synchronization",
+				"secret": "Empty — no signature"
+			},
+			"gen_secret": "Generate",
+			"ev": {
+				"lead_created": "New lead",
+				"lead_updated": "Lead changed",
+				"lead_status_changed": "Status changed",
+				"lead_stage_changed": "Stage changed",
+				"lead_assigned": "Responsible changed",
+				"lead_converted": "Lead converted",
+				"lead_deleted": "Lead deleted"
+			},
+			"hint": {
+				"secret": "Each request is signed: X-GC-Signature = sha256 HMAC of the body with this secret. The recipient checks the signature — that is how it knows the request is from us.",
+				"headers": "\"Name: value\", one per line (e.g. the recipient's API key).",
+				"format": "A JSON body with the event and full lead data; headers — event, delivery number, time and signature.",
+				"verify": "Signature check on the recipient side (PHP):",
+				"retry": "A 2xx response means delivered. Otherwise — retries after 1, 5, 15, 60 and 180 minutes; after the 6th attempt — \"not delivered\" (can be retried manually from the log). We wait up to 10 seconds for a response."
+			},
+			"test": "Send test",
+			"test_ok": "Test delivered, HTTP",
+			"test_fail": "Test not delivered:",
+			"log": "Delivery log",
+			"log_retention": "Successful deliveries are kept for 30 days, failed ones for 90.",
+			"res": {
+				"success": "Delivered",
+				"pending": "Queued",
+				"failed": "Not delivered",
+				"cancelled": "Canceled"
+			},
+			"next_try": "Next attempt:",
+			"retry": "Retry",
+			"retried": "Queued",
+			"e": {
+				"bad_url": "Enter an http(s)://… address",
+				"private_url": "The address leads to an internal network — not allowed",
+				"dns_failed": "The address domain was not found",
+				"events": "Select at least one event"
+			}
+		}
+	}
+}
