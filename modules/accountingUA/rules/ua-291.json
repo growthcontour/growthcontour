@@ -1,0 +1,1582 @@
+[
+	{
+		"code": "ua_order_sale_revenue",
+		"doc_type": "order_sale",
+		"sort_order": 10,
+		"names": {
+			"uk": "Продаж: дохід і ПДВ (товари 702, послуги 703)",
+			"en": "Sale: revenue and VAT (goods 702, services 703)"
+		},
+		"lines": [
+			{
+				"dt": "= order.foreign ? '362' : '361'",
+				"ct": "= line.acc_revenue != '' ? line.acc_revenue : '702'",
+				"amount": "number(line.net) + number(line.tax)",
+				"dt_dims": {
+					"client": "order.client",
+					"contract": "order.contract",
+					"document": "order.id"
+				},
+				"comment": "=order.reference",
+				"each": "order.goods_by",
+				"currency": "order.foreign ? order.currency : ''",
+				"amount_cur": "order.foreign ? number((number(line.net) + number(line.tax))) / number(order.rate) : 0"
+			},
+			{
+				"dt": "= line.acc_revenue != '' ? line.acc_revenue : '702'",
+				"ct": "643",
+				"amount": "line.tax",
+				"comment": "=order.reference",
+				"each": "order.goods_by"
+			},
+			{
+				"dt": "= order.foreign ? '362' : '361'",
+				"ct": "703",
+				"amount": "order.net_services_base + order.tax_services_base",
+				"dt_dims": {
+					"client": "order.client",
+					"contract": "order.contract",
+					"document": "order.id"
+				},
+				"comment": "=order.reference",
+				"currency": "order.foreign ? order.currency : ''",
+				"amount_cur": "order.foreign ? number((order.net_services_base + order.tax_services_base)) / number(order.rate) : 0"
+			},
+			{
+				"dt": "703",
+				"ct": "643",
+				"amount": "order.tax_services_base",
+				"comment": "=order.reference"
+			}
+		]
+	},
+	{
+		"code": "ua_order_sale_cogs",
+		"doc_type": "order_sale",
+		"sort_order": 20,
+		"names": {
+			"uk": "Продаж: собівартість",
+			"en": "Sale: cost of goods"
+		},
+		"lines": [
+			{
+				"dt": "= line.acc_cogs != '' ? line.acc_cogs : '902'",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.amount",
+				"ct_dims": {
+					"warehouse": "order.warehouse"
+				},
+				"comment": "=order.reference",
+				"each": "order.cogs_by"
+			}
+		]
+	},
+	{
+		"code": "ua_order_sale_fees",
+		"doc_type": "order_sale",
+		"sort_order": 30,
+		"names": {
+			"uk": "Продаж: комісії маркетплейсів і платіжних систем",
+			"en": "Sale: marketplace and payment fees"
+		},
+		"lines": [
+			{
+				"dt": "93",
+				"ct": "= order.foreign ? '362' : '361'",
+				"amount": "order.fees_base",
+				"ct_dims": {
+					"client": "order.client",
+					"contract": "order.contract",
+					"document": "order.id"
+				},
+				"comment": "=order.reference",
+				"currency": "order.foreign ? order.currency : ''",
+				"amount_cur": "order.foreign ? number(order.fees_base) / number(order.rate) : 0"
+			}
+		]
+	},
+	{
+		"code": "ua_order_refund",
+		"doc_type": "order_refund",
+		"sort_order": 10,
+		"names": {
+			"uk": "Повернення покупцю",
+			"en": "Customer refund"
+		},
+		"lines": [
+			{
+				"dt": "704",
+				"ct": "= order.foreign ? '362' : '361'",
+				"amount": "refund.net_base + refund.tax_base",
+				"ct_dims": {
+					"client": "order.client",
+					"contract": "order.contract",
+					"document": "order.id"
+				},
+				"comment": "=order.reference",
+				"currency": "order.foreign ? order.currency : ''",
+				"amount_cur": "order.foreign ? number((refund.net_base + refund.tax_base)) / number(order.rate) : 0"
+			},
+			{
+				"dt": "643",
+				"ct": "704",
+				"amount": "refund.tax_base",
+				"comment": "=order.reference"
+			},
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "= line.acc_cogs != '' ? line.acc_cogs : '902'",
+				"amount": "line.amount",
+				"dt_dims": {
+					"warehouse": "order.warehouse"
+				},
+				"comment": "=order.reference",
+				"each": "refund.cogs_by"
+			}
+		]
+	},
+	{
+		"code": "ua_money_receipt",
+		"doc_type": "money_receipt",
+		"sort_order": 10,
+		"names": {
+			"uk": "Надходження коштів",
+			"en": "Money receipt"
+		},
+		"lines": [
+			{
+				"dt": "= op.account_type == 'bank' ? (op.currency == 'UAH' ? '311' : '312') : op.account_type == 'payment_system' ? (op.currency == 'UAH' ? '333' : '334') : op.account_type == 'imprest' ? '372' : (op.currency == 'UAH' ? '301' : '302')",
+				"ct": "= op.item == 'claims' ? '374' : op.party_type == 'client' ? (op.currency == 'UAH' ? '361' : '362') : op.party_type == 'supplier' ? (op.currency == 'UAH' ? '631' : '632') : op.party_type == 'employee' ? '372' : op.item == 'loans' ? '601' : op.item == 'owner' ? '401' : '719'",
+				"amount": "coalesce(op.amount_base, op.amount)",
+				"currency": "op.currency == 'UAH' ? '' : op.currency",
+				"amount_cur": "op.currency == 'UAH' ? 0 : op.amount",
+				"dt_dims": {
+					"money_account": "op.money_account"
+				},
+				"ct_dims": {
+					"client": "op.client",
+					"supplier": "op.supplier",
+					"contract": "op.contract",
+					"employee": "op.employee",
+					"document": "coalesce(op.order, 0)"
+				}
+			}
+		]
+	},
+	{
+		"code": "ua_money_payment",
+		"doc_type": "money_payment",
+		"sort_order": 10,
+		"names": {
+			"uk": "Виплата коштів",
+			"en": "Money payment"
+		},
+		"lines": [
+			{
+				"dt": "= op.source == 'ua_person' ? (op.item == 'owner' ? '671' : '685') : op.item == 'claims' ? '685' : op.party_type == 'client' ? (op.currency == 'UAH' ? '361' : '362') : op.party_type == 'supplier' ? (op.currency == 'UAH' ? '631' : '632') : op.party_type == 'employee' ? (op.item == 'salary' ? '661' : '372') : op.item == 'salary' ? '661' : op.item == 'tax_vat' ? '6412' : op.item == 'tax_income' ? '6413' : op.item == 'tax_simplified' ? '6414' : op.item == 'tax_social' ? '651' : op.item == 'tax_levy' ? '6415' : op.item == 'tax_payroll' ? '6411' : op.item == 'taxes' ? '6416' : op.item == 'customs' ? '377' : op.item == 'bank_fees' ? '92' : op.item == 'acquiring' or op.item == 'marketplace_fees' ? '93' : op.item == 'loans' ? '601' : op.item == 'owner' ? '671' : op.item == 'assets' ? '152' : '949'",
+				"ct": "= op.account_type == 'bank' ? (op.currency == 'UAH' ? '311' : '312') : op.account_type == 'payment_system' ? (op.currency == 'UAH' ? '333' : '334') : op.account_type == 'imprest' ? '372' : (op.currency == 'UAH' ? '301' : '302')",
+				"amount": "coalesce(op.amount_base, op.amount)",
+				"currency": "op.currency == 'UAH' ? '' : op.currency",
+				"amount_cur": "op.currency == 'UAH' ? 0 : op.amount",
+				"dt_dims": {
+					"client": "op.client",
+					"supplier": "op.supplier",
+					"contract": "op.contract",
+					"employee": "op.employee",
+					"document": "coalesce(op.order, 0)"
+				},
+				"ct_dims": {
+					"money_account": "op.money_account"
+				}
+			}
+		]
+	},
+	{
+		"code": "ua_money_transfer",
+		"doc_type": "money_transfer",
+		"sort_order": 10,
+		"names": {
+			"uk": "Переміщення коштів",
+			"en": "Money transfer"
+		},
+		"lines": [
+			{
+				"dt": "= op.account_type_to == 'bank' ? (op.currency == 'UAH' ? '311' : '312') : op.account_type_to == 'payment_system' ? (op.currency == 'UAH' ? '333' : '334') : op.account_type_to == 'imprest' ? '372' : (op.currency == 'UAH' ? '301' : '302')",
+				"ct": "= op.account_type == 'bank' ? (op.currency == 'UAH' ? '311' : '312') : op.account_type == 'payment_system' ? (op.currency == 'UAH' ? '333' : '334') : op.account_type == 'imprest' ? '372' : (op.currency == 'UAH' ? '301' : '302')",
+				"amount": "coalesce(op.amount_base, op.amount)",
+				"currency": "op.currency == 'UAH' ? '' : op.currency",
+				"amount_cur": "op.currency == 'UAH' ? 0 : op.amount",
+				"dt_dims": {
+					"money_account": "op.money_account_to",
+					"employee": "op.employee"
+				},
+				"ct_dims": {
+					"money_account": "op.money_account",
+					"employee": "op.employee"
+				}
+			}
+		]
+	},
+	{
+		"code": "ua_money_fee",
+		"doc_type": "money_fee",
+		"sort_order": 10,
+		"names": {
+			"uk": "Комісія банку",
+			"en": "Bank fee"
+		},
+		"lines": [
+			{
+				"dt": "= op.item == 'acquiring' or op.item == 'marketplace_fees' ? '93' : '92'",
+				"ct": "= op.account_type == 'bank' ? (op.currency == 'UAH' ? '311' : '312') : op.account_type == 'payment_system' ? (op.currency == 'UAH' ? '333' : '334') : op.account_type == 'imprest' ? '372' : (op.currency == 'UAH' ? '301' : '302')",
+				"amount": "coalesce(op.amount_base, op.amount)",
+				"currency": "op.currency == 'UAH' ? '' : op.currency",
+				"amount_cur": "op.currency == 'UAH' ? 0 : op.amount",
+				"ct_dims": {
+					"money_account": "op.money_account"
+				}
+			}
+		]
+	},
+	{
+		"code": "ua_debt_offset",
+		"doc_type": "debt_offset",
+		"sort_order": 10,
+		"names": {
+			"uk": "Взаємозалік заборгованостей",
+			"en": "Offset of debts"
+		},
+		"lines": [
+			{
+				"dt": "= debt.dt_type == 'client' ? (debt.foreign ? '362' : '361') : (debt.foreign ? '632' : '631')",
+				"ct": "= debt.ct_type == 'client' ? (debt.foreign ? '362' : '361') : (debt.foreign ? '632' : '631')",
+				"amount": "debt.amount",
+				"dt_dims": {
+					"client": "debt.dt_client",
+					"supplier": "debt.dt_supplier",
+					"contract": "debt.dt_contract"
+				},
+				"ct_dims": {
+					"client": "debt.ct_client",
+					"supplier": "debt.ct_supplier",
+					"contract": "debt.ct_contract"
+				},
+				"comment": "=debt.document",
+				"currency": "debt.foreign ? debt.currency : ''",
+				"amount_cur": "debt.foreign ? number(debt.amount) / number(debt.rate) : 0"
+			}
+		]
+	},
+	{
+		"code": "ua_debt_writeoff",
+		"doc_type": "debt_writeoff",
+		"sort_order": 10,
+		"names": {
+			"uk": "Списання безнадійної дебіторської заборгованості",
+			"en": "Bad debt write-off"
+		},
+		"lines": [
+			{
+				"dt": "38",
+				"ct": "= debt.party_type == 'client' ? (debt.foreign ? '362' : '361') : (debt.foreign ? '632' : '631')",
+				"amount": "debt.reserve",
+				"ct_dims": {
+					"client": "debt.party_client",
+					"supplier": "debt.party_supplier",
+					"contract": "debt.party_contract"
+				},
+				"comment": "=debt.document",
+				"currency": "debt.foreign ? debt.currency : ''",
+				"amount_cur": "debt.foreign ? number(debt.reserve) / number(debt.rate) : 0"
+			},
+			{
+				"dt": "944",
+				"ct": "= debt.party_type == 'client' ? (debt.foreign ? '362' : '361') : (debt.foreign ? '632' : '631')",
+				"amount": "debt.expense",
+				"ct_dims": {
+					"client": "debt.party_client",
+					"supplier": "debt.party_supplier",
+					"contract": "debt.party_contract"
+				},
+				"comment": "=debt.document",
+				"currency": "debt.foreign ? debt.currency : ''",
+				"amount_cur": "debt.foreign ? number(debt.expense) / number(debt.rate) : 0"
+			},
+			{
+				"dt": "071",
+				"ct": "00",
+				"amount": "debt.amount",
+				"dt_dims": {
+					"client": "debt.party_client"
+				},
+				"comment": "=debt.document"
+			}
+		]
+	},
+	{
+		"code": "ua_payable_writeoff",
+		"doc_type": "payable_writeoff",
+		"sort_order": 10,
+		"names": {
+			"uk": "Списання кредиторської заборгованості",
+			"en": "Payables written off"
+		},
+		"lines": [
+			{
+				"dt": "= debt.party_type == 'client' ? (debt.foreign ? '362' : '361') : (debt.foreign ? '632' : '631')",
+				"ct": "717",
+				"amount": "debt.amount",
+				"dt_dims": {
+					"client": "debt.party_client",
+					"supplier": "debt.party_supplier",
+					"contract": "debt.party_contract"
+				},
+				"comment": "=debt.document",
+				"currency": "debt.foreign ? debt.currency : ''",
+				"amount_cur": "debt.foreign ? number(debt.amount) / number(debt.rate) : 0"
+			}
+		]
+	},
+	{
+		"code": "ua_claim_issued",
+		"doc_type": "claim_issued",
+		"sort_order": 10,
+		"names": {
+			"uk": "Претензія, штраф до контрагента",
+			"en": "Claim or fine to a counterparty"
+		},
+		"lines": [
+			{
+				"dt": "374",
+				"ct": "715",
+				"amount": "debt.amount",
+				"dt_dims": {
+					"contract": "debt.party_contract"
+				},
+				"comment": "=debt.document"
+			}
+		]
+	},
+	{
+		"code": "ua_claim_received",
+		"doc_type": "claim_received",
+		"sort_order": 10,
+		"names": {
+			"uk": "Визнана претензія, штраф контрагента",
+			"en": "Claim or fine accepted"
+		},
+		"lines": [
+			{
+				"dt": "948",
+				"ct": "685",
+				"amount": "debt.amount",
+				"ct_dims": {
+					"supplier": "debt.party_supplier",
+					"contract": "debt.party_contract"
+				},
+				"comment": "=debt.document"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_receipt",
+		"doc_type": "stock_receipt",
+		"sort_order": 10,
+		"names": {
+			"uk": "Надходження товарів",
+			"en": "Goods receipt"
+		},
+		"lines": [
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "= doc.foreign ? '632' : '631'",
+				"amount": "line.amount",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"ct_dims": {
+					"supplier": "doc.supplier",
+					"document": "doc.id"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by",
+				"currency": "doc.foreign ? doc.currency : ''",
+				"amount_cur": "doc.foreign ? number(line.amount) / number(doc.rate) : 0"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_landed_cost",
+		"doc_type": "stock_landed_cost",
+		"sort_order": 10,
+		"names": {
+			"uk": "Додаткові витрати на придбання товарів",
+			"en": "Landed costs"
+		},
+		"lines": [
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "= cost.customs ? '377' : cost.foreign ? '632' : '631'",
+				"amount": "line.amount",
+				"dt_dims": {
+					"warehouse": "cost.warehouse"
+				},
+				"ct_dims": {
+					"supplier": "cost.supplier",
+					"document": "cost.document"
+				},
+				"comment": "=cost.number + ' · ' + cost.description",
+				"each": "cost.by",
+				"currency": "cost.foreign ? cost.currency : ''",
+				"amount_cur": "cost.foreign ? number(line.amount) / number(cost.rate) : 0"
+			}
+		]
+	},
+	{
+		"code": "ua_customs_vat",
+		"doc_type": "customs_vat",
+		"sort_order": 10,
+		"names": {
+			"uk": "ПДВ на митниці: податковий кредит за митною декларацією",
+			"en": "Import VAT: tax credit by customs declaration"
+		},
+		"lines": [
+			{
+				"dt": "6412",
+				"ct": "377",
+				"amount": "customs.vat",
+				"comment": "=customs.number"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_return",
+		"doc_type": "stock_return",
+		"sort_order": 10,
+		"names": {
+			"uk": "Повернення товарів на склад",
+			"en": "Return to stock"
+		},
+		"lines": [
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "= line.acc_cogs != '' ? line.acc_cogs : '902'",
+				"amount": "line.amount",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_writeoff",
+		"doc_type": "stock_writeoff",
+		"sort_order": 10,
+		"names": {
+			"uk": "Списання товарів",
+			"en": "Goods write-off"
+		},
+		"lines": [
+			{
+				"dt": "947",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.amount",
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_issue",
+		"doc_type": "stock_issue",
+		"sort_order": 10,
+		"names": {
+			"uk": "Видача запасів у використання",
+			"en": "Goods issued for use"
+		},
+		"lines": [
+			{
+				"dt": "= doc.purpose == 'production' ? '23' : doc.purpose == 'overhead' ? '91' : doc.purpose == 'selling' ? '93' : doc.purpose == 'other' ? '949' : '92'",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.amount",
+				"dt_dims": {
+					"department": "doc.department"
+				},
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_supplier_return",
+		"doc_type": "stock_supplier_return",
+		"sort_order": 10,
+		"names": {
+			"uk": "Повернення товарів постачальнику",
+			"en": "Return to supplier"
+		},
+		"lines": [
+			{
+				"dt": "= doc.foreign ? '632' : '631'",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.amount",
+				"dt_dims": {
+					"supplier": "doc.supplier",
+					"document": "doc.id"
+				},
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number + (doc.external_number != '' ? ' · ' + doc.external_number : '')",
+				"each": "doc.by",
+				"currency": "doc.foreign ? doc.currency : ''",
+				"amount_cur": "doc.foreign ? number(line.amount) / number(doc.rate) : 0"
+			},
+			{
+				"dt": "= doc.foreign ? '632' : '631'",
+				"ct": "719",
+				"amount": "max(number(doc.return_total) - number(doc.amount), 0)",
+				"dt_dims": {
+					"supplier": "doc.supplier",
+					"document": "doc.id"
+				},
+				"comment": "=doc.number",
+				"currency": "doc.foreign ? doc.currency : ''",
+				"amount_cur": "doc.foreign ? number(max(number(doc.return_total) - number(doc.amount), 0)) / number(doc.rate) : 0"
+			},
+			{
+				"dt": "949",
+				"ct": "= doc.foreign ? '632' : '631'",
+				"amount": "max(-(number(doc.return_total) - number(doc.amount)), 0)",
+				"ct_dims": {
+					"supplier": "doc.supplier",
+					"document": "doc.id"
+				},
+				"comment": "=doc.number",
+				"currency": "doc.foreign ? doc.currency : ''",
+				"amount_cur": "doc.foreign ? number(max(-(number(doc.return_total) - number(doc.amount)), 0)) / number(doc.rate) : 0"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_assembly",
+		"doc_type": "stock_assembly",
+		"sort_order": 10,
+		"names": {
+			"uk": "Комплектація",
+			"en": "Kit assembly"
+		},
+		"lines": [
+			{
+				"dt": "= doc.main_stock != '' ? doc.main_stock : '281'",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.matched",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			},
+			{
+				"dt": "= doc.main_stock != '' ? doc.main_stock : '281'",
+				"ct": "719",
+				"amount": "max(number(doc.surplus) - number(doc.shortage), 0)",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number"
+			},
+			{
+				"dt": "947",
+				"ct": "= doc.main_stock != '' ? doc.main_stock : '281'",
+				"amount": "max(number(doc.shortage) - number(doc.surplus), 0)",
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_disassembly",
+		"doc_type": "stock_disassembly",
+		"sort_order": 10,
+		"names": {
+			"uk": "Розкомплектація",
+			"en": "Kit disassembly"
+		},
+		"lines": [
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "= doc.main_stock != '' ? doc.main_stock : '281'",
+				"amount": "line.matched",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			},
+			{
+				"dt": "= doc.main_stock != '' ? doc.main_stock : '281'",
+				"ct": "719",
+				"amount": "max(number(doc.surplus) - number(doc.shortage), 0)",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number"
+			},
+			{
+				"dt": "947",
+				"ct": "= doc.main_stock != '' ? doc.main_stock : '281'",
+				"amount": "max(number(doc.shortage) - number(doc.surplus), 0)",
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_transfer",
+		"doc_type": "stock_transfer",
+		"sort_order": 10,
+		"names": {
+			"uk": "Переміщення товарів між складами",
+			"en": "Goods transfer"
+		},
+		"condition": "doc.warehouse != doc.warehouse_to",
+		"lines": [
+			{
+				"dt": "= line.acc_to != '' ? line.acc_to : '281'",
+				"ct": "= line.acc_from != '' ? line.acc_from : '281'",
+				"amount": "line.amount",
+				"dt_dims": {
+					"warehouse": "doc.warehouse_to"
+				},
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_inventory",
+		"doc_type": "stock_inventory",
+		"sort_order": 10,
+		"names": {
+			"uk": "Інвентаризація: надлишки і нестачі",
+			"en": "Stocktake: surplus and shortage"
+		},
+		"lines": [
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "719",
+				"amount": "line.surplus",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			},
+			{
+				"dt": "947",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.shortage",
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_adjustment",
+		"doc_type": "stock_adjustment",
+		"sort_order": 10,
+		"names": {
+			"uk": "Коригування залишків",
+			"en": "Stock adjustment"
+		},
+		"lines": [
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "719",
+				"amount": "line.surplus",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			},
+			{
+				"dt": "947",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.shortage",
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_revaluation",
+		"doc_type": "stock_revaluation",
+		"sort_order": 10,
+		"names": {
+			"uk": "Уцінка запасів і відновлення вартості",
+			"en": "Inventory write-down and reversal"
+		},
+		"lines": [
+			{
+				"each": "doc.by",
+				"dt": "946",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.shortage",
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number"
+			},
+			{
+				"each": "doc.by",
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "719",
+				"amount": "line.surplus",
+				"dt_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_in_service",
+		"doc_type": "fa_in_service",
+		"sort_order": 10,
+		"names": {
+			"uk": "Введення в експлуатацію ОЗ і НМА",
+			"en": "Asset put into service"
+		},
+		"lines": [
+			{
+				"dt": "=asset.account != '' ? asset.account : asset.intangible ? '127' : asset.low_value ? '112' : '104'",
+				"ct": "631",
+				"amount": "asset.cost",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"supplier": "asset.supplier"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_improvement",
+		"doc_type": "fa_improvement",
+		"sort_order": 10,
+		"names": {
+			"uk": "Модернізація ОЗ",
+			"en": "Asset improvement"
+		},
+		"lines": [
+			{
+				"dt": "=asset.account != '' ? asset.account : asset.intangible ? '127' : asset.low_value ? '112' : '104'",
+				"ct": "631",
+				"amount": "event.amount",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"supplier": "asset.supplier"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_revaluation_up",
+		"doc_type": "fa_revaluation",
+		"condition": "event.amount > 0",
+		"sort_order": 10,
+		"names": {
+			"uk": "Дооцінка ОЗ і НМА",
+			"en": "Asset revaluation: increase"
+		},
+		"lines": [
+			{
+				"dt": "=asset.account != '' ? asset.account : asset.intangible ? '127' : asset.low_value ? '112' : '104'",
+				"ct": "=asset.intangible ? '412' : '411'",
+				"amount": "event.amount",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_revaluation_down",
+		"doc_type": "fa_revaluation",
+		"condition": "event.amount < 0",
+		"sort_order": 20,
+		"names": {
+			"uk": "Уцінка ОЗ і НМА",
+			"en": "Asset revaluation: decrease"
+		},
+		"lines": [
+			{
+				"dt": "975",
+				"ct": "=asset.account != '' ? asset.account : asset.intangible ? '127' : asset.low_value ? '112' : '104'",
+				"amount": "abs(event.amount)",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"department": "asset.department"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_impairment",
+		"doc_type": "fa_impairment",
+		"sort_order": 10,
+		"names": {
+			"uk": "Зменшення корисності",
+			"en": "Impairment"
+		},
+		"lines": [
+			{
+				"dt": "972",
+				"ct": "=asset.account_dep != '' ? asset.account_dep : asset.intangible ? '133' : asset.low_value ? '132' : '131'",
+				"amount": "event.amount",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"department": "asset.department"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_transfer",
+		"doc_type": "fa_transfer",
+		"condition": "not asset.intangible and event.department_from != event.department_to",
+		"sort_order": 10,
+		"names": {
+			"uk": "Переміщення ОЗ між підрозділами",
+			"en": "Asset transfer between departments"
+		},
+		"lines": [
+			{
+				"dt": "=asset.account != '' ? asset.account : asset.low_value ? '112' : '104'",
+				"ct": "=asset.account != '' ? asset.account : asset.low_value ? '112' : '104'",
+				"amount": "event.cost",
+				"dt_dims": {
+					"department": "event.department_to"
+				},
+				"ct_dims": {
+					"department": "event.department_from"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			},
+			{
+				"dt": "=asset.account_dep != '' ? asset.account_dep : asset.low_value ? '132' : '131'",
+				"ct": "=asset.account_dep != '' ? asset.account_dep : asset.low_value ? '132' : '131'",
+				"amount": "event.accumulated",
+				"dt_dims": {
+					"department": "event.department_from"
+				},
+				"ct_dims": {
+					"department": "event.department_to"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_disposal",
+		"doc_type": "fa_disposal",
+		"sort_order": 10,
+		"names": {
+			"uk": "Ліквідація ОЗ і НМА",
+			"en": "Asset disposal"
+		},
+		"lines": [
+			{
+				"dt": "= asset.purpose == 'production' ? '23' : asset.purpose == 'overhead' ? '91' : asset.purpose == 'selling' ? '93' : asset.purpose == 'other' ? '949' : '92'",
+				"ct": "=asset.account_dep != '' ? asset.account_dep : asset.intangible ? '133' : asset.low_value ? '132' : '131'",
+				"amount": "event.final_depreciation",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"department": "asset.department"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			},
+			{
+				"dt": "=asset.account_dep != '' ? asset.account_dep : asset.intangible ? '133' : asset.low_value ? '132' : '131'",
+				"ct": "=asset.account != '' ? asset.account : asset.intangible ? '127' : asset.low_value ? '112' : '104'",
+				"amount": "event.accumulated",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"department": "asset.department"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			},
+			{
+				"dt": "976",
+				"ct": "=asset.account != '' ? asset.account : asset.intangible ? '127' : asset.low_value ? '112' : '104'",
+				"amount": "event.book",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"department": "asset.department"
+				},
+				"comment": "=asset.code + ' · ' + asset.name"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_depreciation",
+		"doc_type": "fa_depreciation",
+		"sort_order": 10,
+		"names": {
+			"uk": "Амортизація",
+			"en": "Depreciation"
+		},
+		"lines": [
+			{
+				"dt": "= dep.purpose == 'production' ? '23' : dep.purpose == 'overhead' ? '91' : dep.purpose == 'selling' ? '93' : dep.purpose == 'other' ? '949' : '92'",
+				"ct": "=dep.account_dep != '' ? dep.account_dep : dep.intangible ? '133' : dep.low_value ? '132' : '131'",
+				"amount": "dep.amount",
+				"dt_dims": {
+					"department": "dep.department"
+				},
+				"ct_dims": {
+					"department": "dep.department"
+				},
+				"comment": "=dep.period"
+			}
+		]
+	},
+	{
+		"code": "ua_fa_repair",
+		"doc_type": "fa_repair",
+		"sort_order": 10,
+		"names": {
+			"uk": "Ремонт і технічне обслуговування ОЗ",
+			"en": "Asset repair and maintenance"
+		},
+		"lines": [
+			{
+				"dt": "= asset.purpose == 'production' ? '23' : asset.purpose == 'overhead' ? '91' : asset.purpose == 'selling' ? '93' : asset.purpose == 'other' ? '949' : '92'",
+				"ct": "631",
+				"amount": "repair.amount",
+				"dt_dims": {
+					"department": "asset.department"
+				},
+				"ct_dims": {
+					"supplier": "repair.supplier"
+				},
+				"comment": "=asset.code + ' · ' + repair.title"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_in_credit",
+		"doc_type": "vat_in_credit",
+		"sort_order": 10,
+		"condition": "doc.sign > 0",
+		"names": {
+			"uk": "Вхідна ПН: ПДВ постачальника (податковий кредит не підтверджений)",
+			"en": "Incoming tax invoice: supplier VAT (unconfirmed tax credit)"
+		},
+		"lines": [
+			{
+				"dt": "644",
+				"ct": "631",
+				"amount": "doc.vat",
+				"ct_dims": {
+					"supplier": "doc.supplier",
+					"document": "doc.receipt"
+				},
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_in_credit_rk",
+		"doc_type": "vat_in_credit",
+		"sort_order": 20,
+		"condition": "doc.sign < 0",
+		"names": {
+			"uk": "Вхідний РК: зменшення ПДВ постачальника",
+			"en": "Incoming adjustment: supplier VAT decrease"
+		},
+		"lines": [
+			{
+				"dt": "631",
+				"ct": "644",
+				"amount": "doc.vat",
+				"dt_dims": {
+					"supplier": "doc.supplier",
+					"document": "doc.receipt"
+				},
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_in_confirm",
+		"doc_type": "vat_in_confirm",
+		"sort_order": 10,
+		"condition": "doc.sign > 0",
+		"names": {
+			"uk": "Податковий кредит: ПН зареєстрована в ЄРПН",
+			"en": "Tax credit: tax invoice registered"
+		},
+		"lines": [
+			{
+				"dt": "6412",
+				"ct": "644",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_in_confirm_rk",
+		"doc_type": "vat_in_confirm",
+		"sort_order": 20,
+		"condition": "doc.sign < 0",
+		"names": {
+			"uk": "Податковий кредит: РК зі зменшенням зареєстрований",
+			"en": "Tax credit: decreasing adjustment registered"
+		},
+		"lines": [
+			{
+				"dt": "644",
+				"ct": "6412",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_comp",
+		"doc_type": "vat_comp",
+		"sort_order": 10,
+		"condition": "doc.sign > 0",
+		"names": {
+			"uk": "Податкові зобов'язання за п. 198.5 і ст. 199 ПКУ",
+			"en": "Tax liabilities under art. 198.5 and 199"
+		},
+		"lines": [
+			{
+				"dt": "949",
+				"ct": "6412",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_comp_rk",
+		"doc_type": "vat_comp",
+		"sort_order": 20,
+		"condition": "doc.sign < 0",
+		"names": {
+			"uk": "Зменшення зобов'язань за річним перерахунком частки (п. 199.4)",
+			"en": "Liability decrease on annual share recalculation (art. 199.4)"
+		},
+		"lines": [
+			{
+				"dt": "6412",
+				"ct": "949",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_sale",
+		"doc_type": "vat_out",
+		"sort_order": 10,
+		"condition": "doc.flow == 'sale' && doc.sign > 0",
+		"names": {
+			"uk": "Видана ПН: податкові зобов'язання",
+			"en": "Issued tax invoice: VAT liabilities"
+		},
+		"lines": [
+			{
+				"dt": "643",
+				"ct": "6412",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_sale_rk",
+		"doc_type": "vat_out",
+		"sort_order": 15,
+		"condition": "doc.flow == 'sale' && doc.sign < 0",
+		"names": {
+			"uk": "Видана ПН: податкові зобов'язання (зменшення)",
+			"en": "Issued tax invoice: VAT liabilities (decrease)"
+		},
+		"lines": [
+			{
+				"dt": "6412",
+				"ct": "643",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_excess",
+		"doc_type": "vat_out",
+		"sort_order": 20,
+		"condition": "doc.flow == 'excess' && doc.sign > 0",
+		"names": {
+			"uk": "Перевищення ціни придбання над ціною постачання (п. 188.1)",
+			"en": "Purchase price above supply price (art. 188.1)"
+		},
+		"lines": [
+			{
+				"dt": "949",
+				"ct": "6412",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_excess_rk",
+		"doc_type": "vat_out",
+		"sort_order": 25,
+		"condition": "doc.flow == 'excess' && doc.sign < 0",
+		"names": {
+			"uk": "Перевищення ціни придбання над ціною постачання (п. 188.1) (зменшення)",
+			"en": "Purchase price above supply price (art. 188.1) (decrease)"
+		},
+		"lines": [
+			{
+				"dt": "6412",
+				"ct": "949",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_nonresident",
+		"doc_type": "vat_out",
+		"sort_order": 30,
+		"condition": "doc.flow == 'nonresident' && doc.sign > 0",
+		"names": {
+			"uk": "Послуги нерезидента: податкові зобов'язання",
+			"en": "Nonresident services: VAT liabilities"
+		},
+		"lines": [
+			{
+				"dt": "644",
+				"ct": "6412",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_nonresident_rk",
+		"doc_type": "vat_out",
+		"sort_order": 35,
+		"condition": "doc.flow == 'nonresident' && doc.sign < 0",
+		"names": {
+			"uk": "Послуги нерезидента: податкові зобов'язання (зменшення)",
+			"en": "Nonresident services: VAT liabilities (decrease)"
+		},
+		"lines": [
+			{
+				"dt": "6412",
+				"ct": "644",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_nonresident_credit",
+		"doc_type": "vat_out",
+		"sort_order": 40,
+		"condition": "doc.flow == 'nonresident_credit' && doc.sign > 0",
+		"names": {
+			"uk": "Послуги нерезидента: податковий кредит",
+			"en": "Nonresident services: tax credit"
+		},
+		"lines": [
+			{
+				"dt": "6412",
+				"ct": "644",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_vat_out_nonresident_credit_rk",
+		"doc_type": "vat_out",
+		"sort_order": 45,
+		"condition": "doc.flow == 'nonresident_credit' && doc.sign < 0",
+		"names": {
+			"uk": "Послуги нерезидента: податковий кредит (зменшення)",
+			"en": "Nonresident services: tax credit (decrease)"
+		},
+		"lines": [
+			{
+				"dt": "644",
+				"ct": "6412",
+				"amount": "doc.vat",
+				"comment": "=doc.number"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_processing",
+		"doc_type": "stock_processing",
+		"sort_order": 10,
+		"names": {
+			"uk": "Переробка: матеріали й послуги у продукцію",
+			"en": "Processing: materials and services into products"
+		},
+		"lines": [
+			{
+				"dt": "23",
+				"ct": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"amount": "line.amount",
+				"ct_dims": {
+					"warehouse": "doc.warehouse"
+				},
+				"comment": "=doc.number",
+				"each": "doc.inputs"
+			},
+			{
+				"dt": "23",
+				"ct": "631",
+				"amount": "doc.fee",
+				"ct_dims": {
+					"supplier": "doc.supplier",
+					"document": "doc.id"
+				},
+				"comment": "=doc.number"
+			},
+			{
+				"dt": "= line.acc_stock != '' ? line.acc_stock : '281'",
+				"ct": "23",
+				"amount": "line.amount",
+				"dt_dims": {
+					"warehouse": "doc.warehouse_to"
+				},
+				"comment": "=doc.number",
+				"each": "doc.outputs"
+			}
+		]
+	},
+	{
+		"code": "ua_stock_foreign",
+		"doc_type": "stock_foreign",
+		"sort_order": 10,
+		"names": {
+			"uk": "Чужі товари: рух поза балансом",
+			"en": "Goods of others: off-balance movement"
+		},
+		"lines": [
+			{
+				"dt": "= line.account != '' ? line.account : '024'",
+				"ct": "00",
+				"amount": "line.in",
+				"dt_dims": {
+					"supplier": "line.supplier"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			},
+			{
+				"dt": "00",
+				"ct": "= line.account != '' ? line.account : '024'",
+				"amount": "line.out",
+				"ct_dims": {
+					"supplier": "line.supplier"
+				},
+				"comment": "=doc.number",
+				"each": "doc.by"
+			}
+		]
+	},
+	{
+		"code": "ua_commission_issued",
+		"doc_type": "commission_issued",
+		"sort_order": 10,
+		"names": {
+			"uk": "Звіт комісіонера: борг комітенту і винагорода",
+			"en": "Commission report: debt to the principal and commission"
+		},
+		"lines": [
+			{
+				"dt": "704",
+				"ct": "631",
+				"amount": "report.net",
+				"ct_dims": {
+					"supplier": "report.supplier"
+				},
+				"comment": "=report.number"
+			},
+			{
+				"dt": "631",
+				"ct": "703",
+				"amount": "report.commission",
+				"dt_dims": {
+					"supplier": "report.supplier"
+				},
+				"comment": "=report.number"
+			},
+			{
+				"dt": "703",
+				"ct": "643",
+				"amount": "report.commission_vat",
+				"comment": "=report.number"
+			}
+		]
+	},
+	{
+		"code": "ua_commission_received",
+		"doc_type": "commission_received",
+		"sort_order": 10,
+		"names": {
+			"uk": "Звіт комісіонера: винагорода комісіонера",
+			"en": "Commission report: agent's commission"
+		},
+		"lines": [
+			{
+				"dt": "93",
+				"ct": "361",
+				"amount": "report.commission_net",
+				"ct_dims": {
+					"client": "report.client"
+				},
+				"comment": "=report.number"
+			},
+			{
+				"dt": "631",
+				"ct": "361",
+				"amount": "report.commission_vat",
+				"dt_dims": {
+					"supplier": "report.supplier"
+				},
+				"ct_dims": {
+					"client": "report.client"
+				},
+				"comment": "=report.number"
+			}
+		]
+	},
+	{
+		"code": "ua_payroll_accrual",
+		"doc_type": "payroll_accrual",
+		"sort_order": 10,
+		"names": {
+			"uk": "Нарахування зарплати",
+			"en": "Payroll accrual"
+		},
+		"lines": [
+			{
+				"dt": "= pay.negative ? ('661') : (pay.source == 'fund' ? '378' : pay.source == 'reserve' ? '471' : pay.source == 'other' ? '949' : pay.cost == 'sales' ? '93' : pay.cost == 'overhead' ? '91' : pay.cost == 'production' ? '23' : pay.cost == 'other' ? '949' : '92')",
+				"ct": "= pay.negative ? (pay.source == 'fund' ? '378' : pay.source == 'reserve' ? '471' : pay.source == 'other' ? '949' : pay.cost == 'sales' ? '93' : pay.cost == 'overhead' ? '91' : pay.cost == 'production' ? '23' : pay.cost == 'other' ? '949' : '92') : ('661')",
+				"amount": "pay.amount",
+				"dt_dims": {
+					"department": "pay.department"
+				},
+				"ct_dims": {
+					"department": "pay.department"
+				},
+				"comment": "=pay.period"
+			}
+		]
+	},
+	{
+		"code": "ua_payroll_deduction",
+		"doc_type": "payroll_deduction",
+		"sort_order": 10,
+		"names": {
+			"uk": "Утримання із зарплати",
+			"en": "Payroll deductions"
+		},
+		"lines": [
+			{
+				"dt": "= pay.negative ? (pay.type == 'income_tax' ? '6411' : pay.type == 'levy' ? '6415' : pay.type == 'damage' ? '375' : '685') : ('661')",
+				"ct": "= pay.negative ? ('661') : (pay.type == 'income_tax' ? '6411' : pay.type == 'levy' ? '6415' : pay.type == 'damage' ? '375' : '685')",
+				"amount": "pay.amount",
+				"comment": "=pay.period"
+			}
+		]
+	},
+	{
+		"code": "ua_payroll_charge",
+		"doc_type": "payroll_charge",
+		"sort_order": 10,
+		"names": {
+			"uk": "ЄСВ на зарплату",
+			"en": "Social contribution on payroll"
+		},
+		"lines": [
+			{
+				"dt": "= pay.negative ? ('651') : (pay.source == 'reserve' ? '471' : pay.source == 'other' ? '949' : pay.cost == 'sales' ? '93' : pay.cost == 'overhead' ? '91' : pay.cost == 'production' ? '23' : pay.cost == 'other' ? '949' : '92')",
+				"ct": "= pay.negative ? (pay.source == 'reserve' ? '471' : pay.source == 'other' ? '949' : pay.cost == 'sales' ? '93' : pay.cost == 'overhead' ? '91' : pay.cost == 'production' ? '23' : pay.cost == 'other' ? '949' : '92') : ('651')",
+				"amount": "pay.amount",
+				"dt_dims": {
+					"department": "pay.department"
+				},
+				"ct_dims": {
+					"department": "pay.department"
+				},
+				"comment": "=pay.period"
+			}
+		]
+	},
+	{
+		"code": "ua_payroll_reserve",
+		"doc_type": "payroll_reserve",
+		"sort_order": 10,
+		"names": {
+			"uk": "Забезпечення відпусток",
+			"en": "Vacation provision"
+		},
+		"lines": [
+			{
+				"dt": "= pay.negative ? ('471') : (pay.cost == 'sales' ? '93' : pay.cost == 'overhead' ? '91' : pay.cost == 'production' ? '23' : pay.cost == 'other' ? '949' : '92')",
+				"ct": "= pay.negative ? (pay.cost == 'sales' ? '93' : pay.cost == 'overhead' ? '91' : pay.cost == 'production' ? '23' : pay.cost == 'other' ? '949' : '92') : ('471')",
+				"amount": "pay.amount",
+				"dt_dims": {
+					"department": "pay.department"
+				},
+				"ct_dims": {
+					"department": "pay.department"
+				},
+				"comment": "=pay.period"
+			}
+		]
+	},
+	{
+		"code": "ua_payroll_deposit",
+		"doc_type": "payroll_deposit",
+		"sort_order": 10,
+		"names": {
+			"uk": "Депонована зарплата",
+			"en": "Unclaimed wages"
+		},
+		"lines": [
+			{
+				"dt": "= pay.release ? '662' : '661'",
+				"ct": "= pay.release ? '661' : '662'",
+				"amount": "pay.amount",
+				"comment": "=pay.period"
+			}
+		]
+	},
+	{
+		"code": "ua_person_income",
+		"doc_type": "person_income",
+		"sort_order": 10,
+		"names": {
+			"uk": "Виплати фізичним особам: дохід, ПДФО, військовий збір, ЄСВ",
+			"en": "Payments to individuals: income, income tax, military levy, social contribution"
+		},
+		"lines": [
+			{
+				"dt": "= (inc.dt != '' ? inc.dt : inc.cost == 'sales' ? '93' : inc.cost == 'overhead' ? '91' : inc.cost == 'production' ? '23' : inc.cost == 'other' ? '949' : '92')",
+				"ct": "= inc.ct",
+				"amount": "inc.taxes_only ? 0 : inc.amount"
+			},
+			{
+				"dt": "= inc.taxes_only ? (inc.dt != '' ? inc.dt : inc.cost == 'sales' ? '93' : inc.cost == 'overhead' ? '91' : inc.cost == 'production' ? '23' : inc.cost == 'other' ? '949' : '92') : inc.ct",
+				"ct": "6411",
+				"amount": "inc.pit"
+			},
+			{
+				"dt": "= inc.taxes_only ? (inc.dt != '' ? inc.dt : inc.cost == 'sales' ? '93' : inc.cost == 'overhead' ? '91' : inc.cost == 'production' ? '23' : inc.cost == 'other' ? '949' : '92') : inc.ct",
+				"ct": "6415",
+				"amount": "inc.mil"
+			},
+			{
+				"dt": "= (inc.dt != '' ? inc.dt : inc.cost == 'sales' ? '93' : inc.cost == 'overhead' ? '91' : inc.cost == 'production' ? '23' : inc.cost == 'other' ? '949' : '92')",
+				"ct": "651",
+				"amount": "inc.esv"
+			}
+		]
+	},
+	{
+		"code": "ua_nonresident_tax",
+		"doc_type": "nonresident_tax",
+		"sort_order": 10,
+		"names": {
+			"uk": "Податок з доходів нерезидента",
+			"en": "Tax on nonresident income"
+		},
+		"lines": [
+			{
+				"dt": "= nr.own_cost ? '949' : nr.supplier ? '632' : '685'",
+				"ct": "6413",
+				"amount": "nr.tax",
+				"dt_dims": {
+					"supplier": "nr.supplier"
+				}
+			}
+		]
+	},
+	{
+		"code": "ua_other_tax",
+		"doc_type": "other_tax",
+		"sort_order": 10,
+		"names": {
+			"uk": "Інші податки і збори",
+			"en": "Other taxes and levies"
+		},
+		"lines": [
+			{
+				"dt": "= ot.cost == 'revenue' ? '704' : ot.cost == 'sales' ? '93' : ot.cost == 'overhead' ? '91' : ot.cost == 'production' ? '23' : ot.cost == 'other' ? '949' : '92'",
+				"ct": "6416",
+				"amount": "ot.amount"
+			}
+		]
+	}
+]

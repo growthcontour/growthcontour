@@ -1,0 +1,327 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('purchasing.bill.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span id="page-title"><%= i18n.__('purchasing.bill.title') %></span>
+						<div><ul class="list-inline mb-0"><li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('purchasing.bill.title') %></li></ul></div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2"><a href="/finance/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('purchasing.back') %>"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3"><div class="d-flex flex-wrap align-items-center gap-2" id="toolbar"><% if (perm.add) { %><button type="button" class="btn btn-primary rounded-0" id="b-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('purchasing.bill.add') %></button><% } %><% if (perm.edit) { %><button type="button" class="btn btn-secondary rounded-0" id="b-settings"><i class="fa-solid fa-gear me-1"></i><%= i18n.__('purchasing.settings') %></button><% } %></div></div>
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div>
+					<div class="form-text mt-0 mb-2"><%= i18n.__('purchasing.bill.help') %></div>
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('purchasing.bill.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+						<div class="collapse" id="filter-panel">
+							<div class="card-body border-bottom bg-light table-filter">
+								<form class="row g-2 align-items-end" id="filter">
+									<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="f-status"><%= i18n.__('purchasing.f.status') %></label><select class="form-select form-select-sm rounded-0" id="f-status"><option value="current"><%= i18n.__('purchasing.bill.current') %></option><option value=""><%= i18n.__('purchasing.all') %></option><option value="overdue"><%= i18n.__('purchasing.bill.overdue') %></option><option value="unpaid"><%= i18n.__('purchasing.bill.unpaid') %></option><% ['draft', 'approved', 'cancelled'].forEach((s) => { %><option value="<%= s %>"><%= i18n.__('purchasing.status.' + s) %></option><% }) %></select></div>
+									<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="f-sup"><%= i18n.__('purchasing.f.supplier') %></label><select class="form-select form-select-sm rounded-0" id="f-sup"><option value=""><%= i18n.__('purchasing.all') %></option><% suppliers.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></select></div>
+									<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="f-q"><%= i18n.__('purchasing.search') %></label><input class="form-control form-control-sm rounded-0" id="f-q" maxlength="64" /></div>
+									<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('purchasing.show') %></button></div>
+									<div class="col-auto ms-auto small" id="sums"></div>
+								</form>
+							</div>
+						</div>
+						<div id="rows"></div>
+					</div>
+					<div class="d-flex align-items-center gap-2 mt-2"><span class="small text-muted" id="total"></span><div class="ms-auto btn-group"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="prev" aria-label="<%= i18n.__('purchasing.prev') %>"><i class="fa-solid fa-angle-left"></i></button><button type="button" class="btn btn-sm btn-secondary rounded-0" id="next" aria-label="<%= i18n.__('purchasing.next') %>"><i class="fa-solid fa-angle-right"></i></button></div></div>
+				</div>
+			</div>
+		</main>
+		<div class="modal fade" id="m-bill" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+				<form class="modal-content rounded-0" id="b-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-bill-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><div id="b-approval"></div><div class="row g-2"><div class="col-md-4"><label class="form-label small mb-1" for="b-org"><%= i18n.__('purchasing.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="b-org"><% organizations.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></select></div><div class="col-md-5"><label class="form-label small mb-1" for="b-sup"><%= i18n.__('purchasing.f.supplier') %></label><select class="form-select form-select-sm rounded-0" id="b-sup"><option value="">—</option><% suppliers.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></select></div><div class="col-md-3"><label class="form-label small mb-1" for="b-number"><%= i18n.__('purchasing.bill.number') %></label><input class="form-control form-control-sm rounded-0" id="b-number" maxlength="64" required /></div><div class="col-md-3"><label class="form-label small mb-1" for="b-date"><%= i18n.__('purchasing.bill.date') %></label><input class="form-control form-control-sm rounded-0" id="b-date" type="date" required /></div><div class="col-md-3"><label class="form-label small mb-1" for="b-due"><%= i18n.__('purchasing.bill.due') %></label><input class="form-control form-control-sm rounded-0" id="b-due" type="date" /></div><div class="col-md-2"><label class="form-label small mb-1" for="b-cur"><%= i18n.__('purchasing.f.currency') %></label><select class="form-select form-select-sm rounded-0" id="b-cur"><% currencies.forEach((x) => { %><option value="<%= x %>"><%= x %></option><% }) %></select></div><div class="col-md-4"><label class="form-label small mb-1" for="b-item"><%= i18n.__('purchasing.f.item') %></label><select class="form-select form-select-sm rounded-0" id="b-item"><option value="">—</option><% items.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></select></div><div class="col-md-3"><label class="form-label small mb-1" for="b-net"><%= i18n.__('purchasing.bill.net') %></label><input class="form-control form-control-sm rounded-0" id="b-net" inputmode="decimal" required /></div><div class="col-md-3"><label class="form-label small mb-1" for="b-vat"><%= i18n.__('purchasing.bill.vat') %></label><input class="form-control form-control-sm rounded-0" id="b-vat" inputmode="decimal" /></div><div class="col-md-2"><label class="form-label small mb-1" for="b-rate"><%= i18n.__('purchasing.bill.vat_fill') %></label><input class="form-control form-control-sm rounded-0" id="b-rate" inputmode="decimal" /></div><div class="col-md-4"><div class="form-label small mb-1"><%= i18n.__('purchasing.bill.total') %></div><div class="fw-bold font-monospace pt-1" id="b-total"></div></div><div class="col-md-6"><label class="form-label small mb-1" for="b-purpose"><%= i18n.__('purchasing.bill.purpose') %></label><input class="form-control form-control-sm rounded-0" id="b-purpose" maxlength="500" /></div><div class="col-md-6"><label class="form-label small mb-1" for="b-note"><%= i18n.__('purchasing.f.note') %></label><input class="form-control form-control-sm rounded-0" id="b-note" maxlength="1000" /></div></div><div class="small mt-2" id="b-links"></div><div class="row g-3 mt-1"><div class="col-lg-6" id="b-match"></div><div class="col-lg-6" id="b-pays"></div></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button><span class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-danger rounded-0" id="b-del"><i class="fa-solid fa-trash me-1"></i><%= i18n.__('purchasing.remove') %></button><button type="button" class="btn btn-danger rounded-0" id="b-cancel"><i class="fa-solid fa-ban me-1"></i><%= i18n.__('purchasing.cancel') %></button><button type="button" class="btn btn-secondary rounded-0" id="b-draft"><i class="fa-solid fa-pen me-1"></i><%= i18n.__('purchasing.to_draft') %></button><button type="button" class="btn btn-success rounded-0" id="b-pay"><i class="fa-solid fa-money-bill-transfer me-1"></i><%= i18n.__('purchasing.bill.pay') %></button><button type="button" class="btn btn-secondary rounded-0" id="b-link"><i class="fa-solid fa-link me-1"></i><%= i18n.__('purchasing.bill.link') %></button><button type="button" class="btn btn-success rounded-0" id="b-approve"><i class="fa-solid fa-check me-1"></i><%= i18n.__('purchasing.approve') %></button><button type="submit" class="btn btn-primary rounded-0" id="b-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.save') %></button></span></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-pay" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+				<form class="modal-content rounded-0" id="p-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-pay-title"><%= i18n.__('purchasing.bill.pay') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><div class="row g-2"><div class="col-md-6"><label class="form-label small mb-1" for="p-acc"><%= i18n.__('purchasing.bill.account') %></label><select class="form-select form-select-sm rounded-0" id="p-acc"></select></div><div class="col-md-3"><label class="form-label small mb-1" for="p-amount"><%= i18n.__('purchasing.f.total') %></label><input class="form-control form-control-sm rounded-0" id="p-amount" inputmode="decimal" required /></div><div class="col-md-3"><label class="form-label small mb-1" for="p-date"><%= i18n.__('purchasing.f.date') %></label><input class="form-control form-control-sm rounded-0" id="p-date" type="date" required /></div><div class="col-md-8"><label class="form-label small mb-1" for="p-name"><%= i18n.__('purchasing.bill.receiver') %></label><input class="form-control form-control-sm rounded-0" id="p-name" maxlength="255" required /></div><div class="col-md-4"><label class="form-label small mb-1" for="p-code"><%= i18n.__('purchasing.bill.code') %></label><input class="form-control form-control-sm rounded-0" id="p-code" maxlength="64" /></div><div class="col-md-6"><label class="form-label small mb-1" for="p-iban"><%= i18n.__('purchasing.bill.iban') %></label><input class="form-control form-control-sm rounded-0" id="p-iban" maxlength="64" required /></div><div class="col-md-4"><label class="form-label small mb-1" for="p-bank"><%= i18n.__('purchasing.bill.bank') %></label><input class="form-control form-control-sm rounded-0" id="p-bank" maxlength="255" /></div><div class="col-md-2"><label class="form-label small mb-1" for="p-bcode"><%= i18n.__('purchasing.bill.bank_code') %></label><input class="form-control form-control-sm rounded-0" id="p-bcode" maxlength="32" /></div><div class="col-12"><label class="form-label small mb-1" for="p-purpose"><%= i18n.__('purchasing.bill.pay_purpose') %></label><input class="form-control form-control-sm rounded-0" id="p-purpose" maxlength="420" required /></div></div><div class="form-text"><%= i18n.__('purchasing.bill.pay_help') %></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button> <button type="submit" class="btn btn-primary rounded-0" id="p-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.bill.pay_create') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-link" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+				<form class="modal-content rounded-0" id="l-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-link-title"><%= i18n.__('purchasing.bill.link') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><div class="form-text mt-0 mb-2"><%= i18n.__('purchasing.bill.link_help') %></div><div id="l-rows"></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-settings" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ">
+				<form class="modal-content rounded-0" id="s-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-settings-title"><%= i18n.__('purchasing.settings') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><label class="form-label" for="s-mode"><%= i18n.__('purchasing.bill.check') %></label><select class="form-select rounded-0 mb-3" id="s-mode"><option value="off"><%= i18n.__('purchasing.mode.off') %></option><option value="warn"><%= i18n.__('purchasing.mode.warn') %></option><option value="block"><%= i18n.__('purchasing.mode.block') %></option></select><label class="form-label" for="s-tol"><%= i18n.__('purchasing.bill.tolerance') %></label><input class="form-control rounded-0" id="s-tol" inputmode="decimal" /><div class="form-text"><%= i18n.__('purchasing.bill.tolerance_help') %></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button> <button type="submit" class="btn btn-primary rounded-0" id="s-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/approval'); %>
+		<%- include('../../partials/purchase-lines'); %>
+		<script>
+			(() => {
+				"use strict";
+				const { esc, fmt, dt, num, fill, post, safe, busy, badge } = gcPur;
+				const B = <%- JSON.stringify(i18n.__('purchasing.bill')) %>;
+				const PERM = <%- JSON.stringify(perm) %>;
+				const TODAY = <%- JSON.stringify(today) %>;
+				let SETTINGS = <%- JSON.stringify(settings) %>;
+				const ORGS = <%- JSON.stringify(organizations).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					columns: [
+						{ title: "<%= i18n.__('purchasing.f.number') %>", field: "number", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.supplier') %>", field: "supplier", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('purchasing.bill.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.bill.due') %>", field: "due", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.bill.basis') %>", field: "basis", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('purchasing.bill.total') %>", field: "total", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.bill.left') %>", field: "left", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const modal = (id) => bootstrap.Modal.getOrCreateInstance($(id));
+				const COLOR = { draft: "secondary", approved: "primary", cancelled: "danger" };
+				const PAY = { paid: "success", part: "warning", none: "primary" };
+				const F = { "b-org": "id_organization", "b-sup": "id_supplier", "b-number": "number", "b-date": "date_doc", "b-due": "due_date", "b-cur": "currency", "b-item": "id_cashflow_item", "b-net": "net", "b-vat": "vat", "b-purpose": "purpose", "b-note": "note" };
+				const state = (r) => (r.pay ? badge(B.pay_state[r.pay], PAY[r.pay]) : badge(<%- JSON.stringify(i18n.__('purchasing.status')) %>[r.status], COLOR[r.status]));
+				let page = 1;
+				let row = null;
+				async function load() {
+					const d = await post("bills/list/", { status: $("f-status").value, id_supplier: Number($("f-sup").value) || null, q: $("f-q").value.trim(), page });
+					rowsTable.setData(
+						d.rows.map((r) => ({
+							number: `<a href="#" data-open="${r.id}">${esc(r.number)}</a><div class="small text-muted">${esc(r.organization)}</div>`,
+							supplier: esc(r.supplier),
+							date: dt(r.date_doc),
+							due: `<div class="text-nowrap${r.overdue ? " text-danger fw-bold" : ""}">${dt(r.due_date)}</div>`,
+							basis: esc(r.po_number || r.requisition || r.purpose),
+							total: esc(fmt(r.total, r.currency)),
+							left: r.status === "approved" ? esc(fmt(r.left, r.currency)) : "",
+							status: state(r),
+						}))
+					);
+					$("sums").innerHTML = d.sums.map((s) => `${esc(B.left)}: <b class="font-monospace">${esc(fmt(s.left, s.currency))}</b>`).join(" · ");
+					$("total").textContent = fill("<%= i18n.__('purchasing.total_rows') %>", { n: d.total });
+					$("prev").disabled = page <= 1;
+					$("next").disabled = page * 50 >= d.total;
+				}
+				$("filter").addEventListener("submit", safe((e) => (e.preventDefault(), (page = 1), load())));
+				$("prev").addEventListener("click", safe(() => (page--, load())));
+				$("next").addEventListener("click", safe(() => (page++, load())));
+
+				/* ─── Картка ─── */
+				const show = (id, on) => $(id).classList.toggle("d-none", !on);
+				const recalc = () => ($("b-total").textContent = fmt((num($("b-net").value) + num($("b-vat").value)).toFixed(2), $("b-cur").value));
+				for (const id of ["b-net", "b-vat", "b-cur"]) $(id).addEventListener("input", recalc);
+				// Ставка у відсотках — лише для підрахунку суми ПДВ
+				$("b-rate").addEventListener("input", () => {
+					// Сума електронного документа — разом з ПДВ: податок виділяється з неї
+					if (row && !row.id && row.gross) {
+						const net = (num(row.gross) / (1 + num($("b-rate").value) / 100)).toFixed(2);
+						$("b-net").value = net;
+						$("b-vat").value = $("b-rate").value.trim() === "" ? "" : (num(row.gross) - Number(net)).toFixed(2);
+						return recalc();
+					}
+					$("b-vat").value = $("b-rate").value.trim() === "" ? "" : ((num($("b-net").value) * num($("b-rate").value)) / 100).toFixed(2);
+					recalc();
+				});
+				const kv = (k, v, cls) => `<div class="d-flex justify-content-between small ${cls || ""}"><span>${esc(k)}</span><span class="font-monospace">${v}</span></div>`;
+				function drawMatch(m) {
+					if (!m) return "";
+					const warn = (s) => `<div class="alert alert-warning rounded-0 small py-1 px-2 mt-2 mb-0">${esc(s)}</div>`;
+					const c = m.currency;
+					return `<div class="border p-2"><h6>${esc(B.match)} <span class="small text-muted fw-normal">${esc(m.basis === "net" ? B.no_vat : B.with_vat)}</span></h6>${kv(B.m_ordered, esc(fmt(m.ordered, c)))}${kv(B.m_received, esc(fmt(m.received, c)))}${kv(B.m_billed, esc(fmt(m.billed, c)))}${m.over_order ? warn(fill(B.over_order, { sum: fmt(m.over_order, c) })) : ""}${m.over_received ? warn(fill(B.over_received, { sum: fmt(m.over_received, c) })) : ""}${m.other_currency ? warn(B.other_currency) : ""}
+						${m.documents.length ? `<div class="small mt-2">${m.documents.map((d) => { const tax = (m.tax || []).filter((x) => x.id_document === d.id); return `<div class="border-top py-1"><a href="/catalog/stock/documents/${d.id}/">${esc(d.number)}</a> ${dt(d.date)} · ${esc(fmt(d.amount, c))}${d.posted ? "" : ` ${badge("<%= i18n.__('purchasing.status.draft') %>", "secondary")}`}${m.tax ? `<div>${tax.length ? tax.map((x) => `<a href="${esc(x.url)}">${esc(fill(B.tax_doc, { n: x.number }))}</a> ${dt(x.date)}, ${esc(B.vat)} ${esc(fmt(x.vat))} ${badge(x.registered ? B.tax_ok : B.tax_wait, x.registered ? "success" : "warning")}`).join("<br>") : `<span class="text-danger">${esc(B.tax_none)}</span>`}</div>` : ""}</div>`; }).join("")}</div>` : ""}</div>`;
+				}
+				function drawPays(r) {
+					if (!r.payments) return "";
+					const C2 = { paid: "success", planned: "primary", void: "danger" };
+					return `<div class="border p-2"><h6>${esc(B.payments)}</h6>${kv(B.total, esc(fmt(r.total, r.currency)))}${kv(B.paid, esc(fmt(r.paid, r.currency)))}${kv(B.planned, esc(fmt(r.planned, r.currency)))}${kv(B.left, esc(fmt(r.left, r.currency)), "fw-bold border-top mt-1 pt-1")}${r.payments.map((p) => `<div class="d-flex align-items-center gap-2 small border-top py-1"><span class="flex-grow-1">${p.id_payment_order ? (PERM.payments ? `<a href="/finance/payments/?id=${p.id_payment_order}">${esc(fill(B.order_n, { n: p.order_number }))}</a>` : esc(fill(B.order_n, { n: p.order_number }))) : esc(fill(B.op_n, { n: p.op_number || "—" }))} ${dt(p.date)}</span><span class="font-monospace">${esc(fmt(p.amount))}</span>${badge(B.pstate[p.state], C2[p.state])}${PERM.edit ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-unlink="${p.id}" aria-label="${esc(B.unlink)}" title="${esc(B.unlink)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</div>`).join("")}</div>`;
+				}
+				function draw(r) {
+					row = r;
+					$("m-bill-title").textContent = r.id ? `${B.one} ${r.number}` : B.add;
+					if (r.id_supplier && ![...$("b-sup").options].some((o) => Number(o.value) === r.id_supplier)) $("b-sup").add(new Option(r.supplier || "#" + r.id_supplier, r.id_supplier));
+					for (const [id, k] of Object.entries(F)) $(id).value = r[k] === null || r[k] === undefined ? "" : r[k];
+					recalc();
+					const draft = !r.id || r.status === "draft";
+					const edit = draft && (r.id ? PERM.edit : PERM.add);
+					for (const id of Object.keys(F)) $(id).disabled = !edit || ((id === "b-org" || id === "b-sup") && !!r.id_po);
+					$("b-rate").disabled = !edit;
+					$("b-rate").value = "";
+					$("b-links").innerHTML = [r.id ? state(r) : "", r.id_po ? `<a href="/catalog/stock/purchase-orders/${r.id_po}/">${esc(r.po_number)}</a>` : "", r.id_requisition ? `<a href="/catalog/stock/requisitions/${r.id_requisition}/">${esc(r.requisition)}</a>` : "", r.contract ? `<a href="/finance/contracts/${r.id_contract}/">${esc(fill(B.contract, { n: r.contract }))}</a>` : ""].filter(Boolean).join(" · ");
+					const src = (r.edo || []).map((d) => (PERM.edo ? `<a href="/finance/edo/file/${d.id}/original/"><i class="fa-solid fa-file-arrow-down me-1"></i>${esc(d.title)}</a>` : esc(d.title)));
+					if (src.length) $("b-links").innerHTML += " · " + src.join(" · ");
+					if (!r.id && r.id_edo) $("b-links").innerHTML = `<div class="alert alert-info rounded-0 mb-0">${esc(fill(B.from_edo, { title: r.edo_title }))} ${r.gross ? esc(fill(B.edo_vat, { sum: fmt(r.gross, r.currency) })) : ""}${r.id_supplier ? "" : `<div>${esc(fill(B.edo_no_supplier, { party: r.edo_party }))} <a class="alert-link" href="/catalog/stock/suppliers/">${esc(B.edo_suppliers)}</a></div>`}</div>`;
+					$("b-match").innerHTML = drawMatch(r.match);
+					$("b-pays").innerHTML = drawPays(r);
+					const live = (r.payments || []).some((p) => p.state !== "void");
+					show("b-save", edit);
+					show("b-approve", r.id && draft && PERM.edit);
+					show("b-pay", r.status === "approved" && r.pay !== "paid" && PERM.edit && PERM.pay);
+					show("b-link", r.status === "approved" && r.pay !== "paid" && PERM.edit);
+					show("b-draft", r.id && !draft && !live && PERM.edit);
+					show("b-cancel", r.id && r.status !== "cancelled" && !live && PERM.edit);
+					show("b-del", r.id && r.status !== "approved" && PERM.delete);
+					$("b-approval").innerHTML = "";
+					if (r.id) gcApproval.show($("b-approval"), "purchase_bill", r.id, reopen);
+				}
+				async function open(id) {
+					draw((await post("bills/get/", { id })).row);
+					modal("m-bill").show();
+				}
+				async function reopen() {
+					draw((await post("bills/get/", { id: row.id })).row);
+					await load();
+				}
+				$("rows").addEventListener("click", safe(async (e) => {
+					const a = e.target.closest("[data-open]");
+					if (!a) return;
+					e.preventDefault();
+					await open(Number(a.dataset.open));
+				}));
+				const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+				async function create(src) {
+					const org = ORGS.find((o) => o.is_default) || ORGS[0] || {};
+					const p = src ? (await post("bills/prefill/", src)).row : { id_organization: org.id, currency: org.currency };
+					if (p.id_bill) {
+						if (p.linked) gcDialog.success(B.edo_linked);
+						return open(p.id_bill);
+					}
+					draw({ vat: "", purpose: "", note: "", ...p, id: null, date_doc: p.date_doc || TODAY, due_date: p.due_days === null || p.due_days === undefined ? "" : addDays(p.date_doc || TODAY, p.due_days) });
+					modal("m-bill").show();
+				}
+				if ($("b-add")) $("b-add").addEventListener("click", safe(() => create(null)));
+				$("b-form").addEventListener("submit", (e) => {
+					e.preventDefault();
+					busy($("b-save"), async () => {
+						const body = { id: row.id || null, version: row.version || 0, id_po: row.id_po || null, id_requisition: row.id_requisition || null, id_edo: (!row.id && row.id_edo) || null, id_contract: row.id_contract || null };
+						for (const [id, k] of Object.entries(F)) body[k] = k.startsWith("id_") ? Number($(id).value) || null : $(id).value.trim();
+						// Договір належить постачальнику: інший постачальник — без договору
+						if (Number(row.id_supplier) !== body.id_supplier) body.id_contract = null;
+						const r = await post("bills/save/", body);
+						gcDialog.success("<%= i18n.__('purchasing.saved') %>");
+						row = { ...row, id: r.id };
+						await reopen();
+					})();
+				});
+				const act = (id, fn) => $(id).addEventListener("click", busy($(id), fn));
+				act("b-approve", async () => {
+					const r = await post("bills/approve/", { id: row.id });
+					if (r.warning) await gcDialog.alert(fill(B.over_order, { sum: fmt(r.warning.over, r.warning.currency) }));
+					await reopen();
+				});
+				act("b-draft", async () => (await post("bills/status/", { id: row.id, status: "draft" }), await reopen()));
+				act("b-cancel", async () => {
+					if (!(await gcDialog.confirm(B.q_cancel, { danger: true }))) return;
+					await post("bills/status/", { id: row.id, status: "cancelled" });
+					await reopen();
+				});
+				act("b-del", async () => {
+					if (!(await gcDialog.confirm("<%= i18n.__('purchasing.q_delete') %>", { danger: true }))) return;
+					await post("bills/delete/", { id: row.id });
+					modal("m-bill").hide();
+					await load();
+				});
+
+				/* ─── Оплата ─── */
+				let country = "";
+				const P = { "p-name": "receiver_name", "p-code": "receiver_code", "p-iban": "receiver_account", "p-bank": "receiver_bank", "p-bcode": "receiver_bank_code" };
+				act("b-pay", async () => {
+					const o = await post("bills/pay-options/", { id: row.id });
+					if (!o.accounts.length) throw new Error(fill(B.no_account, { cur: row.currency }));
+					$("p-acc").innerHTML = o.accounts.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+					$("p-amount").value = o.amount;
+					$("p-date").value = TODAY;
+					country = o.country;
+					for (const [id, k] of Object.entries(P)) $(id).value = o.receiver[k] || "";
+					$("p-purpose").value = fill(Number(row.vat) ? B.purpose_vat : B.purpose_no_vat, { number: row.number, date: dt(row.date_doc), vat: fmt(row.vat, row.currency) });
+					modal("m-bill").hide();
+					modal("m-pay").show();
+				});
+				$("p-form").addEventListener("submit", (e) => {
+					e.preventDefault();
+					busy($("p-save"), async () => {
+						const body = { id: row.id, id_account: Number($("p-acc").value), amount: $("p-amount").value.trim(), date_doc: $("p-date").value, purpose: $("p-purpose").value.trim(), receiver_country: /^[A-Z]{2}\d{2}/.test($("p-iban").value.trim().toUpperCase()) ? null : country || null };
+						for (const [id, k] of Object.entries(P)) body[k] = $(id).value.trim();
+						const r = await post("bills/pay/", body);
+						modal("m-pay").hide();
+						gcDialog.success(fill(B.pay_done, { n: r.number }));
+						await open(row.id);
+						await load();
+					})();
+				});
+				act("b-link", async () => {
+					const o = await post("bills/pay-options/", { id: row.id });
+					$("l-rows").innerHTML = o.operations.length ? o.operations.map((p) => `<div class="d-flex align-items-center gap-2 border-bottom py-1 small"><span class="flex-grow-1">${esc(p.number)} · ${dt(p.date)}<div class="text-muted">${esc(p.description)}</div></span><span class="font-monospace">${esc(fmt(p.free, row.currency))}</span><button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-link="${p.id}">${esc(B.link_do)}</button></div>`).join("") : `<div class="small text-muted">${esc(B.no_ops)}</div>`;
+					modal("m-bill").hide();
+					modal("m-link").show();
+				});
+				$("l-rows").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-link]");
+					if (b)
+						busy(b, async () => {
+							await post("bills/link/", { id: row.id, id_operation: Number(b.dataset.link) });
+							modal("m-link").hide();
+							await open(row.id);
+							await load();
+						})();
+				});
+				$("b-pays").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-unlink]");
+					if (b)
+						busy(b, async () => {
+							if (!(await gcDialog.confirm(B.q_unlink, { danger: true }))) return;
+							await post("bills/unlink/", { id_link: Number(b.dataset.unlink) });
+							await reopen();
+						})();
+				});
+				if ($("b-settings")) $("b-settings").addEventListener("click", () => (($("s-mode").value = SETTINGS.bill_check), ($("s-tol").value = SETTINGS.tolerance), modal("m-settings").show()));
+				$("s-form").addEventListener("submit", safe(async (e) => {
+					e.preventDefault();
+					SETTINGS = (await post("bills/settings/", { bill_check: $("s-mode").value, tolerance: $("s-tol").value.trim() || "0" })).settings;
+					modal("m-settings").hide();
+					gcDialog.success("<%= i18n.__('purchasing.saved') %>");
+				}));
+				const q = new URLSearchParams(location.search);
+				safe(async () => {
+					await load();
+					if (Number(q.get("id"))) await open(Number(q.get("id")));
+					else if (PERM.add && Number(q.get("po"))) await create({ id_po: Number(q.get("po")) });
+					else if (PERM.add && Number(q.get("requisition"))) await create({ id_requisition: Number(q.get("requisition")) });
+					else if (PERM.add && Number(q.get("edo"))) await create({ id_edo: Number(q.get("edo")) });
+				})();
+			})();
+		</script>
+	</body>
+</html>

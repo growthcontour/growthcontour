@@ -1,0 +1,70 @@
+{
+	"leads": {
+		"webhooks": {
+			"title": "线索 Webhook",
+			"new": "新 Webhook",
+			"edit_title": "Webhook",
+			"intro": "Webhook 是另一个系统（网站、Zapier、Make、n8n、自有服务器）的地址，线索一旦发生变化（新线索、状态或阶段变更、分配负责人），我们就会自动把线索数据发送过去。",
+			"empty": "暂无 Webhook",
+			"delete_title": "删除该 Webhook？",
+			"delete_text": "将停止向此地址发送，投递日志也会被删除。",
+			"col_last": "最近投递",
+			"col_event": "事件",
+			"col_response": "响应",
+			"cards": {
+				"general": "发送地址与时机",
+				"security": "安全",
+				"format": "发送内容"
+			},
+			"f": {
+				"name": "名称",
+				"url": "地址（URL）",
+				"method": "方法",
+				"events": "事件",
+				"secret": "签名密钥",
+				"headers": "附加请求头"
+			},
+			"ph": {
+				"name": "例如：与网站同步",
+				"secret": "留空 — 不签名"
+			},
+			"gen_secret": "生成",
+			"ev": {
+				"lead_created": "新线索",
+				"lead_updated": "线索已修改",
+				"lead_status_changed": "状态已更改",
+				"lead_stage_changed": "阶段已更改",
+				"lead_assigned": "负责人已更改",
+				"lead_converted": "线索已转化",
+				"lead_deleted": "线索已删除"
+			},
+			"hint": {
+				"secret": "每个请求都会签名：X-GC-Signature = 用此密钥对请求体计算的 sha256 HMAC。接收方校验签名，以确认请求来自我们。",
+				"headers": "\"名称: 值\"，每行一个（例如接收方的 API 密钥）。",
+				"format": "包含事件和完整线索数据的 JSON 请求体；请求头包含事件、投递编号、时间和签名。",
+				"verify": "接收方签名校验（PHP）：",
+				"retry": "返回 2xx 即为已投递。否则会在 1、5、15、60 和 180 分钟后重试；第 6 次尝试后标记为\"未投递\"（可在日志中手动重试）。等待响应最多 10 秒。"
+			},
+			"test": "发送测试",
+			"test_ok": "测试已投递，HTTP",
+			"test_fail": "测试未投递：",
+			"log": "投递日志",
+			"log_retention": "成功的投递保留 30 天，失败的保留 90 天。",
+			"res": {
+				"success": "已投递",
+				"pending": "排队中",
+				"failed": "未投递",
+				"cancelled": "已取消"
+			},
+			"next_try": "下次尝试：",
+			"retry": "重试",
+			"retried": "已加入队列",
+			"e": {
+				"bad_url": "请填写 http(s)://… 地址",
+				"private_url": "该地址指向内部网络 — 不允许",
+				"dns_failed": "未找到该地址的域名",
+				"events": "请至少选择一个事件"
+			}
+		}
+	}
+}

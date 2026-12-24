@@ -1,0 +1,527 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('regparams.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#rp-body .tabulator-row { cursor: pointer; }
+			.rp-value { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			#t-expr { font-family: var(--bs-font-monospace); }
+			#t-vars, #v-value-json { font-family: var(--bs-font-monospace); font-size: 0.85rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('regparams.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('regparams.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<% if (perm.add) { %>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0" id="rp-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('regparams.new') %></button>
+			</div>
+		</div>
+		<% } %>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="row g-3">
+					<div class="col-xl-7">
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('regparams.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="filter-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<form class="row g-2 align-items-end" id="filter">
+										<div class="col-6 col-sm-3">
+											<label class="form-label small mb-1" for="f-country"><%= i18n.__('regparams.f.country') %></label>
+											<select class="form-select form-select-sm rounded-0" id="f-country">
+												<option value="*"><%= i18n.__('regparams.all') %></option>
+												<option value=""><%= i18n.__('regparams.common') %></option>
+											</select>
+										</div>
+										<div class="col-6 col-sm-3">
+											<label class="form-label small mb-1" for="f-date"><%= i18n.__('regparams.f.on_date') %></label>
+											<input type="date" class="form-control form-control-sm rounded-0" id="f-date" value="<%= today %>" />
+										</div>
+										<div class="col-sm-6">
+											<label class="form-label small mb-1" for="f-q"><%= i18n.__('regparams.f.search') %></label>
+											<input type="search" class="form-control form-control-sm rounded-0" id="f-q" maxlength="100" />
+										</div>
+									</form>
+								</div>
+							</div>
+							<div id="rp-body"></div>
+						</div>
+						<div class="form-text"><%= i18n.__('regparams.help') %></div>
+					</div>
+
+					<div class="col-xl-5">
+						<div class="bg-white border p-3">
+							<h6 class="mb-2"><%= i18n.__('regparams.test') %></h6>
+							<form id="test-form" class="row g-2">
+								<div class="col-12">
+									<label class="form-label small mb-1" for="t-expr"><%= i18n.__('regparams.f.expression') %></label>
+									<textarea class="form-control rounded-0" id="t-expr" rows="3" maxlength="4000" required spellcheck="false" placeholder="round(base * param('VAT_STANDARD') / 100, 2)"></textarea>
+								</div>
+								<div class="col-12">
+									<label class="form-label small mb-1" for="t-vars"><%= i18n.__('regparams.f.vars') %></label>
+									<textarea class="form-control rounded-0" id="t-vars" rows="3" maxlength="20000" spellcheck="false" placeholder='{ "base": "1000.00" }'></textarea>
+								</div>
+								<div class="col-6">
+									<label class="form-label small mb-1" for="t-date"><%= i18n.__('regparams.f.date') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="t-date" value="<%= today %>" />
+								</div>
+								<div class="col-6">
+									<label class="form-label small mb-1" for="t-org"><%= i18n.__('regparams.f.organization') %></label>
+									<select class="form-select form-select-sm rounded-0" id="t-org">
+										<option value=""><%= i18n.__('regparams.common') %></option>
+										<% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %>
+									</select>
+								</div>
+								<div class="col-12"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-calculator me-1"></i><%= i18n.__('regparams.calc') %></button></div>
+							</form>
+							<div class="mt-3 d-none" id="t-out"></div>
+							<details class="mt-3 small">
+								<summary><%= i18n.__('regparams.functions') %></summary>
+								<div class="mt-2"><%= i18n.__('regparams.functions_help') %></div>
+								<div class="mt-2 font-monospace"><%= functions.join(', ') %></div>
+							</details>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Параметр -->
+		<div class="modal fade" id="rp-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header">
+						<h5 class="modal-title" id="rp-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('regparams.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<form class="row g-2" id="rp-form" novalidate>
+							<div class="col-sm-4">
+								<label class="form-label small mb-1" for="p-code"><%= i18n.__('regparams.f.code') %></label>
+								<input type="text" class="form-control rounded-0 font-monospace text-uppercase" id="p-code" maxlength="64" required pattern="^[A-Za-z][A-Za-z0-9_.]{0,63}$" />
+							</div>
+							<div class="col-6 col-sm-2">
+								<label class="form-label small mb-1" for="p-country"><%= i18n.__('regparams.f.country') %></label>
+								<input type="text" class="form-control rounded-0 text-uppercase" id="p-country" maxlength="2" pattern="^[A-Za-z]{2}$|^$" list="countries" placeholder="—" />
+								<datalist id="countries"></datalist>
+							</div>
+							<div class="col-6 col-sm-3">
+								<label class="form-label small mb-1" for="p-type"><%= i18n.__('regparams.f.type') %></label>
+								<select class="form-select rounded-0" id="p-type">
+									<% types.forEach((t) => { %><option value="<%= t %>"><%= i18n.__('regparams.type.' + t) %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-sm-3 d-none" id="p-cur-wrap">
+								<label class="form-label small mb-1" for="p-currency"><%= i18n.__('regparams.f.currency') %></label>
+								<input type="text" class="form-control rounded-0 text-uppercase" id="p-currency" maxlength="3" pattern="^[A-Za-z]{3}$" />
+							</div>
+							<div class="col-12">
+								<label class="form-label small mb-1" for="p-name"><%= i18n.__('regparams.f.name') %></label>
+								<input type="text" class="form-control rounded-0" id="p-name" maxlength="255" required />
+							</div>
+							<div class="col-sm-6">
+								<label class="form-label small mb-1" for="p-desc"><%= i18n.__('regparams.f.description') %></label>
+								<textarea class="form-control rounded-0" id="p-desc" rows="2" maxlength="2000"></textarea>
+							</div>
+							<div class="col-sm-6">
+								<label class="form-label small mb-1" for="p-source"><%= i18n.__('regparams.f.source') %></label>
+								<textarea class="form-control rounded-0" id="p-source" rows="2" maxlength="500"></textarea>
+							</div>
+							<div class="col-12 small text-muted d-none" id="p-package"></div>
+							<div class="col-12 d-flex gap-2">
+								<% if (perm.add || perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('regparams.save') %></button><% } %>
+								<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 ms-auto d-none" id="p-delete"><%= i18n.__('regparams.delete') %></button><% } %>
+							</div>
+						</form>
+
+						<div id="values-wrap" class="d-none mt-4">
+							<h6><%= i18n.__('regparams.values') %></h6>
+							<div class="table-responsive border">
+								<table class="table table-sm align-middle mb-0">
+									<thead>
+										<tr>
+											<th><%= i18n.__('regparams.f.date_from') %></th>
+											<th><%= i18n.__('regparams.f.date_to') %></th>
+											<th><%= i18n.__('regparams.f.value') %></th>
+											<th><%= i18n.__('regparams.f.note') %></th>
+											<th></th>
+										</tr>
+									</thead>
+									<tbody id="v-body"></tbody>
+								</table>
+							</div>
+							<% if (perm.add || perm.edit) { %>
+							<form class="row g-2 align-items-end mt-2" id="v-form" novalidate>
+								<div class="col-sm-3">
+									<label class="form-label small mb-1" for="v-date"><%= i18n.__('regparams.f.date_from') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="v-date" required />
+								</div>
+								<div class="col-sm-4" id="v-simple">
+									<label class="form-label small mb-1" for="v-value"><%= i18n.__('regparams.f.value') %></label>
+									<input type="text" class="form-control form-control-sm rounded-0" id="v-value" maxlength="2000" />
+									<select class="form-select form-select-sm rounded-0 d-none" id="v-bool">
+										<option value="1"><%= i18n.__('regparams.yes') %></option>
+										<option value="0"><%= i18n.__('regparams.no') %></option>
+									</select>
+								</div>
+								<div class="col-12 d-none" id="v-scale-wrap">
+									<div class="small mb-1"><%= i18n.__('regparams.scale_help') %></div>
+									<table class="table table-sm align-middle mb-1">
+										<thead><tr><th><%= i18n.__('regparams.f.from') %></th><th><%= i18n.__('regparams.f.rate') %></th><th><%= i18n.__('regparams.f.fixed') %></th><th></th></tr></thead>
+										<tbody id="v-scale"></tbody>
+									</table>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0" id="v-scale-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('regparams.scale_add') %></button>
+								</div>
+								<div class="col-12 d-none" id="v-json-wrap">
+									<label class="form-label small mb-1" for="v-value-json"><%= i18n.__('regparams.f.value') %> (JSON)</label>
+									<textarea class="form-control rounded-0" id="v-value-json" rows="4" maxlength="60000" spellcheck="false"></textarea>
+								</div>
+								<div class="col-sm-3">
+									<label class="form-label small mb-1" for="v-note"><%= i18n.__('regparams.f.note') %></label>
+									<input type="text" class="form-control form-control-sm rounded-0" id="v-note" maxlength="500" />
+								</div>
+								<div class="col-auto d-flex gap-1">
+									<button type="submit" class="btn btn-sm btn-primary rounded-0" id="v-submit"><%= i18n.__('regparams.value_add') %></button>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0 d-none" id="v-cancel"><%= i18n.__('regparams.cancel') %></button>
+								</div>
+							</form>
+							<% } %>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const $ = (id) => document.getElementById(id);
+				const vBodyGrid = gcGrid("v-body");
+				const vScaleGrid = gcGrid("v-scale");
+				const rpBodyTable = new Tabulator("#rp-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('regparams.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('regparams.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "font-monospace small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regparams.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('regparams.f.country') %>", field: "country", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regparams.f.value') %>", field: "value", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regparams.f.date_from') %>", field: "date_from", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-id"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const dfmt = (d) => (d ? new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				let regionNames = null;
+				try {
+					regionNames = new Intl.DisplayNames([LANG || "en"], { type: "region" });
+				} catch (e) {}
+				const cname = (c) => (c ? `${c}${regionNames ? " · " + (regionNames.of(c) || "") : ""}` : "<%= i18n.__('regparams.common') %>");
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('regparams.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				function showValue(type, raw) {
+					if (raw === null || raw === undefined) return "";
+					if (type === "bool") return raw === "1" ? "<%= i18n.__('regparams.yes') %>" : "<%= i18n.__('regparams.no') %>";
+					if (type === "percent") return raw + " %";
+					if (type === "date") return dfmt(raw);
+					if (type === "scale") {
+						try {
+							return JSON.parse(raw).map((s) => `≥ ${s.from}: ${s.rate} %${s.fixed ? " + " + s.fixed : ""}`).join("; ");
+						} catch (e) {
+							return raw;
+						}
+					}
+					return raw;
+				}
+
+				/* ═══ Список ═══ */
+				let LIST = [];
+				let countriesFilled = false;
+				async function load() {
+					const r = await post("/api/finance/params/", { country: $("f-country").value, q: $("f-q").value.trim(), date: $("f-date").value });
+					LIST = r.rows;
+					if (!countriesFilled) {
+						r.countries.forEach((c) => $("f-country").insertAdjacentHTML("beforeend", `<option value="${esc(c)}">${esc(cname(c))}</option>`));
+						$("countries").innerHTML = r.countries.map((c) => `<option value="${esc(c)}">${esc(cname(c))}</option>`).join("");
+						countriesFilled = true;
+					}
+					rpBodyTable.setData(
+						LIST.map((p) => ({
+							_attr: { "data-id": p.id },
+							code: esc(p.code),
+							name: `${esc(p.name)}${p.package ? ` <span class="badge text-bg-light border rounded-0">${esc(p.package)}</span>` : ""}`,
+							country: esc(p.country || "—"),
+							value: `<div class="rp-value" title="${esc(showValue(p.type, p.value))}">${p.value !== null ? esc(showValue(p.type, p.value)) + (p.currency ? " " + esc(p.currency) : "") : `<span class="text-muted small"><%= i18n.__('regparams.no_value') %></span>`}</div>`,
+							date_from: `${esc(dfmt(p.date_from))}${p.next_from ? `<div class="text-primary">${esc(tpl("<%= i18n.__('regparams.next') %>", { date: dfmt(p.next_from) }))}</div>` : ""}`,
+						}))
+					);
+				}
+				let qTimer = null;
+				$("f-q").addEventListener("input", () => {
+					clearTimeout(qTimer);
+					qTimer = setTimeout(() => load().catch(fail), 300);
+				});
+				["f-country", "f-date"].forEach((id) => $(id).addEventListener("change", () => load().catch(fail)));
+				$("filter").addEventListener("submit", (e) => e.preventDefault());
+
+				/* ═══ Картка параметра ═══ */
+				const modal = new bootstrap.Modal($("rp-modal"));
+				let CUR = null;
+				let EDIT_VALUE = null;
+				const syncType = () => {
+					const t = $("p-type").value;
+					$("p-cur-wrap").classList.toggle("d-none", t !== "money");
+					$("p-currency").required = t === "money";
+				};
+				$("p-type").addEventListener("change", syncType);
+				function valueInputs(type) {
+					const simple = !["scale", "json"].includes(type);
+					$("v-simple") && $("v-simple").classList.toggle("d-none", !simple);
+					$("v-scale-wrap") && $("v-scale-wrap").classList.toggle("d-none", type !== "scale");
+					$("v-json-wrap") && $("v-json-wrap").classList.toggle("d-none", type !== "json");
+					if ($("v-value")) {
+						$("v-value").classList.toggle("d-none", type === "bool");
+						$("v-bool").classList.toggle("d-none", type !== "bool");
+						$("v-value").type = type === "date" ? "date" : "text";
+						$("v-value").inputMode = ["number", "percent", "money"].includes(type) ? "decimal" : "text";
+					}
+				}
+				const scaleRow = (s = {}) => `<tr><td><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0" data-k="from" value="${esc(s.from ?? "")}" /></td>
+					<td><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0" data-k="rate" value="${esc(s.rate ?? "")}" /></td>
+					<td><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0" data-k="fixed" value="${esc(s.fixed ?? "")}" /></td>
+					<td><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-scale-del aria-label="<%= i18n.__('regparams.delete') %>"><i class="fa-solid fa-xmark"></i></button></td></tr>`;
+				if ($("v-scale-add")) {
+					$("v-scale-add").addEventListener("click", () => vScaleGrid.add(scaleRow()));
+					$("v-scale").addEventListener("click", (e) => {
+						const b = e.target.closest("[data-scale-del]");
+						if (b) gcGrid.remove(b);
+					});
+				}
+				function resetValueForm() {
+					EDIT_VALUE = null;
+					if (!$("v-form")) return;
+					$("v-date").value = "";
+					$("v-value").value = "";
+					$("v-bool").value = "1";
+					$("v-note").value = "";
+					$("v-value-json").value = "";
+					vScaleGrid.set(scaleRow({ from: 0 }));
+					$("v-submit").textContent = "<%= i18n.__('regparams.value_add') %>";
+					$("v-cancel").classList.add("d-none");
+				}
+				function renderValues(values) {
+					const type = CUR.param.type;
+					vBodyGrid.set(values.length
+						? values
+								.map(
+									(v) => `<tr><td class="text-nowrap">${esc(dfmt(v.date_from))}</td><td class="text-nowrap text-muted">${esc(dfmt(v.date_to))}</td>
+						<td class="small">${esc(showValue(type, v.value))}${CUR.param.currency ? " " + esc(CUR.param.currency) : ""}</td><td class="small">${esc(v.note)}${v.user ? `<div class="text-muted">${esc(v.user)}</div>` : ""}</td>
+						<td class="text-end text-nowrap">${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1 me-2" data-vedit="${v.id}" aria-label="<%= i18n.__('regparams.edit') %>"><i class="fa-solid fa-pen"></i></button>` : ""}${
+										PERM.delete ? ` <button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-vdel="${v.id}" aria-label="<%= i18n.__('regparams.delete') %>"><i class="fa-solid fa-trash"></i></button>` : ""
+									}</td></tr>`
+								)
+								.join("")
+						: `<tr><td colspan="5" class="text-muted"><%= i18n.__('regparams.no_value') %></td></tr>`);
+				}
+				async function open(id) {
+					CUR = id ? await post("/api/finance/params/get/", { id }) : null;
+					const p = CUR ? CUR.param : { code: "", country: "", type: "number", currency: "", name: "", description: "", source: "", package: null };
+					$("rp-title").textContent = CUR ? `${p.code}${p.country ? " · " + p.country : ""}` : "<%= i18n.__('regparams.new') %>";
+					$("p-code").value = p.code;
+					$("p-country").value = p.country;
+					$("p-type").value = p.type;
+					$("p-currency").value = p.currency || "";
+					$("p-name").value = p.name;
+					$("p-desc").value = p.description;
+					$("p-source").value = p.source;
+					const locked = !!p.package;
+					["p-code", "p-country", "p-type"].forEach((x) => ($(x).disabled = locked || (!!CUR && !PERM.edit)));
+					["p-currency", "p-name", "p-desc", "p-source"].forEach((x) => ($(x).disabled = !!CUR && !PERM.edit));
+					$("p-package").textContent = locked ? tpl(<%- JSON.stringify(i18n.__('regparams.package')) %>, { name: p.package }) : "";
+					$("p-package").classList.toggle("d-none", !locked);
+					if ($("p-delete")) $("p-delete").classList.toggle("d-none", !CUR || locked);
+					syncType();
+					$("values-wrap").classList.toggle("d-none", !CUR);
+					if (CUR) {
+						renderValues(CUR.values);
+						valueInputs(p.type);
+						resetValueForm();
+					}
+					modal.show();
+				}
+				$("rp-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-id]");
+					if (tr) open(Number(tr.dataset.id)).catch(fail);
+				});
+				if ($("rp-new")) $("rp-new").addEventListener("click", () => open(null).catch(fail));
+				$("rp-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("rp-form").checkValidity()) return $("rp-form").reportValidity();
+					try {
+						const r = await post("/api/finance/params/save/", {
+							id: CUR ? CUR.param.id : null,
+							code: $("p-code").value.trim().toUpperCase(),
+							country: $("p-country").value.trim().toUpperCase(),
+							type: $("p-type").value,
+							currency: $("p-currency").value.trim().toUpperCase(),
+							name: $("p-name").value.trim(),
+							description: $("p-desc").value,
+							source: $("p-source").value,
+						});
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						await load();
+						await open(r.id);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("p-delete"))
+					$("p-delete").addEventListener("click", async () => {
+						if (!CUR || !(await gcDialog.confirm("<%= i18n.__('regparams.delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/params/delete/", { id: CUR.param.id });
+							modal.hide();
+							notyf.success("<%= i18n.__('regparams.deleted') %>");
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* Значення */
+				function readValue() {
+					const type = CUR.param.type;
+					if (type === "bool") return $("v-bool").value;
+					if (type === "json") return $("v-value-json").value;
+					if (type === "scale") {
+						const rows = [...vScaleGrid.rows]
+							.map((tr) => Object.fromEntries([...tr.querySelectorAll("input")].map((i) => [i.dataset.k, i.value.trim().replace(",", ".")])))
+							.filter((r) => r.from !== "" || r.rate !== "");
+						return rows.map((r) => ({ from: r.from, rate: r.rate, ...(r.fixed ? { fixed: r.fixed } : {}) }));
+					}
+					return $("v-value").value.trim();
+				}
+				if ($("v-form")) {
+					$("v-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("v-date").value) return $("v-date").reportValidity();
+						try {
+							await post("/api/finance/params/values/save/", { id: EDIT_VALUE, id_param: CUR.param.id, date_from: $("v-date").value, value: readValue(), note: $("v-note").value });
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							CUR = await post("/api/finance/params/get/", { id: CUR.param.id });
+							renderValues(CUR.values);
+							resetValueForm();
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+					$("v-cancel").addEventListener("click", resetValueForm);
+				}
+				$("v-body").addEventListener("click", async (e) => {
+					const ed = e.target.closest("[data-vedit]");
+					const dl = e.target.closest("[data-vdel]");
+					if (ed && $("v-form")) {
+						const v = CUR.values.find((x) => x.id === Number(ed.dataset.vedit));
+						EDIT_VALUE = v.id;
+						$("v-date").value = v.date_from;
+						$("v-note").value = v.note;
+						const type = CUR.param.type;
+						if (type === "bool") $("v-bool").value = v.value === "1" ? "1" : "0";
+						else if (type === "json") $("v-value-json").value = v.value;
+						else if (type === "scale") {
+							try {
+								vScaleGrid.set(JSON.parse(v.value).map(scaleRow).join(""));
+							} catch (err) {}
+						} else $("v-value").value = v.value;
+						$("v-submit").textContent = "<%= i18n.__('regparams.value_save') %>";
+						$("v-cancel").classList.remove("d-none");
+					}
+					if (dl) {
+						if (!(await gcDialog.confirm("<%= i18n.__('regparams.delete_value_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/params/values/delete/", { id: Number(dl.dataset.vdel), id_param: CUR.param.id });
+							notyf.success("<%= i18n.__('regparams.deleted') %>");
+							CUR = await post("/api/finance/params/get/", { id: CUR.param.id });
+							renderValues(CUR.values);
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					}
+				});
+
+				/* ═══ Перевірка формули ═══ */
+				$("test-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const expr = $("t-expr").value;
+					if (!expr.trim()) return $("t-expr").reportValidity();
+					try {
+						const { test } = await post("/api/finance/params/test/", { expression: expr, vars: $("t-vars").value, date: $("t-date").value, id_organization: Number($("t-org").value) || null });
+						let h = "";
+						if (test.ok) {
+							const v = test.result;
+							h += `<div class="alert alert-success rounded-0 py-2 mb-2"><div class="small text-muted"><%= i18n.__('regparams.result') %></div><div class="fs-5 font-monospace">${esc(typeof v === "object" ? JSON.stringify(v) : String(v))}</div></div>`;
+						} else if (test.error.code === "vars") {
+							h += `<div class="alert alert-danger rounded-0 py-2 mb-2"><%= i18n.__('regparams.vars_bad') %></div>`;
+						} else {
+							const pos = test.error.pos;
+							const mark = pos !== null && pos !== undefined ? `<div class="font-monospace small mt-1 text-break">${esc(expr.slice(0, pos))}<mark class="bg-danger text-white">${esc(expr.slice(pos, pos + 1) || " ")}</mark>${esc(expr.slice(pos + 1))}</div>` : "";
+							h += `<div class="alert alert-danger rounded-0 py-2 mb-2"><b>${esc(<%- JSON.stringify(i18n.__('regparams.err')) %>[test.error.code] || "<%= i18n.__('regparams.error') %>")}</b>${pos !== null && pos !== undefined ? ` · ${esc(tpl("<%= i18n.__('regparams.at_pos') %>", { pos: pos + 1 }))}` : ""}<div class="small text-muted">${esc(test.error.message || "")}</div>${mark}</div>`;
+						}
+						if (test.variables && test.variables.length) h += `<div class="small mb-1"><b><%= i18n.__('regparams.vars_used') %>:</b> <span class="font-monospace">${test.variables.map(esc).join(", ")}</span></div>`;
+						if (test.params && test.params.length)
+							h += `<div class="small"><b><%= i18n.__('regparams.used') %>:</b><ul class="mb-0">${test.params
+								.map((p) => `<li><span class="font-monospace">${esc(p.code)}</span>${p.country ? " · " + esc(p.country) : ""} = ${esc(showValue(p.type, p.value))} <span class="text-muted">(${esc(dfmt(p.date_from))})</span></li>`)
+								.join("")}</ul></div>`;
+						$("t-out").innerHTML = h;
+						$("t-out").classList.remove("d-none");
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

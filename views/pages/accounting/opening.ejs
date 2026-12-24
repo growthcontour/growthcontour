@@ -1,0 +1,386 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('opening.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; white-space: nowrap; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('opening.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/start/"><%= i18n.__('start.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('opening.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/start/" class="btn btn-primary rounded-0" id="back"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!organizations.length) { %>
+				<div class="alert alert-info rounded-0"><%= i18n.__('start.no_orgs') %></div>
+				<% } else { %>
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<select class="form-select rounded-0 w-auto" id="org" aria-label="<%= i18n.__('start.organization') %>"><% organizations.forEach((o) => { %><option value="<%= o.id %>" <%= o.id === org ? 'selected' : '' %>><%= o.name %></option><% }) %></select>
+					<% if (perm.post) { %><button type="button" class="btn btn-success rounded-0 d-none" id="post"><i class="fa-solid fa-check me-1"></i><%= i18n.__('opening.post') %></button><% } %>
+					<% if (perm.lock) { %><button type="button" class="btn btn-success rounded-0 d-none" id="lock"><i class="fa-solid fa-lock me-1"></i><%= i18n.__('opening.lock') %></button><% } %>
+					<% if (perm.add) { %><a href="/finance/import/?org=<%= org %>" class="btn btn-primary rounded-0 d-none" id="import"><i class="fa-solid fa-file-import me-1"></i><%= i18n.__('accimport.title') %></a><% } %>
+					<button type="button" class="btn btn-primary rounded-0 d-none" id="compare"><i class="fa-solid fa-scale-balanced me-1"></i><%= i18n.__('opening.compare') %></button>
+					<% if (perm.cancel) { %><button type="button" class="btn btn-danger rounded-0 d-none" id="cancel"><i class="fa-solid fa-rotate-left me-1"></i><%= i18n.__('opening.cancel_post') %></button><% } %>
+					<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 d-none" id="remove"><i class="fa-solid fa-trash me-1"></i><%= i18n.__('opening.delete') %></button><% } %>
+				</div>
+
+				<div class="alert alert-warning rounded-0 d-none" id="stop"></div>
+				<div class="bg-white border p-3 mb-3 d-none" id="head">
+					<div class="row g-3 align-items-end">
+						<div class="col-12 col-lg-5">
+							<label class="form-label small mb-1" for="date"><%= i18n.__('opening.date') %></label>
+							<div class="d-flex gap-2"><input type="date" class="form-control rounded-0 w-auto" id="date" /><% if (perm.edit) { %><button type="button" class="btn btn-primary rounded-0" id="begin"><%= i18n.__('opening.set_date') %></button><% } %></div>
+							<div class="form-text"><%= i18n.__('opening.date_help') %></div>
+						</div>
+						<div class="col-12 col-lg-7 d-none" id="totals"></div>
+					</div>
+					<div id="problems"></div>
+				</div>
+
+				<div class="d-none" id="body">
+					<div class="btn-group flex-wrap mb-3" role="group" id="tabs"><% sections.forEach((s, i) => { %><button type="button" class="btn <%= i ? 'btn-secondary' : 'btn-primary' %> rounded-0" data-tab="<%= s %>"><%= i18n.__('opening.section.' + s) %> <span class="badge rounded-0 text-bg-light" data-n="<%= s %>">0</span></button><% }) %></div>
+					<div>
+						<div class="form-text mt-0 mb-2" id="section-help"></div>
+						<% if (perm.add) { %>
+						<div class="d-flex flex-wrap gap-2 mb-3" id="tools">
+							<button type="button" class="btn btn-success rounded-0" id="add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('opening.add') %></button>
+							<button type="button" class="btn btn-primary rounded-0" id="fill"><i class="fa-solid fa-wand-magic-sparkles me-1"></i><%= i18n.__('opening.fill') %></button>
+							<button type="button" class="btn btn-secondary rounded-0" id="clear"><%= i18n.__('opening.clear') %></button>
+						</div>
+						<% } %>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('opening.title') %></span></div>
+							<div id="rows"></div>
+						</div>
+						<div class="d-flex gap-2 align-items-center mt-3 d-none" id="pager"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="prev" aria-label="<%= i18n.__('opening.prev') %>"><i class="fa-solid fa-angle-left"></i></button><span class="small" id="page"></span><button type="button" class="btn btn-sm btn-secondary rounded-0" id="next" aria-label="<%= i18n.__('opening.next') %>"><i class="fa-solid fa-angle-right"></i></button></div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<div class="modal fade" id="m-row" tabindex="-1">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="r-form">
+					<div class="modal-header text-bg-primary rounded-0"><h5 class="modal-title"><%= i18n.__('opening.row') %></h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-8"><label class="form-label small mb-1" for="r-account"><%= i18n.__('opening.f.account') %> *</label><input class="form-control rounded-0" id="r-account" list="r-accounts" maxlength="200" autocomplete="off" required /><datalist id="r-accounts"></datalist><div class="form-text" id="r-name"></div></div>
+							<div class="col-4"><label class="form-label small mb-1" for="r-side"><%= i18n.__('opening.f.side') %></label><select class="form-select rounded-0" id="r-side"><option value="dt"><%= i18n.__('opening.f.dt') %></option><option value="ct"><%= i18n.__('opening.f.ct') %></option></select></div>
+							<div class="col-12" id="r-dims"></div>
+							<div class="col-6"><label class="form-label small mb-1" for="r-amount"><%= i18n.__('opening.f.amount') %>, <span id="r-base"></span> *</label><input class="form-control rounded-0" id="r-amount" inputmode="decimal" maxlength="24" required /></div>
+							<div class="col-6" id="r-qty-box"><label class="form-label small mb-1" for="r-qty"><%= i18n.__('opening.f.qty') %></label><input class="form-control rounded-0" id="r-qty" inputmode="decimal" maxlength="24" /></div>
+							<div class="col-12" id="r-cur-box"><div class="row g-3"><div class="col-6"><label class="form-label small mb-1" for="r-currency"><%= i18n.__('opening.f.currency') %></label><input class="form-control rounded-0 text-uppercase" id="r-currency" maxlength="3" /></div><div class="col-6"><label class="form-label small mb-1" for="r-amount_cur"><%= i18n.__('opening.f.amount_cur') %></label><input class="form-control rounded-0" id="r-amount_cur" inputmode="decimal" maxlength="24" /></div></div></div>
+							<div class="col-12"><label class="form-label small mb-1" for="r-comment"><%= i18n.__('opening.f.comment') %></label><input class="form-control rounded-0" id="r-comment" maxlength="255" /></div>
+						</div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('opening.close') %></button> <button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('opening.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-compare" tabindex="-1">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<div class="modal-content rounded-0">
+					<div class="modal-header text-bg-primary rounded-0"><h5 class="modal-title"><%= i18n.__('opening.compare') %></h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body" id="c-body"></div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<% if (organizations.length) { %>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm).replace(/</g, '\\u003c') %>;
+				const FILLED = <%- JSON.stringify(filled).replace(/</g, '\\u003c') %>;
+				const LANG = document.documentElement.lang || "en";
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('opening.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('opening.f.account') %>", field: "account", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('opening.f.dims') %>", field: "dims", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('opening.f.dt') %>", field: "dt", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('opening.f.ct') %>", field: "ct", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('opening.f.cur') %>", field: "cur", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('opening.f.qty') %>", field: "qty", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('opening.f.comment') %>", field: "comment", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const fill = (s, v) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => (v[k] === undefined ? "" : v[k]));
+				const num = (v, dp = 2) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: Math.max(dp, 4) }));
+				let DOC = null;
+				let BASE = "";
+				let TAB = "<%= sections[0] %>";
+				let PAGE = 1;
+				let ROWS = [];
+				let ACCOUNTS = [];
+				let EDIT = null;
+				const mRow = new bootstrap.Modal($("m-row"));
+				const mCompare = new bootstrap.Modal($("m-compare"));
+				async function call(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('opening.server') %>");
+					return d;
+				}
+				const post = (url, body) => call("/api/finance/opening/" + url, { id_organization: Number($("org").value), ...(body || {}) });
+				const fail = (e) => gcDialog.alert(e.message);
+				const show = (id, on) => $(id) && $(id).classList.toggle("d-none", !on);
+				const draft = () => !!DOC && DOC.opening.status === "draft";
+
+				function draw(d) {
+					DOC = d.opening ? d : null;
+					BASE = d.ledger.currency;
+					const o = d.opening;
+					show("stop", false);
+					show("head", true);
+					show("body", !!o);
+					show("totals", !!o);
+					show("post", draft());
+					show("remove", draft());
+					show("import", draft());
+					if ($("import")) $("import").href = "/finance/import/?org=" + $("org").value;
+					show("compare", !!o);
+					show("cancel", !!o && !draft());
+					show("lock", !!o && !draft() && d.open_periods > 0);
+					show("tools", draft());
+					$("date").value = o ? o.date_start : d.suggest;
+					$("date").disabled = !!o && !draft();
+					show("begin", !o || draft());
+					if (!o) return void ($("problems").innerHTML = "");
+					const s = d.totals;
+					const zero = Number(s.diff) === 0;
+					$("totals").innerHTML = `<div class="small text-muted mb-1">${esc(fill("<%= i18n.__('opening.totals') %>", { date: day(o.day) }))}</div><div class="d-flex flex-wrap gap-4"><div><%= i18n.__('opening.f.dt') %><div class="fs-5">${num(s.dt)}</div></div><div><%= i18n.__('opening.f.ct') %><div class="fs-5">${num(s.ct)}</div></div><div><%= i18n.__('opening.f.diff') %><div class="fs-5 text-${zero ? "success" : "danger"}">${num(s.diff)}</div></div></div>${s.off ? `<div class="small text-muted">${esc(fill("<%= i18n.__('opening.off_rows') %>", { n: s.off }))}</div>` : ""}`;
+					$("problems").innerHTML = o.status === "posted" ? `<div class="alert alert-success rounded-0 mt-3 mb-0 py-2">${esc(fill("<%= i18n.__('opening.posted_at') %>", { date: new Date(String(o.date_posted).replace(" ", "T")).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) }))}</div>` : d.problems.length ? `<div class="alert alert-warning rounded-0 mt-3 mb-0 py-2"><strong><%= i18n.__('opening.before_post') %></strong><ul class="mb-0">${d.problems.map((p) => `<li>${esc(fill(<%- JSON.stringify(i18n.__('opening.p')) %>[p.code], p.vars))}</li>`).join("")}</ul></div>` : `<div class="alert alert-success rounded-0 mt-3 mb-0 py-2"><%= i18n.__('opening.balanced') %></div>`;
+					if ($("post")) $("post").disabled = d.problems.length > 0;
+					document.querySelectorAll("[data-n]").forEach((x) => (x.textContent = s.sections[x.dataset.n].n));
+				}
+				async function load() {
+					const org = $("org").value;
+					try {
+						const d = await post("");
+						if (org !== $("org").value) return;
+						draw(d);
+						if (d.opening) await Promise.all([loadRows(), loadAccounts()]);
+					} catch (e) {
+						for (const id of ["head", "body", "post", "remove", "import", "compare", "cancel", "lock"]) show(id, false);
+						show("stop", true);
+						$("stop").innerHTML = `${esc(e.message)} <a class="alert-link" href="/finance/start/?org=${Number(org)}"><%= i18n.__('opening.setup_link') %></a>`;
+					}
+				}
+				async function loadAccounts() {
+					ACCOUNTS = (await post("accounts/")).rows;
+					$("r-accounts").innerHTML = ACCOUNTS.map((a) => `<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("");
+				}
+				async function loadRows() {
+					const d = await post("rows/", { section: TAB, page: PAGE });
+					ROWS = d.rows;
+					const pages = Math.max(1, Math.ceil(d.total / d.size));
+					if (PAGE > pages) return void ((PAGE = pages), await loadRows());
+					$("section-help").textContent = <%- JSON.stringify(i18n.__('opening.shelp')) %>[TAB];
+					show("fill", FILLED.includes(TAB));
+					rowsTable.setData(
+						d.rows.map((r) => ({
+							account: `<strong>${esc(r.account)}</strong> <span class="small text-muted">${esc(r.name)}</span>`,
+							dims: r.dims.map((x) => esc(x.name)).join(", "),
+							dt: r.side === "dt" ? num(r.amount) : "",
+							ct: r.side === "ct" ? num(r.amount) : "",
+							cur: `${r.currency ? `${num(r.amount_cur)} ${esc(r.currency)}` : ""}`,
+							qty: r.qty === null ? "" : num(r.qty, 0),
+							comment: esc(r.comment),
+							actions: `${draft() && PERM.add ? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-edit="${r.id}" title="<%= i18n.__('opening.edit') %>"><i class="fa-solid fa-pen"></i></button> <button type="button" class="btn btn-sm btn-danger rounded-0" data-del="${r.id}" title="<%= i18n.__('opening.delete_row') %>"><i class="fa-solid fa-trash"></i></button>` : ""}`,
+						}))
+					);
+					show("pager", pages > 1);
+					$("page").textContent = fill("<%= i18n.__('opening.pages') %>", { n: PAGE, total: pages });
+					$("prev").disabled = PAGE <= 1;
+					$("next").disabled = PAGE >= pages;
+				}
+				function tab(name) {
+					TAB = name;
+					PAGE = 1;
+					document.querySelectorAll("[data-tab]").forEach((b) => (b.classList.toggle("btn-primary", b.dataset.tab === name), b.classList.toggle("btn-secondary", b.dataset.tab !== name)));
+				}
+				/** Дія з підтвердженням: кнопка вимкнена, доки триває */
+				async function act(btn, ask, fn) {
+					if (ask && !(await gcDialog.confirm(ask))) return;
+					btn.disabled = true;
+					try {
+						await fn();
+					} catch (e) {
+						fail(e);
+					} finally {
+						btn.disabled = false;
+					}
+				}
+				const on = (id, fn) => $(id) && $(id).addEventListener("click", fn);
+
+				$("org").addEventListener("change", () => {
+					history.replaceState(null, "", "?org=" + $("org").value);
+					PAGE = 1;
+					load();
+				});
+				on("begin", () => act($("begin"), fill("<%= i18n.__('opening.begin_ask') %>", { date: day($("date").value) }), async () => {
+					await post("begin/", { date_start: $("date").value });
+					notyf.success("<%= i18n.__('opening.begin_done') %>");
+					await load();
+				}));
+				$("tabs").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-tab]");
+					if (!b) return;
+					tab(b.dataset.tab);
+					loadRows().catch(fail);
+				});
+				on("prev", () => (PAGE--, loadRows().catch(fail)));
+				on("next", () => (PAGE++, loadRows().catch(fail)));
+				on("fill", () => act($("fill"), fill(<%- JSON.stringify(i18n.__('opening.fill_ask')) %>, { section: <%- JSON.stringify(i18n.__('opening.section')) %>[TAB] }), async () => {
+					const r = await post("fill/", { section: TAB });
+					notyf.success(fill("<%= i18n.__('opening.filled') %>", { n: r.added }));
+					if (r.failed) gcDialog.alert(fill("<%= i18n.__('opening.fill_failed') %>", { n: r.failed }));
+					PAGE = 1;
+					await load();
+				}));
+				on("clear", () => act($("clear"), fill(<%- JSON.stringify(i18n.__('opening.clear_ask')) %>, { section: <%- JSON.stringify(i18n.__('opening.section')) %>[TAB] }), async () => {
+					await post("rows/delete/", { section: TAB });
+					PAGE = 1;
+					await load();
+				}));
+				on("post", async () => {
+					await act($("post"), "<%= i18n.__('opening.post_ask') %>", async () => {
+						await post("post/");
+						notyf.success("<%= i18n.__('opening.posted') %>");
+						await load();
+					});
+					if (DOC && $("post")) $("post").disabled = DOC.problems.length > 0;
+				});
+				on("cancel", () => act($("cancel"), "<%= i18n.__('opening.cancel_ask') %>", async () => {
+					await post("cancel/");
+					notyf.success("<%= i18n.__('opening.cancelled') %>");
+					await load();
+				}));
+				on("remove", () => act($("remove"), "<%= i18n.__('opening.delete_ask') %>", async () => {
+					await post("delete/");
+					notyf.success("<%= i18n.__('opening.deleted') %>");
+					await load();
+				}));
+				on("lock", () => act($("lock"), "<%= i18n.__('opening.lock_ask') %>", async () => {
+					const r = await post("lock/");
+					notyf.success(fill("<%= i18n.__('opening.locked') %>", { n: r.closed }));
+					await load();
+				}));
+				on("compare", () => act($("compare"), "", async () => {
+					const d = await post("compare/");
+					$("c-body").innerHTML = d.rows.length
+						? `<p class="small text-muted"><%= i18n.__('opening.compare_help') %></p><table class="table table-sm mb-0"><thead><tr><th></th><th class="num"><%= i18n.__('opening.system') %></th><th class="num"><%= i18n.__('opening.document') %></th><th class="num"><%= i18n.__('opening.f.diff') %></th></tr></thead><tbody>${d.rows.map((r) => `<tr><td>${esc(<%- JSON.stringify(i18n.__('opening.section')) %>[r.section])}${r.missing ? `<div class="small text-muted">${esc(fill("<%= i18n.__('opening.missing') %>", { n: r.missing }))}</div>` : ""}${r.failed ? `<div class="small text-danger">${esc(fill("<%= i18n.__('opening.fill_failed') %>", { n: r.failed }))}</div>` : ""}</td><td class="num">${num(r.system)}</td><td class="num">${num(r.document)}</td><td class="num">${num((Number(r.document) - Number(r.system)).toFixed(2))}</td></tr>`).join("")}</tbody></table>`
+						: `<div class="alert alert-success rounded-0 mb-0"><%= i18n.__('opening.compare_ok') %></div>`;
+					gcGrid.all("c-body");
+					mCompare.show();
+				}));
+
+				/* ═══ Рядок ═══ */
+				const picked = () => ACCOUNTS.find((a) => a.code === $("r-account").value.trim());
+				/** Поля за рахунком: аналітика, валюта, кількість. have — вибрані значення { код: { id, name } } */
+				function sync(have = {}) {
+					const a = picked();
+					$("r-name").textContent = a ? a.name : "";
+					$("r-qty-box").classList.toggle("d-none", !a || !a.quantity);
+					$("r-cur-box").classList.toggle("d-none", !a || !a.currency);
+					// Документ-підстава в залишках не ведеться
+					$("r-dims").innerHTML = (a ? a.dims.filter((d) => d.code !== "document") : [])
+						.map((d) => `<div class="mb-2"><label class="form-label small mb-1" for="d-${esc(d.code)}">${esc(d.name)}</label><input class="form-control rounded-0" id="d-${esc(d.code)}" data-dim="${esc(d.code)}" data-id="${have[d.code] ? have[d.code].id : ""}" value="${have[d.code] ? esc(`${have[d.code].name} #${have[d.code].id}`) : ""}" list="l-${esc(d.code)}" autocomplete="off" maxlength="300" /><datalist id="l-${esc(d.code)}"></datalist></div>`)
+						.join("");
+				}
+				$("r-account").addEventListener("change", () => sync());
+				let timer = null;
+				$("r-dims").addEventListener("input", (e) => {
+					const i = e.target.closest("[data-dim]");
+					const m = /#(\d+)\s*$/.exec(i.value);
+					i.dataset.id = m ? m[1] : "";
+					if (m) return;
+					clearTimeout(timer);
+					timer = setTimeout(async () => {
+						try {
+							const r = await call("/api/finance/journal/dims/search/", { type: i.dataset.dim, q: i.value.trim().slice(0, 100) });
+							$(i.getAttribute("list")).innerHTML = r.rows.map((x) => `<option value="${esc(x.name)} #${x.id}"></option>`).join("");
+						} catch (err) {}
+					}, 250);
+				});
+				function open(r) {
+					EDIT = r ? r.id : null;
+					$("r-base").textContent = BASE;
+					$("r-account").value = r ? r.account : "";
+					$("r-side").value = r ? r.side : "dt";
+					for (const k of ["amount", "qty", "currency", "amount_cur", "comment"]) $("r-" + k).value = r && r[k] !== null ? r[k] : "";
+					sync(r ? Object.fromEntries(r.dims.map((d) => [d.code, d])) : {});
+					mRow.show();
+				}
+				on("add", () => open(null));
+				$("rows").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-edit], [data-del]");
+					if (!b) return;
+					if (b.dataset.edit) return open(ROWS.find((r) => r.id === Number(b.dataset.edit)));
+					act(b, "<%= i18n.__('opening.row_ask') %>", async () => {
+						await post("rows/delete/", { id: Number(b.dataset.del) });
+						await load();
+					});
+				});
+				$("r-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const a = picked();
+					if (!a) return fail(new Error("<%= i18n.__('opening.no_account') %>"));
+					const v = (k) => $("r-" + k).value.trim();
+					const dims = {};
+					document.querySelectorAll("#r-dims [data-dim]").forEach((i) => i.dataset.id && (dims[i.dataset.dim] = Number(i.dataset.id)));
+					const btn = e.submitter || $("r-form").querySelector("[type=submit]");
+					btn.disabled = true;
+					try {
+						const r = await post("rows/save/", { id: EDIT, account: a.code, side: v("side"), amount: v("amount"), currency: a.currency ? v("currency") : "", amount_cur: a.currency ? v("amount_cur") : "", qty: a.quantity ? v("qty") : "", dims, comment: v("comment") });
+						mRow.hide();
+						notyf.success("<%= i18n.__('opening.saved') %>");
+						// Розділ визначає рахунок: показати рядок там, де він з'явився
+						if (r.section !== TAB) tab(r.section);
+						await load();
+					} catch (err) {
+						fail(err);
+					} finally {
+						btn.disabled = false;
+					}
+				});
+				load();
+			})();
+		</script>
+		<% } %>
+	</body>
+</html>

@@ -1,0 +1,360 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('policies.title') %></title>
+		<%- include('../../partials/head'); %>
+		<style>
+			.pol-versions .list-group-item { cursor: pointer; }
+			.pol-versions .list-group-item.active .text-muted { color: rgba(255, 255, 255, 0.8) !important; }
+			.pol-section textarea { min-height: 5.5rem; }
+			.pol-diff li { margin-bottom: 0.15rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('policies.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('policies.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('policies.help') %></div>
+				<div class="row g-2 align-items-end mb-3">
+					<div class="col-sm-6 col-lg-3">
+						<label class="form-label small mb-1" for="org"><%= i18n.__('policies.f_organization') %></label>
+						<select class="form-select rounded-0" id="org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"<% if (selected === o.id) { %> selected<% } %>><%= o.name_short %></option><% }) %></select>
+					</div>
+					<div class="col-auto"><span class="small" id="current"></span></div>
+					<% if (perm.add) { %><div class="col-auto ms-auto"><button type="button" class="btn btn-primary rounded-0" id="new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('policies.new') %></button></div><% } %>
+				</div>
+				<% if (!organizations.length) { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('policies.no_orgs') %></div>
+				<% } else { %>
+				<div class="row g-3">
+					<div class="col-lg-3">
+						<div class="card rounded-0">
+							<div class="card-header text-bg-primary rounded-0 py-2 fw-semibold"><%= i18n.__('policies.versions') %></div>
+							<div class="list-group list-group-flush rounded-0 pol-versions" id="versions"></div>
+						</div>
+					</div>
+					<div class="col-lg-9">
+						<div id="editor-empty" class="text-muted py-4"><%= i18n.__('policies.choose_version') %></div>
+						<form id="editor" class="d-none" novalidate autocomplete="off">
+							<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+								<h5 class="mb-0" id="ed-title"></h5>
+								<span class="badge rounded-0" id="ed-status"></span>
+								<span class="small text-muted" id="ed-approved"></span>
+							</div>
+							<div class="alert alert-info rounded-0 small py-2 d-none" id="ed-diff"></div>
+							<fieldset id="ed-fields">
+								<div class="row g-2 mb-3">
+									<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="f-date_from"><%= i18n.__('policies.f_date_from') %> *</label><input type="date" class="form-control rounded-0" id="f-date_from" required /></div>
+									<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="f-order_number"><%= i18n.__('policies.f_order_number') %></label><input class="form-control rounded-0" id="f-order_number" maxlength="64" /></div>
+									<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="f-order_date"><%= i18n.__('policies.f_order_date') %></label><input type="date" class="form-control rounded-0" id="f-order_date" /></div>
+									<div class="col-sm-6 col-lg-3">
+										<label class="form-label small mb-1" for="f-responsible"><%= i18n.__('policies.responsible') %></label>
+										<select class="form-select rounded-0" id="f-responsible"><option value=""><%= i18n.__('policies.none') %></option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select>
+									</div>
+									<div class="col-12"><div class="form-text mt-0"><%= i18n.__('policies.h_date_from') %></div></div>
+								</div>
+								<div id="sections"></div>
+								<div class="mb-3"><label class="form-label small mb-1" for="f-note"><%= i18n.__('policies.f_note') %></label><textarea class="form-control rounded-0" id="f-note" rows="2" maxlength="2000"></textarea></div>
+							</fieldset>
+							<div class="d-flex flex-wrap gap-2">
+								<% if (perm.edit) { %><button type="submit" class="btn btn-primary rounded-0 d-none" id="act-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('policies.save') %></button><% } %>
+								<% if (perm.edit) { %><button type="button" class="btn btn-success rounded-0 d-none" id="act-approve"><i class="fa-solid fa-check me-1"></i><%= i18n.__('policies.approve') %></button><% } %>
+								<% if (perm.add) { %><button type="button" class="btn btn-primary rounded-0" id="act-copy"><i class="fa-regular fa-copy me-1"></i><%= i18n.__('policies.copy') %></button><% } %>
+								<a class="btn btn-secondary rounded-0" id="act-print" target="_blank" rel="noopener"><i class="fa-solid fa-print me-1"></i><%= i18n.__('policies.print') %></a>
+								<% if (pdf) { %><a class="btn btn-secondary rounded-0" id="act-pdf"><i class="fa-regular fa-file-pdf me-1"></i>PDF</a><% } %>
+								<% if (perm.delete) { %><button type="button" class="btn btn-warning rounded-0 d-none" id="act-revoke"><%= i18n.__('policies.revoke') %></button><% } %>
+								<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 ms-auto d-none" id="act-delete"><%= i18n.__('policies.delete') %></button><% } %>
+							</div>
+						</form>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const RATE_TYPES = <%- JSON.stringify(rateTypes).replace(/</g, '\\u003c') %>;
+				const STANDARDS = <%- JSON.stringify(standards).replace(/</g, '\\u003c') %>;
+				const L = <%- JSON.stringify(labels).replace(/</g, '\\u003c') %>;
+				const LANG = <%- JSON.stringify(lang) %>;
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const dfmt = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00Z").toLocaleDateString(document.documentElement.lang || undefined, { timeZone: "UTC" }) : "");
+				const tpl = (s, v) => String(s).replace(/\{\{(\w+)\}\}/g, (_, k) => (v[k] === undefined ? "" : v[k]));
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('policies.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				if (!$("org")) return;
+				const org = () => Number($("org").value) || null;
+
+				let state = null; // { schema, provisions, versions, current }
+				let cur = null; // відкрита версія
+
+				/* ─── Назви ─── */
+				const fieldLabel = (sec, f) => (f.country ? (f.names && (f.names[LANG] || f.names.en)) || f.key : L.fields[`${sec}.${f.key}`] || f.key);
+				function optionLabel(sec, f, v) {
+					if (sec === "general" && f.key === "standard") return STANDARDS[v] || v;
+					if (f.country) {
+						const n = f.option_names && f.option_names[v];
+						return n ? n[LANG] || n.en || v : v;
+					}
+					return L.options[`${sec}.${f.key}.${v}`] || v;
+				}
+				function valueText(sec, f, v) {
+					if (f.type === "choice") return optionLabel(sec, f, v);
+					if (f.type === "bool") return v ? "<%= i18n.__('policies.yes') %>" : "<%= i18n.__('policies.no') %>";
+					if (f.type === "rate_type") return v ? (RATE_TYPES.find((t) => t.id === Number(v)) || {}).name || String(v) : "<%= i18n.__('policies.default_rate') %>";
+					if (f.type === "percent") return `${v} %`;
+					return v == null ? "" : String(v);
+				}
+
+				/* ─── Версії ─── */
+				function renderVersions() {
+					const list = state.versions;
+					$("versions").innerHTML = list.length
+						? list
+								.map(
+									(v) => `<a class="list-group-item list-group-item-action${cur && cur.id === v.id ? " active" : ""}" data-id="${v.id}">
+							<div class="d-flex justify-content-between gap-2"><b>${esc(tpl("<%= i18n.__('policies.version') %>", { v: v.version }))}</b><span class="badge rounded-0 ${v.status === "approved" ? "text-bg-success" : "text-bg-secondary"}">${esc(<%- JSON.stringify(i18n.__('policies.status')) %>[v.status])}</span></div>
+							<div class="small text-muted"><%= i18n.__('policies.in_effect') %> ${esc(dfmt(v.date_from))}${state.current.id === v.id ? ` · <b><%= i18n.__('policies.current') %></b>` : ""}</div>
+							${v.order_number ? `<div class="small text-muted">${esc(tpl("<%= i18n.__('policies.order_no') %>", { n: v.order_number }))}${v.order_date ? " · " + esc(dfmt(v.order_date)) : ""}</div>` : ""}</a>`
+								)
+								.join("")
+						: `<div class="list-group-item text-muted small"><%= i18n.__('policies.empty') %></div>`;
+					$("current").innerHTML = state.current.id
+						? `<%= i18n.__('policies.current') %>: <b>${esc(tpl("<%= i18n.__('policies.version') %>", { v: state.current.version }))}</b> · <%= i18n.__('policies.in_effect') %> ${esc(dfmt(state.current.date_from))}`
+						: `<span class="text-muted"><%= i18n.__('policies.defaults') %></span>`;
+				}
+
+				/* ─── Редактор ─── */
+				function fieldHtml(sec, f, v, ro) {
+					const id = `p-${sec}-${f.key}`;
+					const lab = `<label class="form-label small mb-1" for="${id}">${esc(fieldLabel(sec, f))}</label>`;
+					const attrs = `id="${id}" data-sec="${esc(sec)}" data-key="${esc(f.key)}" data-type="${esc(f.type)}"${ro ? " disabled" : ""}`;
+					let input;
+					if (f.type === "choice") input = `<select class="form-select rounded-0" ${attrs}>${f.options.map((o) => `<option value="${esc(o)}"${o === v ? " selected" : ""}>${esc(optionLabel(sec, f, o))}</option>`).join("")}</select>`;
+					else if (f.type === "rate_type") input = `<select class="form-select rounded-0" ${attrs}><option value=""><%= i18n.__('policies.default_rate') %></option>${RATE_TYPES.map((t) => `<option value="${t.id}"${Number(v) === t.id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>`;
+					else if (f.type === "bool") return `<div class="col-sm-6 col-lg-4 d-flex align-items-end" data-wrap="${esc(sec)}.${esc(f.key)}"><div class="form-check form-switch mb-2"><input class="form-check-input rounded-0" type="checkbox" role="switch" ${attrs}${v ? " checked" : ""} /><label class="form-check-label" for="${id}">${esc(fieldLabel(sec, f))}</label></div></div>`;
+					else if (f.type === "percent" || f.type === "number")
+						input = `<div class="input-group"><input type="number" class="form-control rounded-0" step="any"${f.min !== null ? ` min="${f.min}"` : f.type === "percent" ? ' min="0"' : ""}${f.max !== null ? ` max="${f.max}"` : f.type === "percent" ? ' max="100"' : ""} value="${esc(v)}" ${attrs} />${f.type === "percent" ? '<span class="input-group-text rounded-0">%</span>' : ""}</div>`;
+					else input = `<input class="form-control rounded-0" maxlength="1000" value="${esc(v)}" ${attrs} />`;
+					return `<div class="col-sm-6 col-lg-4" data-wrap="${esc(sec)}.${esc(f.key)}">${lab}${input}</div>`;
+				}
+				function provisionHtml(k, text, ro) {
+					return `<div class="col-12"><label class="form-label small mb-1" for="pv-${k}"><%= i18n.__('policies.provision') %></label><textarea class="form-control rounded-0" id="pv-${k}" data-prov="${k}" maxlength="20000"${ro ? " disabled" : ""}>${esc(text || "")}</textarea></div>`;
+				}
+				function renderSections(ro) {
+					const html = [];
+					const inSchema = new Set(state.schema.map((s) => s.key));
+					for (const s of state.schema) {
+						html.push(`<div class="card rounded-0 mb-3 pol-section"><div class="card-header rounded-0 py-2 fw-semibold">${esc(L.sections[s.key] || s.key)}</div><div class="card-body">
+							<div class="form-text mt-0 mb-2">${esc(L.help[s.key] || "")}</div><div class="row g-2">${s.fields.map((f) => fieldHtml(s.key, f, cur.settings[s.key][f.key], ro)).join("")}${provisionHtml(s.key, cur.provisions[s.key], ro)}</div></div></div>`);
+					}
+					const rest = state.provisions.filter((k) => !inSchema.has(k));
+					html.push(`<div class="card rounded-0 mb-3 pol-section"><div class="card-header rounded-0 py-2 fw-semibold"><%= i18n.__('policies.other_provisions') %></div><div class="card-body"><div class="row g-3">
+						${rest.map((k) => `<div class="col-12"><label class="form-label small mb-1 fw-semibold" for="pv-${k}">${esc(L.sections[k] || k)}</label><div class="form-text mt-0 mb-1">${esc(L.help[k] || "")}</div><textarea class="form-control rounded-0" id="pv-${k}" data-prov="${k}" maxlength="20000"${ro ? " disabled" : ""}>${esc(cur.provisions[k] || "")}</textarea></div>`).join("")}
+					</div></div></div>`);
+					$("sections").innerHTML = html.join("");
+					applyWhen();
+				}
+				/** Поля, які мають сенс лише при певному значенні іншого поля (when) */
+				function applyWhen() {
+					for (const s of state.schema)
+						for (const f of s.fields) {
+							if (!f.when) continue;
+							const ok = Object.entries(f.when).every(([k, v]) => {
+								const el = document.querySelector(`[data-sec="${s.key}"][data-key="${k}"]`);
+								return el && el.value === v;
+							});
+							const w = document.querySelector(`[data-wrap="${s.key}.${f.key}"]`);
+							if (w) w.classList.toggle("d-none", !ok);
+						}
+				}
+				function renderDiff(diff) {
+					const box = $("ed-diff");
+					if (!diff) return box.classList.add("d-none");
+					const items = diff.fields.map((d) => {
+						const s = state.schema.find((x) => x.key === d.section);
+						const f = s && s.fields.find((x) => x.key === d.key);
+						return f ? `<li>${esc(L.sections[d.section] || d.section)} → ${esc(fieldLabel(d.section, f))}: ${esc(valueText(d.section, f, d.from))} → <b>${esc(valueText(d.section, f, d.to))}</b></li>` : "";
+					});
+					if (diff.provisions.length) items.push(`<li><%= i18n.__('policies.diff_texts') %>: ${diff.provisions.map((k) => esc(L.sections[k] || k)).join(", ")}</li>`);
+					box.innerHTML = `<div class="fw-semibold">${esc(tpl("<%= i18n.__('policies.diff_title') %>", { v: diff.version }))}</div>${items.length ? `<ul class="mb-0 ps-3 pol-diff">${items.join("")}</ul>` : "<%= i18n.__('policies.diff_none') %>"}`;
+					box.classList.remove("d-none");
+				}
+				function show(d) {
+					cur = d.row;
+					state.schema = d.schema;
+					const ro = cur.status !== "draft" || !PERM.edit;
+					$("editor-empty").classList.add("d-none");
+					$("editor").classList.remove("d-none");
+					$("ed-title").textContent = tpl("<%= i18n.__('policies.version') %>", { v: cur.version });
+					$("ed-status").className = `badge rounded-0 ${cur.status === "approved" ? "text-bg-success" : "text-bg-secondary"}`;
+					$("ed-status").textContent = <%- JSON.stringify(i18n.__('policies.status')) %>[cur.status];
+					$("ed-approved").textContent = cur.status === "approved" ? tpl("<%= i18n.__('policies.approved_info') %>", { user: cur.approver || "—", date: String(cur.date_approved || "").slice(0, 10) }) : "";
+					$("f-date_from").value = cur.date_from || "";
+					$("f-order_number").value = cur.order_number || "";
+					$("f-order_date").value = cur.order_date || "";
+					$("f-responsible").value = cur.id_user_responsible || "";
+					$("f-note").value = cur.note || "";
+					["f-date_from", "f-order_number", "f-order_date", "f-responsible", "f-note"].forEach((i) => ($(i).disabled = ro));
+					renderSections(ro);
+					renderDiff(d.diff);
+					const latestApproved = state.versions.find((v) => v.status === "approved");
+					const tog = (id, on) => $(id) && $(id).classList.toggle("d-none", !on);
+					tog("act-save", cur.status === "draft");
+					tog("act-approve", cur.status === "draft");
+					tog("act-delete", cur.status === "draft");
+					tog("act-revoke", cur.status === "approved" && latestApproved && latestApproved.id === cur.id);
+					$("act-print").href = `/finance/policy/print/?id=${cur.id}`;
+					if ($("act-pdf")) $("act-pdf").href = `/finance/policy/print/?id=${cur.id}&format=pdf`;
+					renderVersions();
+				}
+				async function open(id) {
+					try {
+						show(await post("/api/finance/policy/get/", { id }));
+					} catch (err) {
+						fail(err);
+					}
+				}
+				function collect() {
+					const settings = {};
+					document.querySelectorAll("#sections [data-sec]").forEach((el) => {
+						const sec = el.dataset.sec;
+						settings[sec] = settings[sec] || {};
+						settings[sec][el.dataset.key] = el.dataset.type === "bool" ? el.checked : el.value;
+					});
+					const provisions = {};
+					document.querySelectorAll("#sections [data-prov]").forEach((el) => (provisions[el.dataset.prov] = el.value));
+					return {
+						id: cur.id,
+						date_from: $("f-date_from").value,
+						order_number: $("f-order_number").value.trim(),
+						order_date: $("f-order_date").value,
+						id_user_responsible: Number($("f-responsible").value) || null,
+						note: $("f-note").value.trim(),
+						settings,
+						provisions,
+					};
+				}
+
+				async function load(openId) {
+					if (!org()) return;
+					try {
+						state = await post("/api/finance/policy/state/", { id_organization: org() });
+						cur = null;
+						renderVersions();
+						const pick = openId || (state.current.id ? state.current.id : state.versions[0] && state.versions[0].id);
+						if (pick) await open(pick);
+						else {
+							$("editor").classList.add("d-none");
+							$("editor-empty").classList.remove("d-none");
+						}
+					} catch (err) {
+						fail(err);
+					}
+				}
+
+				$("org").addEventListener("change", () => load());
+				$("versions").addEventListener("click", (e) => {
+					const a = e.target.closest("[data-id]");
+					if (a) open(Number(a.dataset.id));
+				});
+				document.addEventListener("change", (e) => {
+					if (e.target.closest("#sections [data-sec]")) applyWhen();
+				});
+				async function create(from) {
+					const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+					const date = await gcDialog.prompt("<%= i18n.__('policies.new_date') %>", tomorrow, { type: "date" });
+					if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+					try {
+						const r = await post("/api/finance/policy/save/", { id_organization: org(), date_from: date, from: from || null });
+						notyf.success("<%= i18n.__('policies.created') %>");
+						load(r.id);
+					} catch (err) {
+						fail(err);
+					}
+				}
+				if ($("new")) $("new").addEventListener("click", () => create(null));
+				if ($("act-copy")) $("act-copy").addEventListener("click", () => cur && create(cur.id));
+				$("editor").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!cur || cur.status !== "draft") return;
+					if (!$("editor").checkValidity()) return $("editor").reportValidity();
+					try {
+						await post("/api/finance/policy/save/", collect());
+						notyf.success("<%= i18n.__('policies.saved') %>");
+						load(cur.id);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("act-approve"))
+					$("act-approve").addEventListener("click", async () => {
+						if (!cur || !(await gcDialog.confirm(tpl("<%= i18n.__('policies.confirm_approve') %>", { date: dfmt($("f-date_from").value) })))) return;
+						try {
+							await post("/api/finance/policy/save/", collect());
+							const r = await post("/api/finance/policy/approve/", { id: cur.id });
+							notyf.success(r.requeued ? tpl("<%= i18n.__('policies.requeued') %>", { n: r.requeued }) : "<%= i18n.__('policies.approved') %>");
+							load(cur.id);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("act-revoke"))
+					$("act-revoke").addEventListener("click", async () => {
+						if (!cur || !(await gcDialog.confirm("<%= i18n.__('policies.confirm_revoke') %>", { danger: true }))) return;
+						try {
+							const r = await post("/api/finance/policy/revoke/", { id: cur.id });
+							notyf.success(r.requeued ? tpl("<%= i18n.__('policies.requeued') %>", { n: r.requeued }) : "<%= i18n.__('policies.revoked') %>");
+							load(cur.id);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("act-delete"))
+					$("act-delete").addEventListener("click", async () => {
+						if (!cur || !(await gcDialog.confirm("<%= i18n.__('policies.confirm_delete') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/policy/delete/", { id: cur.id });
+							notyf.success("<%= i18n.__('policies.deleted') %>");
+							load();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				load();
+			})();
+		</script>
+	</body>
+</html>

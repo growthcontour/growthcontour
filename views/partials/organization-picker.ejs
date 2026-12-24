@@ -1,0 +1,42 @@
+<%#
+  Організація запису (замовлення, угода): назва або вибір, якщо організацій кілька і є право змінювати.
+  include('…/partials/organization-picker', { orgPicker: { options, current, url, canEdit } })
+  Показується лише коли організацій більше однієї. options — controllers/organizations/organizations.options(); url — POST { id_organization }.
+%>
+<% const _op = locals.orgPicker || {}; const _opts = _op.options || []; %>
+<% if (_opts.length > 1) { %>
+<% const _cur = _opts.find(function (o) { return Number(o.id) === Number(_op.current); }); %>
+<div class="org-picker small mt-1">
+	<span class="text-secondary"><%= i18n.__('organizations.record_label') %>:</span>
+	<% if (_op.canEdit) { %>
+	<select class="form-select form-select-sm rounded-0 d-inline-block w-auto ms-1" data-org-picker="<%= _op.url %>" aria-label="<%= i18n.__('organizations.record_label') %>">
+		<% _opts.forEach(function (o) { %><option value="<%= o.id %>"<%= Number(o.id) === Number(_op.current) ? ' selected' : '' %>><%= o.name_short %><%= o.code ? ' (' + o.code + ')' : '' %></option><% }) %>
+	</select>
+	<% } else { %>
+	<b><%= _cur ? _cur.name_short : '—' %></b>
+	<% } %>
+</div>
+<% if (_op.canEdit) { %>
+<script>
+	(function () {
+		if (window.__orgPicker) return;
+		window.__orgPicker = true;
+		document.addEventListener("change", async function (e) {
+			const sel = e.target.closest("[data-org-picker]");
+			if (!sel) return;
+			const prev = sel.dataset.prev || sel.querySelector("option[selected]")?.value;
+			try {
+				const r = await fetch(sel.dataset.orgPicker, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ id_organization: Number(sel.value) }) });
+				const d = await r.json().catch(function () { return {}; });
+				if (!r.ok || d.ok === false) throw new Error(d.error || d.message || <%- JSON.stringify(i18n.__('organizations.e.server')) %>);
+				sel.dataset.prev = sel.value;
+				if (window.notyf) notyf.success(<%- JSON.stringify(i18n.__('organizations.record_saved')) %>);
+			} catch (err) {
+				if (prev) sel.value = prev;
+				gcDialog.alert(err.message);
+			}
+		});
+	})();
+</script>
+<% } %>
+<% } %>

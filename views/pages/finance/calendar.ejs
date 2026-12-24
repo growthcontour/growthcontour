@@ -1,0 +1,598 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('calendar.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#cal-table .tabulator-cell:has(> .cell) { cursor: pointer; }
+			#cal-table .tabulator-cell:has(> .cell):hover { background: var(--bs-light); }
+			#cal-table .tabulator-cell:has(> .sel) { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+			#cal-table .tabulator-row.sub .tabulator-cell:first-child { padding-left: 1.5rem; }
+			#cal-table .tabulator-cell:has(> .gap) { background: rgba(var(--bs-danger-rgb), 0.12); }
+			#cal-table .tabulator-col, #cal-table .tabulator-cell { white-space: nowrap; }
+			.every-input { max-width: 5rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('calendar.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('calendar.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<% if (perm.add) { %><button type="button" class="btn btn-primary rounded-0" id="plan-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('calendar.plan_new') %></button><% } %>
+				<% if (perm.budgets) { %><a href="/finance/budgets/" class="btn btn-primary rounded-0"><i class="fa-solid fa-table me-1"></i><%= i18n.__('budgets.title') %></a><% } %>
+				<% if (perm.edit) { %><button type="button" class="btn btn-primary rounded-0" id="settings-open" aria-label="<%= i18n.__('calendar.settings') %>" title="<%= i18n.__('calendar.settings') %>"><i class="fa-solid fa-gear"></i></button><% } %>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+
+				<div class="alert alert-danger rounded-0 d-none" id="gap-alert"></div>
+				<div class="small text-muted mb-2" id="summary"></div>
+
+				<div class="card border-primary rounded-0 mb-2">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('calendar.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<% if (organizations.length > 1) { %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-org"><%= i18n.__('calendar.f.organization') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-org">
+										<option value=""><%= i18n.__('calendar.all') %></option>
+										<% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %>
+									</select>
+								</div>
+								<% } %>
+								<div class="col-6 col-sm-3 col-lg-1">
+									<label class="form-label small mb-1" for="f-cur"><%= i18n.__('calendar.f.currency') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-cur">
+										<% currencies.forEach((c) => { %><option value="<%= c %>"<% if (c === base) { %> selected<% } %>><%= c %></option><% }) %>
+									</select>
+								</div>
+								<div class="col-6 col-sm-3 col-lg-1">
+									<label class="form-label small mb-1" for="f-step"><%= i18n.__('calendar.f.step') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-step">
+										<option value="day"><%= i18n.__('calendar.step.day') %></option>
+										<option value="week" selected><%= i18n.__('calendar.step.week') %></option>
+										<option value="month"><%= i18n.__('calendar.step.month') %></option>
+									</select>
+								</div>
+								<div class="col-6 col-sm-3 col-lg-1">
+									<label class="form-label small mb-1" for="f-periods"><%= i18n.__('calendar.f.periods') %></label>
+									<input type="number" class="form-control form-control-sm rounded-0" id="f-periods" min="1" max="92" value="13" />
+								</div>
+								<div class="col-auto">
+									<div class="small mb-1"><%= i18n.__('calendar.f.sources') %></div>
+									<% ['settlements', 'contracts', 'plans', 'taxes'].forEach((s) => { %>
+									<div class="form-check form-check-inline">
+										<input class="form-check-input rounded-0" type="checkbox" id="f-src-<%= s %>" value="<%= s %>" data-src<% if (settings.sources.includes(s)) { %> checked<% } %> />
+										<label class="form-check-label small" for="f-src-<%= s %>"><%= i18n.__('calendar.src.' + s) %></label>
+									</div>
+									<% }) %>
+									<div class="form-check form-check-inline">
+										<input class="form-check-input rounded-0" type="checkbox" id="f-overdue"<% if (settings.overdue) { %> checked<% } %> />
+										<label class="form-check-label small" for="f-overdue"><%= i18n.__('calendar.f.overdue') %></label>
+									</div>
+								</div>
+								<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('calendar.show') %></button></div>
+							</form>
+						</div>
+					</div>
+					<div class="table-responsive">
+						<table class="table table-sm align-middle mb-0" id="cal-table">
+							<thead id="cal-head"></thead>
+							<tbody id="cal-body"><tr><td class="text-muted"><%= i18n.__('calendar.loading') %></td></tr></tbody>
+						</table>
+					</div>
+				</div>
+				<div class="form-text mt-0 mb-3"><%= i18n.__('calendar.help') %></div>
+
+				<div class="bg-white border p-2 mb-4 d-none" id="detail">
+					<div class="d-flex justify-content-between align-items-center mb-2">
+						<b id="detail-title"></b>
+						<button type="button" class="btn-close" id="detail-close" aria-label="<%= i18n.__('calendar.close') %>"></button>
+					</div>
+					<div id="detail-body"></div>
+				</div>
+
+				<div class="form-check mb-2">
+					<input class="form-check-input rounded-0" type="checkbox" id="p-all" />
+					<label class="form-check-label small" for="p-all"><%= i18n.__('calendar.show_inactive') %></label>
+				</div>
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('calendar.plans') %></span></div>
+					<div id="p-body"></div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Плановий платіж -->
+		<div class="modal fade" id="plan-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="plan-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="plan-title"><%= i18n.__('calendar.plan_new') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('calendar.close') %>"></button>
+					</div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-6">
+							<label class="form-label small mb-1" for="pl-org"><%= i18n.__('calendar.f.organization') %></label>
+							<select class="form-select rounded-0" id="pl-org" required>
+								<% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label small mb-1" for="pl-dir"><%= i18n.__('calendar.f.direction') %></label>
+							<select class="form-select rounded-0" id="pl-dir">
+								<option value="out"><%= i18n.__('calendar.dir.out') %></option>
+								<option value="in"><%= i18n.__('calendar.dir.in') %></option>
+							</select>
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label small mb-1" for="pl-item"><%= i18n.__('calendar.f.item') %></label>
+							<select class="form-select rounded-0" id="pl-item"></select>
+						</div>
+						<div class="col-8 col-sm-4">
+							<label class="form-label small mb-1" for="pl-amount"><%= i18n.__('calendar.f.amount') %></label>
+							<input type="text" inputmode="decimal" class="form-control rounded-0" id="pl-amount" required pattern="^\s*\d+([.,]\d+)?\s*$" />
+						</div>
+						<div class="col-4 col-sm-2">
+							<label class="form-label small mb-1" for="pl-cur"><%= i18n.__('calendar.f.currency') %></label>
+							<select class="form-select rounded-0" id="pl-cur">
+								<% currencies.forEach((c) => { %><option value="<%= c %>"><%= c %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-sm-4">
+							<label class="form-label small mb-1" for="pl-start"><%= i18n.__('calendar.f.date_start') %></label>
+							<input type="date" class="form-control rounded-0" id="pl-start" required />
+						</div>
+						<div class="col-sm-4">
+							<label class="form-label small mb-1" for="pl-repeat"><%= i18n.__('calendar.f.repeat') %></label>
+							<div class="input-group">
+								<select class="form-select rounded-0" id="pl-repeat">
+									<% ['none', 'week', 'month', 'quarter', 'year'].forEach((r) => { %><option value="<%= r %>"><%= i18n.__('calendar.repeat.' + r) %></option><% }) %>
+								</select>
+								<input type="number" class="form-control rounded-0 every-input" id="pl-every" min="1" max="99" value="1" aria-label="<%= i18n.__('calendar.f.every') %>" title="<%= i18n.__('calendar.f.every') %>" />
+							</div>
+						</div>
+						<div class="col-sm-4">
+							<label class="form-label small mb-1" for="pl-end"><%= i18n.__('calendar.f.date_end') %></label>
+							<input type="date" class="form-control rounded-0" id="pl-end" />
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label small mb-1" for="pl-cp"><%= i18n.__('calendar.f.counterparty') %></label>
+							<input type="text" class="form-control rounded-0" id="pl-cp" maxlength="255" />
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label small mb-1" for="pl-acc"><%= i18n.__('calendar.f.account') %></label>
+							<select class="form-select rounded-0" id="pl-acc"></select>
+						</div>
+						<div class="col-12">
+							<label class="form-label small mb-1" for="pl-desc"><%= i18n.__('calendar.f.description') %></label>
+							<input type="text" class="form-control rounded-0" id="pl-desc" maxlength="500" />
+						</div>
+						<div class="col-12">
+							<div class="form-check">
+								<input class="form-check-input rounded-0" type="checkbox" id="pl-active" checked />
+								<label class="form-check-label" for="pl-active"><%= i18n.__('calendar.f.active') %></label>
+							</div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="plan-delete"><%= i18n.__('calendar.delete') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('calendar.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('calendar.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Провести плановий платіж -->
+		<div class="modal fade" id="post-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="post-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title"><%= i18n.__('calendar.post') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('calendar.close') %>"></button>
+					</div>
+					<div class="modal-body row g-2">
+						<div class="col-12 small text-muted" id="post-info"></div>
+						<div class="col-12">
+							<label class="form-label small mb-1" for="po-acc"><%= i18n.__('calendar.f.account') %></label>
+							<select class="form-select rounded-0" id="po-acc" required></select>
+						</div>
+						<div class="col-6">
+							<label class="form-label small mb-1" for="po-date"><%= i18n.__('calendar.f.op_date') %></label>
+							<input type="date" class="form-control rounded-0" id="po-date" required />
+						</div>
+						<div class="col-6">
+							<label class="form-label small mb-1" for="po-amount"><%= i18n.__('calendar.f.amount') %></label>
+							<input type="text" inputmode="decimal" class="form-control rounded-0" id="po-amount" required pattern="^\s*\d+([.,]\d+)?\s*$" />
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('calendar.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('calendar.post') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Налаштування -->
+		<div class="modal fade" id="settings-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="settings-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title"><%= i18n.__('calendar.settings') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('calendar.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<label class="form-label small mb-1" for="st-min"><%= i18n.__('calendar.f.min_balance') %> <span id="st-cur"></span></label>
+						<input type="text" inputmode="decimal" class="form-control rounded-0" id="st-min" pattern="^\s*-?\d*([.,]\d+)?\s*$" />
+						<div class="form-text"><%= i18n.__('calendar.min_balance_help') %></div>
+						<div class="form-text"><%= i18n.__('calendar.settings_help') %></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('calendar.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('calendar.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const ACCOUNTS = <%- JSON.stringify(accounts).replace(/</g, '\\u003c') %>;
+				const ITEMS = <%- JSON.stringify(items).replace(/</g, '\\u003c') %>;
+				const ORGS = <%- JSON.stringify(organizations.map((o) => ({ id: o.id, currency: o.base_currency }))).replace(/</g, '\\u003c') %>;
+				const SETTINGS = <%- JSON.stringify(settings).replace(/</g, '\\u003c') %>;
+				const TODAY = "<%= today %>";
+				const $ = (id) => document.getElementById(id);
+				const calBodyGrid = gcGrid("cal-body", { frozen: true });
+				const detailBodyTable = new Tabulator("#detail-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('calendar.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('calendar.f.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('calendar.f.source') %>", field: "source", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('calendar.f.counterparty') %>", field: "counterparty", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('calendar.f.note') %>", field: "note", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('calendar.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const pBodyTable = new Tabulator("#p-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('calendar.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('calendar.f.next') %>", field: "next", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('calendar.f.direction') %>", field: "direction", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('calendar.f.counterparty') %> / <%= i18n.__('calendar.f.item') %>", field: "counterparty", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('calendar.f.repeat') %>", field: "repeat", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('calendar.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v) => {
+					if (v === null || v === undefined || v === "") return "";
+					const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+				};
+				const dfmt = (d, opt) => new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", ...(opt || { day: "2-digit", month: "2-digit" }) });
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				const num = (id) => $(id).value.trim().replace(",", ".");
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('calendar.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const orgVal = () => ($("f-org") ? $("f-org").value : "");
+				const maxOf = { day: 92, week: 26, month: 24 };
+				const defOf = { day: 31, week: 13, month: 6 };
+
+				/* ═══ Календар ═══ */
+				let DATA = null;
+				let SEL = null;
+				function colLabel(c, i) {
+					if (i === 0) return "<%= i18n.__('calendar.overdue') %>";
+					if (DATA.step === "day") return dfmt(c.from, { weekday: "short", day: "2-digit", month: "2-digit" });
+					if (DATA.step === "month") return dfmt(c.from, { month: "short", year: "numeric" });
+					return dfmt(c.from) + "–" + dfmt(c.to);
+				}
+				function render() {
+					const d = DATA;
+					const cols = d.columns;
+					const showOver = d.overdue;
+					const idx = cols.map((c, i) => i).filter((i) => i > 0 || showOver);
+					calBodyGrid.head(`<tr><th><%= i18n.__('calendar.f.item') %></th>${idx.map((i) => `<th class="text-end${i === 0 ? " text-danger" : ""}">${esc(colLabel(cols[i], i))}</th>`).join("")}</tr>`);
+					const line = (label, vals, cls, attrs) =>
+						`<tr class="${cls || ""}"><td>${label}</td>${idx.map((i) => `<td class="text-end font-monospace${attrs ? " cell" : ""}" ${attrs ? attrs(i) : ""}>${Number(vals[i]) ? esc(fmt(vals[i])) : ""}</td>`).join("")}</tr>`;
+					let h = line(`<b><%= i18n.__('calendar.row.opening') %></b>`, cols.map((c) => c.opening), "table-light");
+					for (const dir of ["in", "out"]) {
+						h += line(`<b>${esc(dir === "in" ? "<%= i18n.__('calendar.row.in') %>" : "<%= i18n.__('calendar.row.out') %>")}</b>`, cols.map((c) => c[dir]), dir === "in" ? "text-success" : "text-danger", (i) => `data-col="${i}" data-dir="${dir}"`);
+						for (const r of d.rows[dir]) h += line(esc(r.name), r.values, "sub", (i) => `data-col="${i}" data-dir="${dir}" data-item="${r.id_item || 0}"`);
+					}
+					h += line(`<b><%= i18n.__('calendar.row.net') %></b>`, cols.map((c) => c.net), "");
+					h += `<tr class="table-light"><td><b><%= i18n.__('calendar.row.closing') %></b></td>${idx
+						.map((i) => `<td class="text-end font-monospace fw-bold${cols[i].gap ? " gap text-danger" : ""}">${esc(fmt(cols[i].closing))}</td>`)
+						.join("")}</tr>`;
+					calBodyGrid.set(h);
+					$("summary").textContent = tpl("<%= i18n.__('calendar.summary') %>", { amount: fmt(d.opening) + " " + d.currency, accounts: d.accounts.length, min: fmt(d.min_balance) + " " + d.currency });
+					$("summary").title = d.accounts.map((a) => `${a.name}: ${fmt(a.balance)}`).join("\n");
+					if (d.first_gap) {
+						$("gap-alert").textContent = tpl("<%= i18n.__('calendar.gap') %>", { date: dfmt(d.first_gap.from, { day: "2-digit", month: "2-digit", year: "numeric" }), amount: fmt(d.first_gap.closing) + " " + d.currency });
+						$("gap-alert").classList.remove("d-none");
+					} else $("gap-alert").classList.add("d-none");
+					if (SEL) showDetail(SEL);
+				}
+				async function load() {
+					const step = $("f-step").value;
+					$("f-periods").max = maxOf[step];
+					DATA = await post("/api/finance/calendar/forecast/", {
+						id_organization: orgVal() || null,
+						currency: $("f-cur").value,
+						step,
+						periods: Math.min(maxOf[step], Number($("f-periods").value) || defOf[step]),
+						sources: [...document.querySelectorAll("[data-src]")].filter((x) => x.checked).map((x) => x.value),
+						overdue: $("f-overdue").checked,
+					});
+					render();
+				}
+				function showDetail(sel) {
+					SEL = sel;
+					document.querySelectorAll("#cal-table .sel").forEach((x) => x.classList.remove("sel"));
+					const td = document.querySelector(`#cal-table [data-col="${sel.col}"][data-dir="${sel.dir}"]${sel.item !== undefined ? `[data-item="${sel.item}"]` : ":not([data-item])"}`);
+					if (td) td.classList.add("sel");
+					const list = DATA.entries.filter((e) => e.col === sel.col && e.direction === sel.dir && (sel.item === undefined || (e.id_item || 0) === sel.item));
+					$("detail-title").textContent = `${<%- JSON.stringify(i18n.__('calendar.dir')) %>[sel.dir]} · ${colLabel(DATA.columns[sel.col], sel.col)}`;
+					detailBodyTable.setData(
+						list.map((e) => ({
+							date: `<div class="text-nowrap${e.date < TODAY ? " text-danger" : ""}">${esc(dfmt(e.date, { day: "2-digit", month: "2-digit", year: "numeric" }))}</div>`,
+							source: `<span class="badge text-bg-light border rounded-0">${esc(<%- JSON.stringify(i18n.__('calendar.src')) %>[e.source])}</span>`,
+							counterparty: e.url ? `<a href="${esc(e.url)}">${esc(e.title)}</a>` : esc(e.title),
+							note: esc(e.note || ""),
+							amount: esc(fmt(e.amount)),
+							actions: `${
+							e.plan && PERM.edit
+								? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-post="${e.plan}" data-date="${e.date}" data-amount="${esc(e.amount)}"><%= i18n.__('calendar.post') %></button>
+							   <button type="button" class="btn btn-sm btn-secondary rounded-0" data-skip="${e.plan}" data-date="${e.date}"><%= i18n.__('calendar.skip') %></button>`
+								: ""
+						}`,
+						}))
+					);
+					$("detail").classList.remove("d-none");
+				}
+				$("cal-body").addEventListener("click", (e) => {
+					const td = e.target.closest(".cell");
+					if (!td) return;
+					showDetail({ col: Number(td.dataset.col), dir: td.dataset.dir, item: td.dataset.item !== undefined ? Number(td.dataset.item) : undefined });
+				});
+				$("detail-close").addEventListener("click", () => {
+					SEL = null;
+					$("detail").classList.add("d-none");
+					document.querySelectorAll("#cal-table .sel").forEach((x) => x.classList.remove("sel"));
+				});
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					load().catch(fail);
+				});
+				$("f-step").addEventListener("change", () => {
+					$("f-periods").value = defOf[$("f-step").value];
+					load().catch(fail);
+				});
+				["f-cur", "f-org"].forEach((id) => $(id) && $(id).addEventListener("change", () => Promise.all([load(), loadPlans()]).catch(fail)));
+
+				/* ═══ Проведення / пропуск повтору ═══ */
+				const postModal = new bootstrap.Modal($("post-modal"));
+				let POST = null;
+				const accOptions = (idOrg, cur, sel) => {
+					const list = ACCOUNTS.filter((a) => (!idOrg || a.id_organization === Number(idOrg)) && a.currency === cur);
+					return list.map((a) => `<option value="${a.id}"${a.id === sel ? " selected" : ""}>${esc(a.name)}</option>`).join("");
+				};
+				$("detail-body").addEventListener("click", async (e) => {
+					const pb = e.target.closest("[data-post]");
+					const sb = e.target.closest("[data-skip]");
+					if (pb) {
+						const plan = PLANS.find((p) => p.id === Number(pb.dataset.post)) || {};
+						POST = { id: Number(pb.dataset.post), due_date: pb.dataset.date };
+						$("post-info").textContent = [dfmt(pb.dataset.date, { day: "2-digit", month: "2-digit", year: "numeric" }), <%- JSON.stringify(i18n.__('calendar.dir')) %>[plan.direction], plan.party || plan.counterparty || plan.item || "", plan.description || ""].filter(Boolean).join(" · ");
+						$("po-acc").innerHTML = accOptions(plan.id_organization, plan.currency, plan.id_account) || `<option value=""><%= i18n.__('calendar.no_account') %></option>`;
+						$("po-date").value = TODAY;
+						$("po-amount").value = pb.dataset.amount;
+						postModal.show();
+					}
+					if (sb) {
+						if (!(await gcDialog.confirm("<%= i18n.__('calendar.skip_confirm') %>"))) return;
+						try {
+							await post("/api/finance/calendar/plans/complete/", { id: Number(sb.dataset.skip), due_date: sb.dataset.date, mode: "skip" });
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							Promise.all([load(), loadPlans()]).catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					}
+				});
+				$("post-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("post-form").checkValidity() || !$("po-acc").value) return $("post-form").reportValidity();
+					try {
+						const r = await post("/api/finance/calendar/plans/complete/", { ...POST, mode: "post", id_account: Number($("po-acc").value), op_date: $("po-date").value, amount: num("po-amount") });
+						postModal.hide();
+						notyf.success(tpl("<%= i18n.__('calendar.posted') %>", { number: r.number || "" }));
+						Promise.all([load(), loadPlans()]).catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Планові платежі ═══ */
+				let PLANS = [];
+				async function loadPlans() {
+					PLANS = (await post("/api/finance/calendar/plans/", { id_organization: orgVal() || null, all: $("p-all").checked })).rows;
+					pBodyTable.setData(
+						PLANS.map((p) => ({
+							_attr: { class: p.active ? "" : "text-muted" },
+							next: `<div class="text-nowrap${p.next_overdue ? " text-danger" : ""}">${p.next ? esc(dfmt(p.next, { day: "2-digit", month: "2-digit", year: "numeric" })) : "—"}${p.active ? "" : ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('calendar.inactive') %></span>`}</div>`,
+							direction: `<span class="badge rounded-0 text-bg-${p.direction === "in" ? "success" : "danger"}">${esc(<%- JSON.stringify(i18n.__('calendar.dir')) %>[p.direction])}</span>`,
+							counterparty: `${esc(p.party || p.counterparty || "")}<div class="small text-muted">${esc(p.item || "<%= i18n.__('calendar.no_item') %>")}${p.description ? " · " + esc(p.description) : ""}${ORGS.length > 1 ? " · " + esc(p.organization) : ""}</div>`,
+							repeat: `${esc(<%- JSON.stringify(i18n.__('calendar.repeat')) %>[p.repeat_kind])}${p.repeat_kind !== "none" && p.repeat_every > 1 ? ` × ${p.repeat_every}` : ""}${p.date_end ? ` · <%= i18n.__('calendar.until') %> ${esc(dfmt(p.date_end, { day: "2-digit", month: "2-digit", year: "numeric" }))}` : ""}`,
+							amount: `${esc(fmt(p.amount))} ${esc(p.currency)}`,
+							actions: PERM.add ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-edit="${p.id}" aria-label="<%= i18n.__('calendar.edit') %>"><i class="fa-solid fa-pen"></i></button>` : "",
+						}))
+					);
+				}
+				$("p-all").addEventListener("change", () => loadPlans().catch(fail));
+
+				const planModal = new bootstrap.Modal($("plan-modal"));
+				let EDIT = null;
+				function fillItems(sel) {
+					const dir = $("pl-dir").value;
+					$("pl-item").innerHTML = `<option value=""><%= i18n.__('calendar.no_item') %></option>` + ITEMS.filter((i) => i.direction === "both" || i.direction === dir).map((i) => `<option value="${i.id}"${i.id === sel ? " selected" : ""}>${esc(i.name)}</option>`).join("");
+				}
+				function fillAccounts(sel) {
+					$("pl-acc").innerHTML = `<option value="">—</option>` + accOptions($("pl-org").value, $("pl-cur").value, sel);
+				}
+				function syncRepeat() {
+					const none = $("pl-repeat").value === "none";
+					$("pl-every").disabled = none;
+					$("pl-end").disabled = none;
+				}
+				function openPlan(p) {
+					EDIT = p ? p.id : null;
+					$("plan-title").textContent = p ? "<%= i18n.__('calendar.plan_edit') %>" : "<%= i18n.__('calendar.plan_new') %>";
+					$("pl-org").value = p ? p.id_organization : orgVal() || (ORGS[0] && ORGS[0].id) || "";
+					$("pl-dir").value = p ? p.direction : "out";
+					$("pl-cur").value = p ? p.currency : $("f-cur").value;
+					fillItems(p ? p.id_cashflow_item : null);
+					fillAccounts(p ? p.id_account : null);
+					$("pl-amount").value = p ? p.amount : "";
+					$("pl-start").value = p ? p.date_start : TODAY;
+					$("pl-repeat").value = p ? p.repeat_kind : "none";
+					$("pl-every").value = p ? p.repeat_every : 1;
+					$("pl-end").value = p && p.date_end ? p.date_end : "";
+					$("pl-cp").value = p ? p.counterparty || "" : "";
+					$("pl-desc").value = p ? p.description || "" : "";
+					$("pl-active").checked = p ? p.active : true;
+					$("plan-delete").classList.toggle("d-none", !(p && PERM.delete));
+					syncRepeat();
+					planModal.show();
+				}
+				$("pl-dir").addEventListener("change", () => fillItems(Number($("pl-item").value) || null));
+				["pl-org", "pl-cur"].forEach((id) => $(id).addEventListener("change", () => fillAccounts(Number($("pl-acc").value) || null)));
+				$("pl-repeat").addEventListener("change", syncRepeat);
+				if ($("plan-new")) $("plan-new").addEventListener("click", () => openPlan(null));
+				$("p-body").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-edit]");
+					if (b) openPlan(PLANS.find((p) => p.id === Number(b.dataset.edit)));
+				});
+				$("plan-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("plan-form").checkValidity()) return $("plan-form").reportValidity();
+					try {
+						await post("/api/finance/calendar/plans/save/", {
+							id: EDIT,
+							id_organization: Number($("pl-org").value),
+							direction: $("pl-dir").value,
+							id_cashflow_item: Number($("pl-item").value) || null,
+							id_account: Number($("pl-acc").value) || null,
+							amount: num("pl-amount"),
+							currency: $("pl-cur").value,
+							date_start: $("pl-start").value,
+							repeat_kind: $("pl-repeat").value,
+							repeat_every: Number($("pl-every").value) || 1,
+							date_end: $("pl-repeat").value === "none" ? null : $("pl-end").value || null,
+							counterparty: $("pl-cp").value,
+							description: $("pl-desc").value,
+							active: $("pl-active").checked,
+						});
+						planModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						Promise.all([load(), loadPlans()]).catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("plan-delete").addEventListener("click", async () => {
+					if (!EDIT || !(await gcDialog.confirm("<%= i18n.__('calendar.delete_confirm') %>", { danger: true }))) return;
+					try {
+						await post("/api/finance/calendar/plans/delete/", { id: EDIT });
+						planModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						Promise.all([load(), loadPlans()]).catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Налаштування ═══ */
+				if ($("settings-open")) {
+					const settingsModal = new bootstrap.Modal($("settings-modal"));
+					$("settings-open").addEventListener("click", () => {
+						const cur = $("f-cur").value;
+						$("st-cur").textContent = cur;
+						$("st-min").value = SETTINGS.min_balance[cur] || "";
+						settingsModal.show();
+					});
+					$("settings-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("settings-form").checkValidity()) return $("settings-form").reportValidity();
+						try {
+							const cur = $("f-cur").value;
+							const r = await post("/api/finance/calendar/settings/save/", {
+								currency: cur,
+								min_balance: num("st-min") || null,
+								overdue: $("f-overdue").checked,
+								sources: [...document.querySelectorAll("[data-src]")].filter((x) => x.checked).map((x) => x.value),
+							});
+							Object.assign(SETTINGS, r.settings);
+							settingsModal.hide();
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				Promise.all([load(), loadPlans()]).catch(fail);
+			})();
+		</script>
+	</body>
+</html>

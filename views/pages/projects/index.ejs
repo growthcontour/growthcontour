@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('projects.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('projects.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/" aria-label="<%= i18n.__('projects.home') %>"><i class="fas fa-home"></i></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('projects.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="container-fluid mt-3 mb-4">
+			<div class="card border-primary rounded-0">
+				<div class="card-header text-bg-primary rounded-0 d-flex flex-wrap gap-2 align-items-center">
+					<label class="visually-hidden" for="f-status"><%= i18n.__('projects.status') %></label>
+					<select class="form-select form-select-sm rounded-0 w-auto" id="f-status">
+						<option value="open"><%= i18n.__('projects.open_projects') %></option>
+						<option value=""><%= i18n.__('projects.all_statuses') %></option>
+						<% statuses.forEach(function (s) { %><option value="<%= s %>"><%= i18n.__('projects.st.' + s) %></option><% }) %>
+					</select>
+					<label class="visually-hidden" for="f-q"><%= i18n.__('projects.search') %></label>
+					<input type="search" class="form-control form-control-sm rounded-0 w-auto" id="f-q" placeholder="<%= i18n.__('projects.search') %>" style="min-width: 240px" />
+					<div class="form-check form-check-inline mb-0"><input class="form-check-input rounded-0" type="checkbox" id="f-mine" /><label class="form-check-label" for="f-mine"><%= i18n.__('projects.mine') %></label></div>
+					<% if (canAdd) { %><button type="button" class="btn btn-light btn-sm rounded-0 ms-auto" data-bs-toggle="modal" data-bs-target="#m-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.new') %></button><% } %>
+				</div>
+				<div class="table-responsive">
+					<table class="table table-sm table-hover align-middle mb-0">
+						<thead>
+							<tr>
+								<th scope="col"><%= i18n.__('projects.code') %></th>
+								<th scope="col"><%= i18n.__('projects.name') %></th>
+								<th scope="col"><%= i18n.__('projects.status') %></th>
+								<th scope="col"><%= i18n.__('projects.owner') %></th>
+								<th scope="col"><%= i18n.__('projects.client') %></th>
+								<th scope="col" style="min-width: 160px"><%= i18n.__('projects.progress') %></th>
+								<th scope="col"><%= i18n.__('projects.dates') %></th>
+							</tr>
+						</thead>
+						<tbody id="t-body"></tbody>
+					</table>
+				</div>
+				<div class="card-body text-center d-none" id="t-more-box"><button type="button" class="btn btn-sm btn-primary rounded-0" id="t-more"><%= i18n.__('projects.more') %></button></div>
+			</div>
+		</main>
+
+		<% if (canAdd) { %>
+		<div class="modal fade" id="m-new" tabindex="-1" aria-labelledby="m-new-title" aria-hidden="true">
+			<div class="modal-dialog modal-lg">
+				<form class="modal-content rounded-0" id="f-new">
+					<div class="modal-header text-bg-primary rounded-0">
+						<h2 class="modal-title h5" id="m-new-title"><%= i18n.__('projects.new') %></h2>
+						<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="<%= i18n.__('projects.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-2 mb-2">
+							<div class="col-md-8"><label class="form-label small" for="n-name"><%= i18n.__('projects.name') %></label><input class="form-control rounded-0" id="n-name" maxlength="255" required /></div>
+							<div class="col-md-2"><label class="form-label small" for="n-code"><%= i18n.__('projects.code') %></label><input class="form-control rounded-0 text-uppercase" id="n-code" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" placeholder="<%= i18n.__('projects.code_auto') %>" /></div>
+							<div class="col-md-2"><label class="form-label small" for="n-color"><%= i18n.__('projects.color') %></label><input type="color" class="form-control form-control-color rounded-0 w-100" id="n-color" value="#0d6efd" /></div>
+						</div>
+						<% if (dealPrefill) { %>
+						<div class="alert alert-info rounded-0 py-2 small mb-2"><i class="fa-solid fa-handshake me-1"></i><%= i18n.__('projects.from_deal') %>: <a href="/deals/<%= dealPrefill.id %>"><%= dealPrefill.title || ('#' + dealPrefill.id) %></a><% if (dealPrefill.id_client) { %> · <%= i18n.__('projects.client') %>: <%= dealPrefill.client_name || ('#' + dealPrefill.id_client) %><% } %></div>
+						<% } %>
+						<% if (templates.length) { %>
+						<div class="mb-2">
+							<label class="form-label small" for="n-template"><%= i18n.__('projects.template') %></label>
+							<select class="form-select rounded-0" id="n-template">
+								<option value=""><%= i18n.__('projects.no_template') %></option>
+								<% templates.forEach(function (t) { %><option value="<%= t.id %>"><%= t.name %> (<%= i18n.__('projects.tasks_n', { n: t.tasks || 0 }) %>)</option><% }) %>
+							</select>
+							<div class="form-text d-flex gap-2"><span class="me-auto"><%= i18n.__('projects.template_hint') %></span><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1 d-none" id="n-tpl-del"><%= i18n.__('projects.delete_template') %></button></div>
+						</div>
+						<% } %>
+						<div class="row g-2 mb-2">
+							<div class="col-md-4">
+								<label class="form-label small" for="n-priority"><%= i18n.__('projects.priority') %></label>
+								<select class="form-select rounded-0" id="n-priority"><% priorities.forEach(function (p) { %><option value="<%= p %>"<%= p === 'normal' ? ' selected' : '' %>><%= i18n.__('projects.pr.' + p) %></option><% }) %></select>
+							</div>
+							<div class="col-md-4"><label class="form-label small" for="n-start"><%= i18n.__('projects.date_start') %></label><input type="date" class="form-control rounded-0" id="n-start" /></div>
+							<div class="col-md-4"><label class="form-label small" for="n-end"><%= i18n.__('projects.date_end') %></label><input type="date" class="form-control rounded-0" id="n-end" /></div>
+						</div>
+						<div class="mb-2"><label class="form-label small" for="n-desc"><%= i18n.__('projects.description') %></label><textarea class="form-control rounded-0" id="n-desc" rows="3" maxlength="100000"></textarea></div>
+						<fieldset class="border p-2">
+							<legend class="float-none w-auto px-1 fs-6 mb-0"><%= i18n.__('projects.team') %></legend>
+							<div class="form-text mt-0 mb-2"><%= i18n.__('projects.team_hint') %></div>
+							<% if (departments.length) { %>
+							<div class="mb-2">
+								<div class="small text-muted mb-1"><%= i18n.__('projects.departments') %></div>
+								<% departments.forEach(function (d) { %>
+								<div class="form-check form-check-inline"><input class="form-check-input rounded-0" type="checkbox" id="n-dep-<%= d.id %>" value="<%= d.id %>" data-dep /><label class="form-check-label" for="n-dep-<%= d.id %>"><%= d.name %></label></div>
+								<% }) %>
+							</div>
+							<% } %>
+							<div class="position-relative">
+								<label class="form-label small" for="n-user-q"><%= i18n.__('projects.add_people') %></label>
+								<input type="search" class="form-control rounded-0" id="n-user-q" autocomplete="off" placeholder="<%= i18n.__('projects.user_ph') %>" />
+								<div class="list-group rounded-0 position-absolute w-100 shadow-sm" style="z-index: 5" id="n-user-list"></div>
+							</div>
+							<div class="d-flex flex-wrap gap-1 mt-2" id="n-people"></div>
+						</fieldset>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('projects.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('projects.create') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+ <script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('projects')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const $ = (id) => document.getElementById(id);
+				const tBodyGrid = gcGrid("t-body");
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const fd = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				const ST_CLS = { planned: "text-bg-light border", active: "text-bg-primary", paused: "text-bg-warning", done: "text-bg-success", canceled: "text-bg-secondary" };
+				let PAGE = 1;
+
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+
+				function row(p) {
+					const total = Number(p.tasks_total) || 0;
+					const done = Number(p.tasks_done) || 0;
+					const pct = total ? Math.round((done / total) * 100) : 0;
+					const dates = [fd(p.date_start), fd(p.date_end)].filter(Boolean).join(" — ");
+					return (
+						'<tr role="button" data-href="/projects/' + p.id + '/">' +
+						'<td class="text-nowrap"><span class="d-inline-block me-1 align-middle" style="width:10px;height:10px;background:' + esc(p.color) + '" aria-hidden="true"></span><a href="/projects/' + p.id + '/">' + esc(p.code) + "</a></td>" +
+						"<td>" + esc(p.name) + "</td>" +
+						'<td><span class="badge rounded-0 ' + (ST_CLS[p.status] || "text-bg-secondary") + '">' + esc((L.st || {})[p.status] || p.status) + "</span></td>" +
+						"<td>" + esc(p.owner_name || "—") + "</td>" +
+						"<td>" + (p.id_client ? '<a href="/clients/' + p.id_client + '/">' + esc(p.client_name || "#" + p.id_client) + "</a>" : "—") + "</td>" +
+						'<td><div class="progress rounded-0" role="progressbar" aria-label="' + esc(L.progress) + '" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" style="height:6px"><div class="progress-bar" style="width:' + pct + '%"></div></div>' +
+						'<div class="small text-muted">' + esc(L.tasks_done_of.replace("[done]", done).replace("[total]", total)) + (Number(p.tasks_overdue) ? ' · <span class="text-danger">' + esc(L.overdue_n.replace("[n]", p.tasks_overdue)) + "</span>" : "") + "</div></td>" +
+						'<td class="small text-nowrap">' + esc(dates || "—") + "</td></tr>"
+					);
+				}
+
+				async function load(reset) {
+					if (reset) PAGE = 1;
+					try {
+						const d = await post("/api/projects/list/", { status: $("f-status").value, q: $("f-q").value.trim(), mine: $("f-mine").checked, page: PAGE, size: 50 });
+						const html = d.data.map(row).join("");
+						if (reset) tBodyGrid.set(html || '<tr><td colspan="7" class="text-center text-muted py-3">' + esc(L.empty) + "</td></tr>");
+						else tBodyGrid.add(html);
+						$("t-more-box").classList.toggle("d-none", PAGE >= d.last_page);
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				}
+				$("t-body").addEventListener("click", (e) => {
+					if (e.target.closest("a")) return;
+					const tr = e.target.closest("[data-href]");
+					if (tr) location.href = tr.dataset.href;
+				});
+				["f-status", "f-mine"].forEach((id) => $(id).addEventListener("change", () => load(true)));
+				let qt = null;
+				$("f-q").addEventListener("input", () => {
+					clearTimeout(qt);
+					qt = setTimeout(() => load(true), 300);
+				});
+				$("t-more").addEventListener("click", () => {
+					PAGE++;
+					load(false);
+				});
+				load(true);
+
+				const form = $("f-new");
+				if (!form) return;
+				if ($("n-template")) {
+					$("n-template").addEventListener("change", () => $("n-tpl-del").classList.toggle("d-none", !$("n-template").value));
+					$("n-tpl-del").addEventListener("click", async () => {
+						const sel = $("n-template");
+						if (!sel.value || !(await gcDialog.confirm(L.delete_template_q, { danger: true }))) return;
+						try {
+							await post(`/api/projects/templates/${Number(sel.value)}/delete/`);
+							sel.querySelector(`option[value="${Number(sel.value)}"]`).remove();
+							sel.value = "";
+							$("n-tpl-del").classList.add("d-none");
+						} catch (e) {
+							gcDialog.alert(e.message);
+						}
+					});
+				}
+				const DEAL = <%- JSON.stringify(dealPrefill || null).replace(/</g, '\\u003c') %>;
+				if (DEAL) {
+					$("n-name").value = DEAL.title || "";
+					bootstrap.Modal.getOrCreateInstance($("m-new")).show();
+				} else if (new URLSearchParams(location.search).get("new")) bootstrap.Modal.getOrCreateInstance($("m-new")).show();
+				const people = new Map();
+				const ROLES = ["manager", "member", "viewer"];
+				function drawPeople() {
+					$("n-people").innerHTML = [...people.values()]
+						.map(
+							(p) =>
+								'<span class="badge text-bg-light border rounded-0 d-inline-flex align-items-center gap-1 py-1">' +
+								esc(p.name) +
+								' <select class="form-select form-select-sm rounded-0 py-0" data-role="' + p.id + '" aria-label="' + esc(L.role) + '">' +
+								ROLES.map((r) => '<option value="' + r + '"' + (r === p.role ? " selected" : "") + ">" + esc(L.roles[r]) + "</option>").join("") +
+								'</select><button type="button" class="btn-close" style="font-size:.6rem" data-del="' + p.id + '" aria-label="' + esc(L.remove) + '"></button></span>'
+						)
+						.join("");
+				}
+				$("n-people").addEventListener("change", (e) => {
+					const id = e.target.dataset.role;
+					if (id && people.has(Number(id))) people.get(Number(id)).role = e.target.value;
+				});
+				$("n-people").addEventListener("click", (e) => {
+					const id = e.target.dataset.del;
+					if (id) {
+						people.delete(Number(id));
+						drawPeople();
+					}
+				});
+				let ut = null;
+				$("n-user-q").addEventListener("input", () => {
+					clearTimeout(ut);
+					const q = $("n-user-q").value.trim();
+					if (q.length < 2) return ($("n-user-list").innerHTML = "");
+					ut = setTimeout(async () => {
+						try {
+							const d = await post("/api/projects/users/", { q });
+							$("n-user-list").innerHTML = d.rows.map((u) => '<button type="button" class="list-group-item list-group-item-action small py-1" data-id="' + u.id + '" data-name="' + esc(u.name || "#" + u.id) + '">' + esc(u.name || "#" + u.id) + "</button>").join("");
+						} catch (e) {
+							$("n-user-list").innerHTML = "";
+						}
+					}, 250);
+				});
+				$("n-user-list").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-id]");
+					if (!b) return;
+					people.set(Number(b.dataset.id), { id: Number(b.dataset.id), name: b.dataset.name, role: "member" });
+					$("n-user-q").value = "";
+					$("n-user-list").innerHTML = "";
+					drawPeople();
+				});
+				form.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const btn = form.querySelector("[type=submit]");
+					btn.disabled = true;
+					try {
+						const members = [...people.values()].map((p) => ({ id_user: p.id, role: p.role }));
+						document.querySelectorAll("[data-dep]:checked").forEach((c) => members.push({ id_department: Number(c.value), role: "member" }));
+						const r = await post("/api/projects/create/", {
+							name: $("n-name").value.trim(),
+							code: $("n-code").value.trim() || null,
+							color: $("n-color").value,
+							priority: $("n-priority").value,
+							date_start: $("n-start").value,
+							date_end: $("n-end").value,
+							description: $("n-desc").value,
+							id_template: $("n-template") ? Number($("n-template").value) || null : null,
+							id_deal: DEAL ? DEAL.id : null,
+							id_client: DEAL ? DEAL.id_client || null : null,
+							members,
+						});
+						location.href = r.url;
+					} catch (err) {
+						gcDialog.alert(err.message);
+						btn.disabled = false;
+					}
+				});
+			})();
+		</script>
+	</body>
+</html>

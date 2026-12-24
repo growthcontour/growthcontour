@@ -1,0 +1,229 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('changes.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('changes.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('changes.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/audit/"><%= i18n.__('changes.audit') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('changes.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/audit/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('changes.help') %></div>
+			<% if (trailState.ok === false) { %>
+			<div class="alert alert-danger rounded-0 py-2"><i class="fa-solid fa-triangle-exclamation me-1"></i><%= i18n.__('changes.triggers_failed') %> <code><%= trailState.error %></code></div>
+			<% } %>
+			<div class="card border-primary rounded-0">
+				<div class="card-header text-bg-primary rounded-0">
+					<div class="row g-2 align-items-center">
+						<div class="col-md-2">
+							<label class="visually-hidden" for="c-group"><%= i18n.__('changes.c_section') %></label>
+							<select class="form-select form-select-sm rounded-0" id="c-group">
+								<option value=""><%= i18n.__('changes.all_sections') %></option>
+								<% groups.forEach((g) => { %><option value="<%= g %>"><%= i18n.__('changes.groups.' + g) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2">
+							<label class="visually-hidden" for="c-entity"><%= i18n.__('changes.c_table') %></label>
+							<select class="form-select form-select-sm rounded-0" id="c-entity">
+								<option value=""><%= i18n.__('changes.all_tables') %></option>
+								<% entities.forEach((e) => { %><option value="<%= e %>"><%= i18n.__('changes.t.' + e) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2">
+							<label class="visually-hidden" for="c-user"><%= i18n.__('changes.c_user') %></label>
+							<select class="form-select form-select-sm rounded-0" id="c-user">
+								<option value=""><%= i18n.__('changes.all_users') %></option>
+								<% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name || ('#' + u.id) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-1">
+							<label class="visually-hidden" for="c-source"><%= i18n.__('changes.c_source') %></label>
+							<select class="form-select form-select-sm rounded-0" id="c-source">
+								<option value=""><%= i18n.__('changes.all_sources') %></option>
+								<% sources.forEach((x) => { %><option value="<%= x %>"><%= i18n.__('changes.sources.' + x) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-1">
+							<label class="visually-hidden" for="c-action"><%= i18n.__('changes.c_action') %></label>
+							<select class="form-select form-select-sm rounded-0" id="c-action">
+								<option value=""><%= i18n.__('changes.all_actions') %></option>
+								<% ['I', 'U', 'D'].forEach((a) => { %><option value="<%= a %>"><%= i18n.__('changes.actions.' + a) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><label class="input-group-text rounded-0" for="c-from"><%= i18n.__('changes.from') %></label><input type="date" class="form-control rounded-0" id="c-from" /></div></div>
+						<div class="col-md-2"><div class="input-group input-group-sm"><label class="input-group-text rounded-0" for="c-to"><%= i18n.__('changes.to') %></label><input type="date" class="form-control rounded-0" id="c-to" /></div></div>
+					</div>
+				</div>
+				<div class="card-body p-0"><div id="c-table"></div></div>
+				<div class="card-footer rounded-0 d-flex gap-2 align-items-center">
+					<button type="button" class="btn btn-sm btn-primary rounded-0" id="c-verify"><i class="fa-solid fa-shield-halved me-1"></i><%= i18n.__('changes.verify') %></button>
+					<% if (canRevert) { %><button type="button" class="btn btn-sm btn-secondary rounded-0" id="c-triggers"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('changes.rebuild') %></button><% } %>
+					<span class="small text-muted" id="c-verify-result"></span>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const L = <%- JSON.stringify({
+					groups: Object.fromEntries(groups.map((g) => [g, i18n.__('changes.groups.' + g)])),
+					sources: Object.fromEntries(sources.map((x) => [x, i18n.__('changes.sources.' + x)])),
+					actions: { I: i18n.__('changes.actions.I'), U: i18n.__('changes.actions.U'), D: i18n.__('changes.actions.D') },
+					server: i18n.__('changes.e.server'),
+					system: i18n.__('changes.system'),
+					empty: i18n.__('changes.empty'),
+					revert: i18n.__('changes.revert'),
+					reverted: i18n.__('changes.reverted'),
+					revert_q: i18n.__('changes.revert_q'),
+					revert_force_q: i18n.__('changes.revert_force_q'),
+					revert_done: i18n.__('changes.revert_done'),
+					fields: i18n.__('changes.fields'),
+					unsealed: i18n.__('changes.unsealed'),
+					verify_ok: i18n.__('changes.verify_ok'),
+					verify_bad: i18n.__('changes.verify_bad'),
+					rebuilt: i18n.__('changes.rebuilt'),
+					c_date: i18n.__('changes.c_date'), c_section: i18n.__('changes.c_section'), c_record: i18n.__('changes.c_record'),
+					c_action: i18n.__('changes.c_action'), c_change: i18n.__('changes.c_change'), c_user: i18n.__('changes.c_user'), c_source: i18n.__('changes.c_source'),
+				}) %>;
+				const CAN_REVERT = <%- JSON.stringify(!!canRevert) %>;
+				const filters = () => ({ group: $("c-group").value, entity: $("c-entity").value, id_user: $("c-user").value || null, source: $("c-source").value, action: $("c-action").value, from: $("c-from").value, to: $("c-to").value });
+				const post = (url, body) =>
+					fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) }).then((r) =>
+						r.json().then((d) => {
+							if (!r.ok || !d.ok) throw Object.assign(new Error(d.error || L.server), { conflict: !!d.conflict });
+							return d;
+						})
+					);
+				const val = (v) => {
+					if (v === null || v === undefined || v === "") return "—";
+					const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+					return s.length > 200 ? s.slice(0, 200) + "…" : s;
+				};
+				const BADGE = { I: "text-bg-success", U: "text-bg-primary", D: "text-bg-danger" };
+
+				const changesHtml = (d) => {
+					const f = d.fields || [];
+					if (d.action === "U")
+						return f.map((x) => `<div><span class="text-muted">${esc(x.label)}:</span> <s class="text-muted">${esc(val(x.a))}</s> <i class="fa-solid fa-arrow-right-long mx-1 text-muted"></i> <b>${esc(val(x.b))}</b></div>`).join("");
+					return `<details><summary class="small">${esc(L.fields.replace("[n]", f.length))}</summary>${f.map((x) => `<div class="small"><span class="text-muted">${esc(x.label)}:</span> ${esc(val(x.v))}</div>`).join("")}</details>`;
+				};
+
+				const revert = async (d, force) => {
+					if (!force && !(await gcDialog.confirm(L.revert_q, { danger: true }))) return;
+					try {
+						await post(`/api/audit/changes/${d.id}/revert/`, { force: !!force });
+						gcDialog.success(L.revert_done);
+						table.replaceData();
+					} catch (e) {
+						if (e.conflict && !force && (await gcDialog.confirm(e.message + " " + L.revert_force_q, { danger: true }))) return revert(d, true);
+						gcDialog.alert(e.message);
+					}
+				};
+
+				const table = new Tabulator("#c-table", {
+					layout: "fitColumns",
+					ajaxURL: "/api/audit/changes/",
+					ajaxRequestFunc: (url, cfg, p) => post(url, { ...filters(), page: p.page, size: p.size }),
+					pagination: true,
+					paginationMode: "remote",
+					paginationSize: 50,
+					placeholder: L.empty,
+					columns: [
+						{
+							title: L.c_date,
+							field: "date_add",
+							width: 165,
+							headerSort: false,
+							formatter: (c) => esc(new Date(c.getValue().replace(" ", "T")).toLocaleString(LOCALE)) + (c.getData().sealed ? "" : ` <i class="fa-regular fa-clock text-muted" title="${esc(L.unsealed)}" aria-label="${esc(L.unsealed)}"></i>`),
+						},
+						{ title: L.c_section, field: "group", width: 110, headerSort: false, formatter: (c) => esc(L.groups[c.getValue()] || c.getValue()) },
+						{
+							title: L.c_record,
+							field: "owner_name",
+							minWidth: 190,
+							headerSort: false,
+							formatter: (c) => {
+								const d = c.getData();
+								const text = esc(d.owner_name || "#" + d.owner_key);
+								const link = d.url ? `<a href="${esc(d.url)}">${text}</a>` : text;
+								return link + `<div class="small text-muted">${esc(d.table_label)} #${esc(d.key)}</div>`;
+							},
+						},
+						{ title: L.c_action, field: "action", width: 110, headerSort: false, formatter: (c) => `<span class="badge rounded-0 ${BADGE[c.getValue()] || "text-bg-secondary"}">${esc(L.actions[c.getValue()] || c.getValue())}</span>` },
+						{ title: L.c_change, field: "fields", minWidth: 320, headerSort: false, variableHeight: true, formatter: (c) => { c.getElement().style.whiteSpace = "normal"; return changesHtml(c.getData()); } },
+						{ title: L.c_user, field: "user_name", width: 160, headerSort: false, formatter: (c) => esc(c.getValue() || L.system) + (c.getData().ip ? `<div class="small text-muted">${esc(c.getData().ip)}</div>` : "") },
+						{ title: L.c_source, field: "source", width: 110, headerSort: false, formatter: (c) => esc(L.sources[c.getValue()] || c.getValue()) },
+						{
+							title: "",
+							field: "id",
+							width: 120,
+							headerSort: false,
+							formatter: (c) => {
+								const d = c.getData();
+								if (d.reverted_by) return `<span class="small text-muted">${esc(L.reverted)}</span>`;
+								return CAN_REVERT && d.can_revert ? `<button type="button" class="btn btn-sm btn-danger rounded-0" data-revert><i class="fa-solid fa-rotate-left me-1"></i>${esc(L.revert)}</button>` : "";
+							},
+							cellClick: (e, c) => {
+								if (e.target.closest("[data-revert]")) revert(c.getData());
+							},
+						},
+					],
+				});
+				["c-group", "c-entity", "c-user", "c-source", "c-action", "c-from", "c-to"].forEach((id) => $(id).addEventListener("change", () => table.setPage(1)));
+
+				$("c-verify").addEventListener("click", async () => {
+					const out = $("c-verify-result");
+					out.textContent = "…";
+					try {
+						const r = (await post("/api/audit/changes/verify/")).result;
+						out.innerHTML = r.ok
+							? `<span class="text-success"><i class="fa-solid fa-check me-1"></i>${esc(L.verify_ok.replace("[n]", r.checked))}</span>`
+							: `<span class="text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>${esc(L.verify_bad.replace("[n]", r.broken_seq))}</span>`;
+					} catch (e) {
+						out.textContent = "";
+						gcDialog.alert(e.message);
+					}
+				});
+				if ($("c-triggers"))
+					$("c-triggers").addEventListener("click", async () => {
+						try {
+							const s = (await post("/api/audit/changes/triggers/")).state;
+							if (s.ok) gcDialog.success(L.rebuilt.replace("[n]", s.tables));
+							else gcDialog.alert(s.error);
+						} catch (e) {
+							gcDialog.alert(e.message);
+						}
+					});
+			})();
+		</script>
+	</body>
+</html>

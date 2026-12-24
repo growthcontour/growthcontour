@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('projects.approvals') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('projects.approvals') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/" aria-label="<%= i18n.__('projects.home') %>"><i class="fas fa-home"></i></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/projects/"><%= i18n.__('projects.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('projects.approvals') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/projects/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<main class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('projects.approvals_hint') %></div>
+			<div class="d-flex flex-wrap gap-2 mb-2">
+				<button type="button" class="btn btn-sm btn-success rounded-0" id="approve"><i class="fa-solid fa-check me-1"></i><%= i18n.__('projects.approve') %></button>
+				<button type="button" class="btn btn-sm btn-danger rounded-0" id="reject"><i class="fa-solid fa-xmark me-1"></i><%= i18n.__('projects.reject') %></button>
+				<span class="small text-muted align-self-center ms-2" id="sel"></span>
+			</div>
+			<div class="card border-primary rounded-0">
+				<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('projects.approvals') %></span></div>
+				<div class="table-responsive">
+					<table class="table table-sm table-hover align-middle mb-0">
+						<thead><tr><th scope="col"><input class="form-check-input rounded-0" type="checkbox" id="all" aria-label="<%= i18n.__('projects.select_all') %>" /></th><th scope="col"><%= i18n.__('projects.person') %></th><th scope="col"><%= i18n.__('projects.work_date') %></th><th scope="col"><%= i18n.__('projects.task') %></th><th scope="col" class="text-end"><%= i18n.__('projects.hours') %></th><th scope="col"><%= i18n.__('projects.time_note') %></th></tr></thead>
+						<tbody id="body"></tbody>
+					</table>
+				</div>
+			</div>
+		</main>
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+ <script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('projects')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const $ = (id) => document.getElementById(id);
+				const bodyGrid = gcGrid("body");
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const fd = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				let ROWS = [];
+				const ids = () => [...document.querySelectorAll("[data-id]:checked")].map((c) => Number(c.dataset.id));
+				function count() {
+					const sel = ROWS.filter((r) => ids().includes(r.id));
+					$("sel").textContent = sel.length ? L.selected_h.replace("[n]", sel.length).replace("[h]", Math.round((sel.reduce((a, r) => a + r.minutes, 0) / 60) * 100) / 100) : "";
+				}
+				async function load() {
+					try {
+						ROWS = (await post("/api/projects/approvals/")).rows;
+						bodyGrid.set(ROWS.map(
+								(r) => `<tr><td><input class="form-check-input rounded-0" type="checkbox" data-id="${r.id}" aria-label="${esc(r.user_name + " " + fd(r.work_date))}" /></td><td>${esc(r.user_name || "")}</td><td class="text-nowrap">${esc(fd(r.work_date))}</td>
+								<td><a href="/projects/${r.id_project}/">${esc(r.code + "-" + r.number)}</a> ${esc(r.title)}</td><td class="text-end text-nowrap">${Math.round((r.minutes / 60) * 100) / 100} ${esc(L.h)}${r.billable ? "" : ` <span class="badge text-bg-light border rounded-0">${esc(L.not_billable)}</span>`}</td><td>${esc(r.note || "")}</td></tr>`
+							).join("") || `<tr><td colspan="6" class="text-center text-muted py-3">${esc(L.nothing_to_approve)}</td></tr>`);
+						$("all").checked = false;
+						count();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				$("all").addEventListener("change", () => {
+					document.querySelectorAll("[data-id]").forEach((c) => (c.checked = $("all").checked));
+					count();
+				});
+				$("body").addEventListener("change", count);
+				async function decide(approve) {
+					const list = ids();
+					if (!list.length) return;
+					let note = null;
+					if (!approve) {
+						note = await gcDialog.prompt(L.reject_note, "");
+						if (note === null) return;
+					}
+					try {
+						const r = await post("/api/projects/approvals/decide/", { ids: list, approve, note });
+						gcDialog.success((approve ? L.approved_n : L.rejected_n).replace("[n]", r.count));
+						load();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				$("approve").addEventListener("click", () => decide(true));
+				$("reject").addEventListener("click", () => decide(false));
+				load();
+			})();
+		</script>
+	</body>
+</html>

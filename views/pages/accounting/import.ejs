@@ -1,0 +1,446 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('accimport.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; white-space: nowrap; }
+			.kind + .kind { border-top: 1px solid var(--bs-border-color); }
+			#columns th { min-width: 180px; vertical-align: top; }
+			#columns td { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.scroll { max-height: 520px; overflow: auto; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('accimport.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/start/"><%= i18n.__('start.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('accimport.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/start/" class="btn btn-primary rounded-0" id="back"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!organizations.length) { %>
+				<div class="alert alert-info rounded-0"><%= i18n.__('start.no_orgs') %></div>
+				<% } else { %>
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<select class="form-select rounded-0 w-auto" id="org" aria-label="<%= i18n.__('start.organization') %>"><% organizations.forEach((o) => { %><option value="<%= o.id %>" <%= o.id === org ? 'selected' : '' %>><%= o.name %></option><% }) %></select>
+					<button type="button" class="btn btn-primary rounded-0 d-none" id="to-list"><i class="fa-solid fa-list me-1"></i><%= i18n.__('accimport.all_files') %></button>
+					<button type="button" class="btn btn-primary rounded-0 d-none" id="check"><i class="fa-solid fa-magnifying-glass me-1"></i><%= i18n.__('accimport.check') %></button>
+					<button type="button" class="btn btn-success rounded-0 d-none" id="start"><i class="fa-solid fa-file-import me-1"></i><span id="start-text"></span></button>
+					<button type="button" class="btn btn-danger rounded-0 d-none" id="stop"><i class="fa-solid fa-stop me-1"></i><%= i18n.__('accimport.stop') %></button>
+				</div>
+
+				<!-- ═══ Файли ═══ -->
+				<div id="p-list">
+					<div class="bg-white border mb-3">
+						<div class="p-3 border-bottom"><%= i18n.__('accimport.help') %></div>
+						<% kinds.forEach((k) => { %>
+						<div class="kind p-3 d-flex flex-wrap gap-3 align-items-center">
+							<div class="flex-grow-1" style="min-width: 260px; flex-basis: 0"><strong><%= i18n.__('accimport.kind.' + k) %></strong><div class="small text-muted"><%= i18n.__('accimport.hint.' + k) %></div></div>
+							<button type="button" class="btn btn-primary rounded-0" data-kind="<%= k %>"><i class="fa-solid fa-upload me-1"></i><%= i18n.__('accimport.choose') %></button>
+						</div>
+						<% }) %>
+						<input type="file" id="file" accept=".xlsx,.csv,.txt" hidden />
+					</div>
+					<div class="d-none" id="history">
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('accimport.history') %></span></div>
+							<div id="files"></div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ Одне перенесення ═══ -->
+				<div class="d-none" id="p-job">
+					<div class="bg-white border p-3 mb-3">
+						<div class="d-flex flex-wrap gap-2 align-items-center"><h6 class="mb-0" id="j-title"></h6><span class="badge rounded-0" id="j-status"></span></div>
+						<div class="small text-muted" id="j-hint"></div>
+						<div id="j-need"></div>
+						<div class="d-none mt-3" id="j-progress"><div class="progress rounded-0" style="height: 12px"><div class="progress-bar" id="j-bar"></div></div><div class="small text-muted mt-1" id="j-count"></div></div>
+						<div class="row g-3 mt-0" id="j-settings"></div>
+						<div id="j-summary"></div>
+					</div>
+
+					<div class="mb-3 d-none" id="b-errors">
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('accimport.errors') %></span></div>
+							<div id="errors"></div>
+						</div>
+					</div>
+
+					<div class="d-none" id="b-columns">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('accimport.columns_help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('accimport.columns') %></span></div>
+							<div id="columns"></div>
+						</div>
+					</div>
+
+					<div class="d-none" id="b-balances">
+						<div class="bg-white border p-3 mb-3" id="totals"></div>
+						<div class="mb-3 d-none" id="b-missing">
+							<div class="d-flex flex-wrap gap-2 align-items-center mb-2"><h6 class="mb-0 me-auto"><%= i18n.__('accimport.missing') %></h6><button type="button" class="btn btn-success rounded-0" id="create"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('accimport.create') %></button></div>
+							<div class="form-text mt-0 mb-2"><%= i18n.__('accimport.missing_help') %></div>
+							<div class="card border-primary rounded-0 mb-3">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('accimport.title') %></span></div>
+								<div id="missing"></div>
+							</div>
+							<div class="small text-muted mt-2" id="missing-more"></div>
+						</div>
+						<div>
+							<div class="form-text mt-0 mb-2"><%= i18n.__('accimport.accounts_help') %></div>
+							<div class="card border-primary rounded-0 mb-3">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('accimport.accounts') %></span></div>
+								<div id="accounts"></div>
+							</div>
+							<datalist id="chart"></datalist>
+						</div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<% if (organizations.length) { %>
+		<%
+			const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+			const OPTIONS = ['role', 'party_kind', 'contract_kind', 'asset_kind', 'useful_unit', 'depreciation_start', 'item_type', 'item_status', 'id_warehouse', 'id_schedule'];
+		%>
+		<script>
+			(function () {
+				"use strict";
+				const LANG = document.documentElement.lang || "en";
+				const $ = (id) => document.getElementById(id);
+				const filesTable = new Tabulator("#files", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('accimport.c.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('accimport.c.kind') %>", field: "kind", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('accimport.c.file') %>", field: "file", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('accimport.c.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('accimport.c.created') %>", field: "created", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('accimport.c.matched') %>", field: "matched", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('accimport.c.failed') %>", field: "failed", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const errorsTable = new Tabulator("#errors", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('accimport.c.row') %>", field: "row", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", width: 80 },
+						{ title: "<%= i18n.__('accimport.c.error') %>", field: "error", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+					],
+				});
+				const missingTable = new Tabulator("#missing", {
+					layout: "fitColumns",
+					columns: [
+						{ title: "<%= i18n.__('accimport.c.dim') %>", field: "dim", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('accimport.c.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('accimport.c.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('accimport.c.ours') %>", field: "ours", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const accountsTable = new Tabulator("#accounts", {
+					layout: "fitColumns",
+					columns: [
+						{ title: "<%= i18n.__('accimport.c.account') %>", field: "account", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('accimport.c.dt') %>", field: "dt", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('accimport.c.ct') %>", field: "ct", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('accimport.c.ours') %>", field: "ours", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (s, v) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
+				const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const num = (v) => Number(v || 0).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const show = (id, on) => $(id).classList.toggle("d-none", !on);
+				const COLOR = { mapping: "secondary", checking: "primary", running: "primary", paused: "warning", done: "success", failed: "danger", canceled: "secondary" };
+				let JOB = null;
+				let KIND = "";
+				let timer = null;
+				async function call(url, body, form) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", ...(form ? {} : { "Content-Type": "application/json" }) }, body: form || JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('accimport.server') %>");
+					return d;
+				}
+				const post = (url, body) => call("/api/finance/import/" + url, body);
+				const fail = (e) => gcDialog.alert(e.message);
+				const badge = (s) => `<span class="badge rounded-0 text-bg-${COLOR[s]}">${esc(<%- JSON.stringify(i18n.__('accimport.status')) %>[s])}</span>`;
+				/** Дія кнопки: вимкнена, доки триває */
+				async function act(btn, fn) {
+					btn.disabled = true;
+					try {
+						await fn();
+					} catch (e) {
+						fail(e);
+					} finally {
+						btn.disabled = false;
+					}
+				}
+
+				/* ═══ Файли ═══ */
+				const address = () => history.replaceState(null, "", "?org=" + $("org").value + (JOB ? "&id=" + JOB.id : ""));
+				async function list() {
+					clearTimeout(timer);
+					JOB = null;
+					address();
+					["to-list", "check", "start", "stop", "p-job"].forEach((x) => show(x, false));
+					show("p-list", true);
+					const org = $("org").value;
+					const d = await post("list/", { id_organization: Number(org) });
+					if (org !== $("org").value || JOB) return;
+					show("history", d.rows.length > 0);
+					filesTable.setData(
+						d.rows.map((r) => ({
+							date: esc(new Date(String(r.date).replace(" ", "T")).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" })),
+							kind: esc(<%- JSON.stringify(i18n.__('accimport.kind')) %>[r.kind] || r.kind),
+							file: esc(r.file_name),
+							status: badge(r.status),
+							created: r.created,
+							matched: r.matched,
+							failed: r.failed,
+							actions: `${r.status === "canceled" ? "" : `<button type="button" class="btn btn-sm btn-primary rounded-0" data-open="${r.id}"><%= i18n.__('accimport.open') %></button>`} ${["running", "checking"].includes(r.status) ? "" : `<button type="button" class="btn btn-sm btn-danger rounded-0" data-del="${r.id}" aria-label="<%= i18n.__('accimport.delete') %>"><i class="fa-solid fa-trash"></i></button>`}`,
+						}))
+					);
+				}
+				document.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
+					KIND = b.dataset.kind;
+					$("file").value = "";
+					$("file").click();
+				}));
+				$("file").addEventListener("change", () => {
+					const f = $("file").files[0];
+					if (!f) return;
+					const form = new FormData();
+					form.append("id_organization", $("org").value);
+					form.append("kind", KIND);
+					form.append("file", f);
+					act(document.querySelector(`[data-kind="${KIND}"]`), async () => open((await call("/api/finance/import/upload/", null, form)).id));
+				});
+				$("files").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-open], [data-del]");
+					if (!b) return;
+					act(b, async () => {
+						if (b.dataset.open) return open(Number(b.dataset.open));
+						if (!(await gcDialog.confirm("<%= i18n.__('accimport.delete_ask') %>"))) return;
+						await post("delete/", { id: Number(b.dataset.del) });
+						await list();
+					});
+				});
+
+				/* ═══ Перенесення ═══ */
+				async function open(id) {
+					draw(await post("get/", { id }));
+				}
+				const needsStart = (k) => ["stock", "assets", "balances"].includes(k);
+				function draw(d) {
+					clearTimeout(timer);
+					JOB = d;
+					$("org").value = String(d.id_organization);
+					address();
+					const busy = ["running", "checking"].includes(d.status);
+					const setup = d.status === "mapping";
+					const balances = d.kind === "balances";
+					const ready = !needsStart(d.kind) || (d.start && d.start.status === "draft");
+					show("p-list", false);
+					show("p-job", true);
+					show("to-list", true);
+					show("check", setup && !balances && ready);
+					show("start", (setup || d.status === "paused") && ready);
+					$("start").disabled = false;
+					$("start-text").textContent = d.status === "paused" ? "<%= i18n.__('accimport.resume') %>" : balances ? "<%= i18n.__('accimport.apply') %>" : "<%= i18n.__('accimport.start') %>";
+					show("stop", busy);
+					$("j-title").textContent = `${<%- JSON.stringify(i18n.__('accimport.kind')) %>[d.kind]} · ${d.file_name}`;
+					$("j-status").className = `badge rounded-0 text-bg-${COLOR[d.status]}`;
+					$("j-status").textContent = <%- JSON.stringify(i18n.__('accimport.status')) %>[d.status];
+					$("j-hint").textContent = setup && !balances ? fill("<%= i18n.__('accimport.rows') %>", { n: d.total }) : "";
+					$("j-need").innerHTML = ready || d.status === "done" ? "" : `<div class="alert alert-warning rounded-0 mt-3 mb-0 py-2">${esc(d.start ? "<%= i18n.__('accimport.opening_posted') %>" : <%- JSON.stringify(i18n.__('accimport.need_start')) %>)} <a class="alert-link" href="/finance/opening/?org=${d.id_organization}"><%= i18n.__('accimport.open_opening') %></a></div>`;
+					show("j-progress", busy || d.status === "paused");
+					$("j-bar").style.width = d.total ? Math.round((d.processed / d.total) * 100) + "%" : "0";
+					$("j-count").textContent = fill("<%= i18n.__('accimport.progress') %>", { n: d.processed, total: d.total });
+					summary(d, setup, balances);
+					show("b-errors", d.errors.length > 0);
+					errorsTable.setData(
+						d.errors.map((e) => ({
+							row: e.row || "",
+							error: `${esc(e.message)}${e.detail ? `<div class="small text-muted">${esc(e.detail)}</div>` : ""}`,
+						}))
+					);
+					show("b-columns", setup && !balances);
+					show("b-balances", setup && balances);
+					$("j-settings").innerHTML = setup ? settings(d) : "";
+					if (setup && !balances) columns(d);
+					if (setup && balances) loadBalances().catch(fail);
+					if (busy) timer = setTimeout(() => open(d.id).catch(() => (timer = setTimeout(() => open(d.id).catch(fail), 5000))), 1500);
+				}
+				function summary(d, setup, balances) {
+					const c = d.counts;
+					const parts = ["created", "matched", "skipped", "failed"].filter((k) => c[k]).map((k) => `${k === "created" && setup && d.checked ? "<%= i18n.__('accimport.to_create') %>" : <%- JSON.stringify(i18n.__('accimport.c')) %>[k]}: <strong>${c[k]}</strong>`).join(" · ");
+					const docs = d.result && d.result.documents ? `<div class="mt-1">${esc(fill("<%= i18n.__('accimport.documents') %>", { n: d.result.documents.length }))} <%= i18n.__('accimport.documents_hint') %> <a class="alert-link" href="/catalog/stock/documents/"><%= i18n.__('accimport.stock_list') %></a></div>` : "";
+					const next = d.status === "done" && balances ? `<div class="mt-1">${d.result && d.result.blocked ? `${esc(fill("<%= i18n.__('accimport.blocked') %>", { n: d.result.blocked }))} ` : ""}<%= i18n.__('accimport.opening_hint') %> <a class="alert-link" href="/finance/opening/?org=${d.id_organization}"><%= i18n.__('accimport.open_opening') %></a></div>` : "";
+					const title = d.status === "done" ? "<%= i18n.__('accimport.finished') %>" : setup && d.checked && d.processed ? "<%= i18n.__('accimport.checked') %>" : setup && d.processed ? "<%= i18n.__('accimport.stopped') %>" : "";
+					$("j-summary").innerHTML = title ? `<div class="alert alert-${d.status === "done" ? "success" : c.failed ? "warning" : "info"} rounded-0 mt-3 mb-0 py-2"><div>${esc(title)} ${parts}</div>${docs}${next}</div>` : "";
+				}
+				const field = (label, html, help) => `<div class="col-12 col-sm-6 col-lg-3"><label class="form-label small mb-1">${esc(label)}${html}</label>${help ? `<div class="form-text mt-0">${esc(help)}</div>` : ""}</div>`;
+				const select = (attr, list, value) => `<select class="form-select rounded-0 mt-1" ${attr}>${list.map((x) => `<option value="${esc(x.value)}" ${String(x.value) === String(value) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`;
+				function settings(d) {
+					const sheets = d.sheets.length > 1 ? field("<%= i18n.__('accimport.sheet') %>", select("data-sheet", d.sheets.map((s, i) => ({ value: i, name: s || i + 1 })), d.sheet)) : "";
+					if (d.kind === "balances") return sheets + `<div class="col-12 col-sm-6 col-lg-3" id="pair-box"></div>`;
+					return sheets + field("<%= i18n.__('accimport.header') %>", `<input type="number" min="1" class="form-control rounded-0 mt-1" data-header value="${d.header}" />`) + Object.entries(d.choices).map(([k, list]) => field(<%- JSON.stringify(i18n.__('accimport.option')) %>[k], select(`data-option="${k}"`, list, d.options[k] === undefined ? (list[0] || {}).value : d.options[k]))).join("");
+				}
+				function columns(d) {
+					const must = new Set(d.need.filter((x) => x.length === 1).flat());
+					const list = [{ value: "", name: "<%= i18n.__('accimport.skip_column') %>" }, ...d.fields.map((k) => ({ value: k, name: <%- JSON.stringify(i18n.__('accimport.f')) %>[k] + (must.has(k) ? " *" : "") }))];
+					const head = `<tr>${d.columns.map((c, i) => `<th><div class="small mb-1 text-truncate" title="${esc(c.name)}">${esc(c.name || "№ " + (i + 1))}</div>${select(`data-col="${i}" aria-label="${esc(c.name || i + 1)}"`, list, d.mapping[i] || "").replace("mt-1", "form-select-sm")}</th>`).join("")}</tr>`;
+					const rows = Math.max(...d.columns.map((c) => c.sample.length), 0);
+					gcGrid("columns").set(`<thead>${head}</thead><tbody>${Array.from({ length: rows }, (_, r) => `<tr>${d.columns.map((c, i) => `<td class="small ${d.mapping[i] ? "" : "text-muted"}">${esc(c.sample[r])}</td>`).join("")}</tr>`).join("")}</tbody>`);
+				}
+				function config() {
+					const options = {};
+					document.querySelectorAll("[data-option]").forEach((s) => (options[s.dataset.option] = s.value));
+					return { id: JOB.id, mapping: [...document.querySelectorAll("[data-col]")].map((s) => s.value), options };
+				}
+				let saving = Promise.resolve();
+				/** Збереження по черзі: пізніша зміна не перетирається ранішою відповіддю */
+				function save(body) {
+					saving = saving.catch(() => {}).then(async () => draw(await post("save/", body)));
+					return saving;
+				}
+				$("j-settings").addEventListener("change", (e) => {
+					const x = e.target;
+					if (x.matches("[data-sheet]")) save({ id: JOB.id, sheet: Number(x.value) }).catch(fail);
+					else if (x.matches("[data-header]")) save({ id: JOB.id, header: Math.max(1, Number(x.value) || 1) }).catch((err) => (fail(err), open(JOB.id)));
+					else if (x.matches("[data-pair]")) save({ id: JOB.id, options: { pair: Number(x.value) } }).catch(fail);
+					else save(config()).catch(fail);
+				});
+				$("columns").addEventListener("change", (e) => {
+					// Поле належить одній колонці: попередня звільняється
+					document.querySelectorAll("[data-col]").forEach((s) => s !== e.target && e.target.value && s.value === e.target.value && (s.value = ""));
+					save(config()).catch(fail);
+				});
+				$("to-list").addEventListener("click", () => list().catch(fail));
+				$("org").addEventListener("change", () => list().catch(fail));
+				$("check").addEventListener("click", () => act($("check"), async () => {
+					await saving.catch(() => {});
+					await post("check/", { id: JOB.id });
+					await open(JOB.id);
+				}));
+				$("stop").addEventListener("click", () => act($("stop"), async () => {
+					await post("stop/", { id: JOB.id });
+					await open(JOB.id);
+				}));
+				$("start").addEventListener("click", () => act($("start"), async () => {
+					await saving.catch(() => {});
+					if (JOB.kind === "balances") {
+						if (!(await gcDialog.confirm(STATE && STATE.totals.blocked ? `${<%- JSON.stringify(i18n.__('accimport.apply_ask')) %>} ${fill("<%= i18n.__('accimport.apply_blocked') %>", { n: STATE.totals.blocked })}` : <%- JSON.stringify(i18n.__('accimport.apply_ask')) %>))) return;
+						const r = await post("balances/apply/", { id: JOB.id });
+						if (!r.added) throw new Error(["<%= i18n.__('accimport.not_moved') %>", ...r.errors.slice(0, 20).map((x) => `${x.account}: ${x.message}`)].join("\n"));
+						return open(JOB.id);
+					}
+					if (JOB.status !== "paused" && !(await gcDialog.confirm(fill("<%= i18n.__('accimport.start_ask') %>", { n: JOB.total })))) return;
+					await post("start/", { id: JOB.id });
+					await open(JOB.id);
+				}));
+
+				/* ═══ Оборотно-сальдова відомість ═══ */
+				let STATE = null;
+				async function loadBalances() {
+					const id = JOB.id;
+					const s = await post("balances/", { id });
+					if (!JOB || JOB.id !== id) return;
+					STATE = s;
+					if ($("pair-box")) $("pair-box").innerHTML = s.pairs.length > 1 ? `<label class="form-label small mb-1"><%= i18n.__('accimport.pair') %>${select("data-pair", s.pairs.map((n, i) => ({ value: i, name: n || fill("<%= i18n.__('accimport.pair_n') %>", { n: i + 1 }) })), s.pair)}</label>` : "";
+					const x = s.totals;
+					const diff = Number(x.ready_dt) - Number(x.ready_ct);
+					$("start").disabled = !x.rows;
+					$("totals").innerHTML = `<div class="d-flex flex-wrap gap-5"><div><div class="small text-muted"><%= i18n.__('accimport.in_file') %></div><%= i18n.__('accimport.c.dt') %> <strong>${num(x.dt)}</strong> · <%= i18n.__('accimport.c.ct') %> <strong>${num(x.ct)}</strong> ${esc(s.currency)}</div><div><div class="small text-muted"><%= i18n.__('accimport.to_move') %></div><%= i18n.__('accimport.c.dt') %> <strong>${num(x.ready_dt)}</strong> · <%= i18n.__('accimport.c.ct') %> <strong>${num(x.ready_ct)}</strong> ${esc(s.currency)}</div><div><div class="small text-muted"><%= i18n.__('accimport.diff') %></div><strong class="text-${Math.abs(diff) < 0.005 ? "success" : "danger"}">${Math.abs(diff) < 0.005 ? "<%= i18n.__('accimport.balanced') %>" : num(diff)}</strong></div></div>${x.blocked ? `<div class="text-danger mt-2">${esc(fill("<%= i18n.__('accimport.blocked') %>", { n: x.blocked }))}</div>` : ""}`;
+					show("b-missing", s.missing.length > 0);
+					show("create", s.can_create && s.creatable > 0);
+					missingTable.setData(
+						s.missing.map((m, i) => ({
+							dim: `${esc(s.types[m.type])}${m.required ? ` <span class="badge rounded-0 text-bg-danger"><%= i18n.__('accimport.required') %></span>` : ""}`,
+							name: `${esc(m.name || fill("<%= i18n.__('accimport.no_name') %>", { account: m.account }))}<div class="small text-muted">${esc(m.account)}</div>`,
+							amount: num(m.amount),
+							ours: `<input class="form-control form-control-sm rounded-0" data-miss="${i}" list="m-${i}" autocomplete="off" maxlength="300" aria-label="${esc(m.name || m.account)}" /><datalist id="m-${i}"></datalist>`,
+						}))
+					);
+					$("missing-more").textContent = s.missing_total > s.missing.length ? fill("<%= i18n.__('accimport.missing_more') %>", { n: s.missing_total - s.missing.length }) : "";
+					$("chart").innerHTML = `<option value="-"><%= i18n.__('accimport.skip_account') %></option>` + s.chart.map((a) => `<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("");
+					accountsTable.setData(
+						s.accounts.map((a) => ({
+							_attr: { class: a.target || a.skipped ? "" : "table-warning" },
+							account: `<strong>${esc(a.code)}</strong> <span class="small text-muted">${esc(a.name)}</span>`,
+							dt: num(a.dt),
+							ct: num(a.ct),
+							ours: `<div class="d-flex gap-2 align-items-center"><input class="form-control form-control-sm rounded-0" style="width: 110px" data-acc="${esc(a.code)}" value="${esc(a.skipped ? "-" : a.target)}" list="chart" autocomplete="off" maxlength="32" aria-label="${esc(a.code)}" /><span class="small text-muted">${esc(a.skipped ? "<%= i18n.__('accimport.skip_account') %>" : a.target_name)}</span></div>`,
+						}))
+					);
+				}
+				const match = (body) => post("balances/match/", { id: JOB.id, ...body }).then(loadBalances).catch((e) => (fail(e), loadBalances().catch(() => {})));
+				$("accounts").addEventListener("change", (e) => e.target.dataset.acc && match({ type: "account", key: e.target.dataset.acc, value: e.target.value.trim() }));
+				let typing = null;
+				$("missing").addEventListener("input", (e) => {
+					const m = STATE.missing[Number(e.target.dataset.miss)];
+					const hit = /#(\d+)\s*$/.exec(e.target.value);
+					clearTimeout(typing);
+					if (hit) return void match({ type: m.type, key: m.key, party: m.client ? String(m.client) : m.supplier ? "s" + m.supplier : null, value: hit[1] });
+					const { value, list } = e.target;
+					typing = setTimeout(async () => {
+						try {
+							const r = await call("/api/finance/journal/dims/search/", { type: m.type, q: value.trim().slice(0, 100) });
+							list.innerHTML = r.rows.map((x) => `<option value="${esc(x.name)} #${x.id}"></option>`).join("");
+						} catch (err) {}
+					}, 250);
+				});
+				$("create").addEventListener("click", () => act($("create"), async () => {
+					if (!(await gcDialog.confirm(fill("<%= i18n.__('accimport.create_ask') %>", { n: STATE.creatable })))) return;
+					let n = 0;
+					const errors = new Map();
+					for (;;) {
+						const r = await post("balances/create/", { id: JOB.id });
+						n += r.created;
+						r.errors.forEach((x) => errors.set(x.name, x.message));
+						if (!r.left) break;
+					}
+					notyf.success(fill("<%= i18n.__('accimport.created') %>", { n }));
+					await loadBalances();
+					if (errors.size) gcDialog.alert([...errors].slice(0, 30).map((x) => x.join(": ")).join("\n"));
+				}));
+
+				const id = Number(new URLSearchParams(location.search).get("id"));
+				(id ? open(id) : list()).catch((e) => (fail(e), id && list().catch(() => {})));
+			})();
+		</script>
+		<% } %>
+	</body>
+</html>

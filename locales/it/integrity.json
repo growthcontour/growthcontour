@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "Controllo di integrità",
+		"help": "Verifica che il libro concordi con se stesso, i documenti, il magazzino, il denaro e le partite aperte. La verifica non modifica la contabilità. Tutti i libri vengono verificati automaticamente ogni notte.",
+		"no_ledgers": "Nessun libro con piano dei conti. Creare un libro nella pagina",
+		"f": {
+			"ledger": "Libro",
+			"from": "Documenti dal",
+			"to": "Documenti al",
+			"what": "Riscontro",
+			"object": "Oggetto",
+			"date": "Data",
+			"expected": "Atteso",
+			"actual": "Nel libro",
+			"diff": "Differenza"
+		},
+		"start": "Verifica",
+		"range_help": "Il periodo limita solo il confronto dei documenti con le scritture. Le altre verifiche coprono tutto il libro. Date vuote: mese precedente e corrente.",
+		"history": "Verifiche precedenti",
+		"empty": "Il libro non è ancora stato verificato",
+		"running": "Verifica in corso: {{step}}. È possibile chiudere la pagina, il risultato verrà salvato.",
+		"all_ok": "Nessuna discrepanza trovata",
+		"found": "Verifiche con errori: {{errors}}, con avvisi: {{warnings}}",
+		"auto": "Automatico",
+		"partial": "Documenti verificati: {{checked}} di {{total}}. Per verificare il resto scegliere un periodo più breve.",
+		"docs_checked": "Documenti verificati: {{n}}.",
+		"ops_checked": "Scritture verificate: {{n}}.",
+		"shown": "Mostrati {{n}} di {{total}}",
+		"server": "Impossibile caricare i dati",
+		"check": {
+			"chain": "Catena delle scritture",
+			"numbers": "Numeri delle scritture",
+			"structure": "Contenuto delle scritture",
+			"balances": "Totali mensili",
+			"reversals": "Storni",
+			"duplicates": "Doppia registrazione",
+			"closed": "Periodi chiusi",
+			"dimensions": "Dimensioni dei conti",
+			"queue": "Code di elaborazione",
+			"documents": "Documenti e scritture",
+			"money": "Casse e conti bancari",
+			"settlements": "Partite aperte",
+			"stock": "Rimanenze",
+			"assets": "Immobilizzazioni materiali e immateriali"
+		},
+		"chelp": {
+			"chain": "Ogni scrittura contiene il codice di controllo della precedente. Un'interruzione significa che i dati sono stati modificati nel database al di fuori del sistema.",
+			"numbers": "I numeri delle scritture dell'anno sono progressivi. Un salto indica una scrittura eliminata o un numero modificato manualmente nella numerazione.",
+			"structure": "Le scritture hanno righe, importi e date coincidono, i conti appartengono al piano del libro.",
+			"balances": "I totali mensili usati nei report sono uguali alla somma delle scritture.",
+			"reversals": "Ogni storno è collegato alla sua scrittura ed è uguale con segno opposto.",
+			"duplicates": "Un documento ha una sola registrazione valida nel libro.",
+			"closed": "Nei periodi chiusi non ci sono scritture registrate dopo la chiusura.",
+			"dimensions": "Le dimensioni obbligatorie sono compilate e i loro valori esistono negli elenchi.",
+			"queue": "Documenti e prodotti che il sistema non è riuscito a elaborare.",
+			"documents": "I documenti del periodo sono registrati esattamente con i dati attuali.",
+			"money": "I saldi di casse e banche sono uguali ai conti di denaro del libro. Causa frequente di differenza: saldi iniziali mancanti o scrittura manuale.",
+			"settlements": "I saldi di clienti e fornitori sono uguali ai conti di regolamento del libro.",
+			"stock": "Il valore delle merci nei magazzini è uguale ai conti delle rimanenze. Le differenze di arrotondamento si registrano alla chiusura del mese.",
+			"assets": "Il valore dei cespiti nelle schede è uguale ai conti dei cespiti nel libro."
+		},
+		"status": {
+			"ok": "Corretto",
+			"warning": "Avviso",
+			"error": "Errore",
+			"failed": "Non eseguito",
+			"skipped": "Saltato"
+		},
+		"reason": {
+			"no_numbers": "In questo periodo non sono ancora stati emessi numeri.",
+			"no_accounts": "Nessun conto da verificare.",
+			"no_assets": "Nessun cespite."
+		},
+		"run": {
+			"running": "In corso",
+			"done": "Fatto",
+			"failed": "Interrotto"
+		},
+		"fix": {
+			"balances": "Ricalcola i totali",
+			"documents": "Registra di nuovo i documenti",
+			"queue": "Ripeti l'elaborazione"
+		},
+		"fixq": {
+			"balances": "Ricalcolare i totali del libro dalle scritture? Le scritture non cambieranno.",
+			"documents": "Registrare di nuovo i documenti trovati? Le vecchie scritture verranno stornate e ne verranno create di nuove dai dati attuali. I documenti dei periodi chiusi saranno registrati con data aperta.",
+			"queue": "Ripetere l'elaborazione di tutti i documenti e prodotti con errori?"
+		},
+		"fixed": {
+			"balances": "Totali ricalcolati. Avviare di nuovo la verifica.",
+			"documents": "Documenti in coda: {{n}}. Saranno elaborati in pochi minuti.",
+			"queue": "In coda: {{n}}. L'elaborazione richiederà alcuni minuti."
+		},
+		"kind": {
+			"broken": "La catena si interrompe alla scrittura",
+			"number": "Numero emesso, scrittura mancante",
+			"no_entries": "Scrittura senza righe",
+			"total": "L'importo della scrittura differisce dalla somma delle righe",
+			"head": "Data o libro delle righe diversi dalla scrittura",
+			"account": "Il conto non è nel piano del libro",
+			"orphan": "Righe senza scrittura registrata",
+			"month": "Totale del conto nel mese",
+			"month_dims": "Dimensioni o quantità nel totale mensile",
+			"reversal_none": "Scrittura segnata come stornata, ma lo storno manca",
+			"reversal_sum": "L'importo dello storno differisce dalla scrittura",
+			"reversal_link": "Lo storno non è collegato alla scrittura",
+			"duplicate": "Documento registrato più volte",
+			"after_close": "Registrato dopo la chiusura del periodo",
+			"dim_empty": "Dimensione obbligatoria vuota",
+			"dim_lost": "Valore della dimensione assente nell'elenco",
+			"queue": "Documento non elaborato",
+			"valuation": "Costo non calcolato",
+			"doc_missing": "Documento non registrato",
+			"doc_changed": "Documento modificato dopo la registrazione",
+			"doc_rules": "Regole modificate dopo la registrazione",
+			"doc_extra": "Registrazione senza documento",
+			"doc_no_rules": "Nessuna regola di registrazione",
+			"doc_failed": "Impossibile verificare il documento",
+			"money": "Il saldo differisce",
+			"money_none": "Scritture senza cassa o conto bancario",
+			"party_client": "Cliente",
+			"party_supplier": "Fornitore",
+			"party_none": "Scritture senza controparte",
+			"stock_unposted": "Movimento di magazzino senza scrittura",
+			"stock_manual": "Scrittura senza movimento di magazzino",
+			"stock_different": "L'importo della scrittura differisce dal magazzino",
+			"asset": "Valore sul conto"
+		},
+		"e": {
+			"ledger": "Libro non trovato o disattivato",
+			"forbidden": "Nessun accesso a questo libro",
+			"chart": "Il libro non ha un piano dei conti",
+			"range": "Controllare le date: al massimo un anno, non oltre oggi",
+			"running": "È già in corso una verifica di questo libro",
+			"fix": "Questa correzione non è disponibile",
+			"server": "Errore del server"
+		},
+		"n_title": "{{org}}: il controllo di integrità ha trovato nuovi errori ({{n}})"
+	}
+}

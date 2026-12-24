@@ -1,0 +1,1113 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('bank.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.cp-results { position: absolute; z-index: 1060; max-height: 14rem; overflow-y: auto; width: 100%; }
+			.purpose { max-width: 28rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('bank.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('bank.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (perm.add && bankApi.connected) { %>
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<button type="button" class="btn btn-primary rounded-0" id="api-load"><i class="fa-solid fa-cloud-arrow-down me-1"></i><%= i18n.__('bankapi.load') %></button>
+				</div>
+				<% } %>
+				<% if (perm.add) { %>
+				<form class="card rounded-0 mb-3" id="up-form">
+					<div class="card-body">
+						<div class="row g-2 align-items-end">
+							<div class="col-md-4">
+								<label class="form-label small mb-1" for="up-account"><%= i18n.__('bank.f.account') %></label>
+								<select class="form-select form-select-sm rounded-0" id="up-account" required><% accounts.forEach(function (a) { %><option value="<%= a.id %>"><%= a.name %> (<%= a.currency %>)<%= organizations.length > 1 ? ' · ' + a.organization : '' %></option><% }) %></select>
+							</div>
+							<div class="col-md-4">
+								<label class="form-label small mb-1" for="up-file"><%= i18n.__('bank.f.file') %></label>
+								<input type="file" class="form-control form-control-sm rounded-0" id="up-file" accept=".xml,.sta,.940,.mt940,.txt,.csv" required />
+							</div>
+							<div class="col-md-2">
+								<label class="form-label small mb-1" for="up-format"><%= i18n.__('bank.f.format') %></label>
+								<select class="form-select form-select-sm rounded-0" id="up-format">
+									<option value="auto"><%= i18n.__('bank.format.auto') %></option>
+									<option value="camt053">camt.053 (XML)</option>
+									<option value="mt940">MT940</option>
+									<option value="csv">CSV</option>
+									<% formats.forEach((f) => { %><option value="<%= f.code %>"><%= f.name %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-auto">
+								<button type="submit" class="btn btn-sm btn-primary rounded-0" id="up-go"><i class="fa-solid fa-upload me-1"></i><%= i18n.__('bank.upload') %></button>
+								<button type="button" class="btn btn-sm btn-secondary rounded-0" id="up-map"><%= i18n.__('bank.csv_columns') %></button>
+							</div>
+						</div>
+						<div class="form-text"><%= i18n.__('bank.upload_help') %></div>
+					</div>
+				</form>
+				<% } %>
+
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item"><button type="button" class="nav-link <%= tab === 'lines' ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#tab-lines"><%= i18n.__('bank.tab.lines') %> <span class="badge text-bg-warning rounded-0" id="open-count"></span></button></li>
+					<li class="nav-item"><button type="button" class="nav-link <%= tab === 'statements' ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#tab-statements" id="tab-statements-btn"><%= i18n.__('bank.tab.statements') %></button></li>
+					<li class="nav-item"><button type="button" class="nav-link <%= tab === 'rules' ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#tab-rules" id="tab-rules-btn"><%= i18n.__('bank.tab.rules') %></button></li>
+					<% if (bankApi.view) { %><li class="nav-item"><button type="button" class="nav-link <%= tab === 'api' ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#tab-api" id="tab-api-btn"><%= i18n.__('bankapi.tab') %></button></li><% } %>
+				</ul>
+				<div class="tab-content border border-top-0 bg-white p-3">
+					<div class="tab-pane fade <%= tab === 'lines' ? 'show active' : '' %>" id="tab-lines">
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('bank.tab.lines') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#l-filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="l-filter-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<form class="row g-2 align-items-end" id="l-filter">
+										<div class="col-sm-6 col-lg-2">
+											<label class="form-label small mb-1" for="l-status"><%= i18n.__('bank.f.status') %></label>
+											<select class="form-select form-select-sm rounded-0" id="l-status">
+												<option value="new"><%= i18n.__('bank.status.new') %></option>
+												<option value="matched"><%= i18n.__('bank.status.matched') %></option>
+												<option value="ignored"><%= i18n.__('bank.status.ignored') %></option>
+												<option value=""><%= i18n.__('bank.all') %></option>
+											</select>
+										</div>
+										<div class="col-sm-6 col-lg-3">
+											<label class="form-label small mb-1" for="l-account"><%= i18n.__('bank.f.account') %></label>
+											<select class="form-select form-select-sm rounded-0" id="l-account"><option value=""><%= i18n.__('bank.all') %></option><% accounts.forEach(function (a) { %><option value="<%= a.id %>"><%= a.name %> (<%= a.currency %>)</option><% }) %></select>
+										</div>
+										<div class="col-sm-6 col-lg-2">
+											<label class="form-label small mb-1" for="l-dir"><%= i18n.__('bank.f.direction') %></label>
+											<select class="form-select form-select-sm rounded-0" id="l-dir">
+												<option value=""><%= i18n.__('bank.all') %></option>
+												<option value="in"><%= i18n.__('bank.dir.in') %></option>
+												<option value="out"><%= i18n.__('bank.dir.out') %></option>
+											</select>
+										</div>
+										<div class="col-sm-6 col-lg-3">
+											<label class="form-label small mb-1" for="l-q"><%= i18n.__('bank.f.search') %></label>
+											<input class="form-control form-control-sm rounded-0" id="l-q" maxlength="64" />
+										</div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('bank.show') %></button></div>
+									</form>
+								</div>
+							</div>
+							<div id="l-body"></div>
+						</div>
+						<div class="d-flex align-items-center gap-2 mt-2">
+							<span class="small text-muted" id="l-total"></span>
+							<div class="ms-auto btn-group">
+								<button type="button" class="btn btn-sm btn-secondary rounded-0" id="l-prev" aria-label="<%= i18n.__('finance.prev') %>"><i class="fa-solid fa-angle-left"></i></button>
+								<button type="button" class="btn btn-sm btn-secondary rounded-0" id="l-next" aria-label="<%= i18n.__('finance.next') %>"><i class="fa-solid fa-angle-right"></i></button>
+							</div>
+						</div>
+					</div>
+
+					<div class="tab-pane fade <%= tab === 'statements' ? 'show active' : '' %>" id="tab-statements">
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('bank.tab.statements') %></span></div>
+							<div id="s-body"></div>
+						</div>
+						<div class="form-text"><%= i18n.__('bank.statements_help') %></div>
+					</div>
+
+					<div class="tab-pane fade <%= tab === 'rules' ? 'show active' : '' %>" id="tab-rules">
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+							<div class="form-text m-0 flex-grow-1"><%= i18n.__('bank.rules_help') %></div>
+							<% if (perm.edit) { %>
+							<button type="button" class="btn btn-sm btn-primary rounded-0" id="reprocess"><i class="fa-solid fa-wand-magic-sparkles me-1"></i><%= i18n.__('bank.reprocess') %></button>
+							<button type="button" class="btn btn-sm btn-primary rounded-0" id="rule-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('bank.rule') %></button>
+							<% } %>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('bank.tab.rules') %></span></div>
+							<div id="r-body"></div>
+						</div>
+					</div>
+
+					<% if (bankApi.view) { %>
+					<div class="tab-pane fade <%= tab === 'api' ? 'show active' : '' %>" id="tab-api">
+						<% if (!bankApi.providers.length) { %>
+						<div class="alert alert-info rounded-0"><%= i18n.__('bankapi.no_provider') %> <a href="/modules/" class="alert-link"><%= i18n.__('bankapi.modules') %></a></div>
+						<% } %>
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+							<div class="form-text m-0 flex-grow-1"><%= i18n.__('bankapi.help') %></div>
+							<% if (bankApi.add && bankApi.providers.length) { %>
+							<button type="button" class="btn btn-sm btn-primary rounded-0" id="api-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('bankapi.connect') %></button>
+							<% } %>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('bankapi.tab') %></div>
+							<div id="a-body"></div>
+						</div>
+					</div>
+					<% } %>
+				</div>
+			</div>
+		</main>
+
+		<!-- Колонки CSV -->
+		<div class="modal fade" id="map-modal" tabindex="-1" aria-labelledby="map-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl">
+				<form class="modal-content rounded-0" id="map-form">
+					<div class="modal-header">
+						<h5 class="modal-title" id="map-title"><%= i18n.__('bank.csv_columns') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('bank.csv_help') %></div>
+						<div class="row g-2 mb-3">
+							<div class="col-md-3">
+								<label class="form-label small mb-1" for="m-delim"><%= i18n.__('bank.csv.delimiter') %></label>
+								<select class="form-select form-select-sm rounded-0" id="m-delim"><option value="auto"><%= i18n.__('bank.format.auto') %></option><option value=";">;</option><option value=",">,</option><option value="tab">Tab</option><option value="|">|</option></select>
+							</div>
+							<div class="col-md-3">
+								<label class="form-label small mb-1" for="m-skip"><%= i18n.__('bank.csv.skip') %></label>
+								<input type="number" min="0" max="50" class="form-control form-control-sm rounded-0" id="m-skip" value="0" />
+							</div>
+							<div class="col-md-3">
+								<label class="form-label small mb-1" for="m-datefmt"><%= i18n.__('bank.csv.date_format') %></label>
+								<select class="form-select form-select-sm rounded-0" id="m-datefmt"><option value="auto"><%= i18n.__('bank.format.auto') %></option><option>dd.mm.yyyy</option><option>yyyy-mm-dd</option><option>dd/mm/yyyy</option><option>mm/dd/yyyy</option><option>yyyymmdd</option></select>
+							</div>
+							<div class="col-md-3 d-flex align-items-end"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="m-refresh"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('bank.csv.reread') %></button></div>
+						</div>
+						<div class="row g-2" id="m-cols"></div>
+						<div class="table-responsive mt-3"><table class="table table-sm table-bordered small mb-0" id="m-sample"></table></div>
+						<div class="form-check mt-2"><input class="form-check-input rounded-0" type="checkbox" id="m-save" checked /><label class="form-check-label" for="m-save"><%= i18n.__('bank.csv.save') %></label></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('bank.upload') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Обробка рядка -->
+		<div class="modal fade" id="p-modal" tabindex="-1" aria-labelledby="p-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl">
+				<div class="modal-content rounded-0">
+					<div class="modal-header">
+						<h5 class="modal-title" id="p-title"><%= i18n.__('bank.process') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="alert alert-light border rounded-0 py-2 mb-3" id="p-line"></div>
+						<ul class="nav nav-pills mb-3">
+							<li class="nav-item"><button type="button" class="nav-link active" data-p="create"><%= i18n.__('bank.p.create') %></button></li>
+							<li class="nav-item"><button type="button" class="nav-link" data-p="link"><%= i18n.__('bank.p.link') %></button></li>
+						</ul>
+						<div id="p-create">
+							<div class="form-text mt-0 mb-2"><%= i18n.__('bank.p.create_help') %></div>
+							<div id="parts"></div>
+							<div class="d-flex align-items-center gap-3 mt-2">
+								<button type="button" class="btn btn-sm btn-primary rounded-0" id="part-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('bank.p.split') %></button>
+								<span class="small" id="parts-sum"></span>
+								<div class="form-check ms-auto"><input class="form-check-input rounded-0" type="checkbox" id="p-remember" checked /><label class="form-check-label" for="p-remember"><%= i18n.__('bank.p.remember') %></label></div>
+							</div>
+						</div>
+						<div id="p-link" class="d-none">
+							<div class="form-text mt-0 mb-2"><%= i18n.__('bank.p.link_help') %></div>
+							<div class="list-group rounded-0" id="cands"></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0 me-auto" id="p-ignore"><%= i18n.__('bank.p.ignore') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="p-save"><%= i18n.__('finance.save') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Правило -->
+		<div class="modal fade" id="rule-modal" tabindex="-1" aria-labelledby="rule-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="rule-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="rule-title"><%= i18n.__('bank.rule') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-2">
+							<div class="col-md-8">
+								<label class="form-label" for="ru-name"><%= i18n.__('bank.f.name') %></label>
+								<input class="form-control rounded-0" id="ru-name" maxlength="255" required />
+							</div>
+							<div class="col-md-4">
+								<label class="form-label" for="ru-org"><%= i18n.__('finance.f.organization') %></label>
+								<select class="form-select rounded-0" id="ru-org"><option value=""><%= i18n.__('bank.all') %></option><% organizations.forEach(function (o) { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select>
+							</div>
+							<div class="col-12"><b class="small"><%= i18n.__('bank.f.conditions') %></b></div>
+							<div class="col-md-3">
+								<label class="form-label small mb-1" for="ru-dir"><%= i18n.__('bank.f.direction') %></label>
+								<select class="form-select form-select-sm rounded-0" id="ru-dir"><option value="any"><%= i18n.__('bank.all') %></option><option value="in"><%= i18n.__('bank.dir.in') %></option><option value="out"><%= i18n.__('bank.dir.out') %></option></select>
+							</div>
+							<div class="col-md-9">
+								<label class="form-label small mb-1" for="ru-purpose"><%= i18n.__('bank.r.purpose_contains') %></label>
+								<input class="form-control form-control-sm rounded-0" id="ru-purpose" maxlength="255" />
+							</div>
+							<div class="col-md-6">
+								<label class="form-label small mb-1" for="ru-name-contains"><%= i18n.__('bank.r.counterparty_contains') %></label>
+								<input class="form-control form-control-sm rounded-0" id="ru-name-contains" maxlength="255" />
+							</div>
+							<div class="col-md-6">
+								<label class="form-label small mb-1" for="ru-code"><%= i18n.__('bank.r.counterparty_code') %></label>
+								<input class="form-control form-control-sm rounded-0" id="ru-code" maxlength="64" />
+							</div>
+							<div class="col-md-3">
+								<label class="form-label small mb-1" for="ru-min"><%= i18n.__('bank.r.amount_min') %></label>
+								<input class="form-control form-control-sm rounded-0" id="ru-min" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,4})?" />
+							</div>
+							<div class="col-md-3">
+								<label class="form-label small mb-1" for="ru-max"><%= i18n.__('bank.r.amount_max') %></label>
+								<input class="form-control form-control-sm rounded-0" id="ru-max" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,4})?" />
+							</div>
+							<div class="col-12 mt-3"><b class="small"><%= i18n.__('bank.f.then') %></b></div>
+							<div class="col-md-4">
+								<label class="form-label small mb-1" for="ru-type"><%= i18n.__('bank.r.op_type') %></label>
+								<select class="form-select form-select-sm rounded-0" id="ru-type"><option value=""><%= i18n.__('bank.r.by_sign') %></option><option value="fee"><%= i18n.__('finance.op_type.fee') %></option></select>
+							</div>
+							<div class="col-md-8">
+								<label class="form-label small mb-1" for="ru-item"><%= i18n.__('finance.f.item') %></label>
+								<select class="form-select form-select-sm rounded-0" id="ru-item"><option value="">—</option><% items.forEach(function (i) { %><option value="<%= i.id %>"><%= i.name %></option><% }) %></select>
+							</div>
+							<div class="col-12">
+								<label class="form-label small mb-1" for="ru-from"><%= i18n.__('bank.r.payout_from') %></label>
+								<select class="form-select form-select-sm rounded-0" id="ru-from"><option value="">—</option><% accounts.filter((a) => a.type === 'payment_system').forEach((a) => { %><option value="<%= a.id %>"><%= a.name %> · <%= a.organization %> · <%= a.currency %></option><% }) %></select>
+								<div class="form-text"><%= i18n.__('bank.r.payout_help') %></div>
+							</div>
+							<div class="col-12 position-relative">
+								<label class="form-label small mb-1" for="ru-party"><%= i18n.__('bank.f.counterparty') %></label>
+								<input class="form-control form-control-sm rounded-0" id="ru-party" autocomplete="off" placeholder="<%= i18n.__('contracts.cp_placeholder') %>" />
+								<div class="list-group rounded-0 shadow-sm cp-results d-none" id="ru-party-results"></div>
+							</div>
+							<div class="col-12 d-flex gap-3">
+								<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="ru-active" checked /><label class="form-check-label" for="ru-active"><%= i18n.__('finance.f.active') %></label></div>
+							</div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('finance.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<% if (bankApi.view) { %>
+		<!-- Підключення банку -->
+		<div class="modal fade" id="api-modal" tabindex="-1" aria-labelledby="api-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="api-form" autocomplete="off">
+					<div class="modal-header">
+						<h5 class="modal-title" id="api-title"><%= i18n.__('bankapi.connect') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-sm-6">
+								<label class="form-label" for="api-provider"><%= i18n.__('bankapi.f.bank') %></label>
+								<select class="form-select rounded-0" id="api-provider"><% bankApi.providers.forEach((p) => { %><option value="<%= p.code %>"><%= p.title %></option><% }) %></select>
+							</div>
+							<div class="col-sm-6">
+								<label class="form-label" for="api-org"><%= i18n.__('bankapi.f.organization') %></label>
+								<select class="form-select rounded-0" id="api-org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select>
+							</div>
+							<div class="col-12"><div class="alert alert-light border rounded-0 small mb-0" id="api-help"></div></div>
+							<div class="col-12" id="api-fields"></div>
+							<div class="col-sm-6">
+								<label class="form-label" for="api-name"><%= i18n.__('bankapi.f.name') %></label>
+								<input class="form-control rounded-0" id="api-name" maxlength="128" />
+							</div>
+							<div class="col-sm-6">
+								<label class="form-label" for="api-interval"><%= i18n.__('bankapi.f.interval') %></label>
+								<select class="form-select rounded-0" id="api-interval"><% bankApi.intervals.forEach((m) => { %><option value="<%= m %>"><%= (m < 60 ? i18n.__('bankapi.every_min').replace('[n]', m) : i18n.__('bankapi.every_hour').replace('[n]', m / 60)) %></option><% }) %></select>
+							</div>
+							<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="api-active" checked /><label class="form-check-label" for="api-active"><%= i18n.__('bankapi.f.active') %></label></div></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0" id="api-save"><%= i18n.__('finance.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Рахунки підключення -->
+		<div class="modal fade" id="acc-modal" tabindex="-1" aria-labelledby="acc-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl">
+				<form class="modal-content rounded-0" id="acc-form">
+					<div class="modal-header">
+						<h5 class="modal-title" id="acc-title"><%= i18n.__('bankapi.accounts') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('bankapi.accounts_help') %></div>
+						<div class="alert alert-warning rounded-0 d-none" id="acc-none"><%= i18n.__('bankapi.no_money_account') %> <a href="/finance/accounts/" class="alert-link"><%= i18n.__('finance.accounts.title') %></a></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('bankapi.accounts') %></div>
+							<div id="acc-body"></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0 me-auto" id="acc-refresh"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('bankapi.refresh') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0" id="acc-save"><%= i18n.__('finance.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const ACCOUNTS = <%- JSON.stringify(accounts).replace(/</g, '\\u003c') %>;
+				const ITEMS = <%- JSON.stringify(items.map(function (i) { return { id: i.id, name: i.name, direction: i.direction }; })).replace(/</g, '\\u003c') %>;
+				const API = <%- JSON.stringify(bankApi).replace(/</g, '\\u003c') %>;
+				const LA = <%- JSON.stringify(i18n.__('bankapi')).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const lBodyTable = new Tabulator("#l-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('bank.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('bank.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('bank.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('bank.f.counterparty') %>", field: "counterparty", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('bank.f.purpose') %>", field: "purpose", formatter: "html", headerSort: false, cssClass: "small purpose", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('bank.f.result') %>", field: "result", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const sBodyTable = new Tabulator("#s-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('bank.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('bank.f.loaded') %>", field: "loaded", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('bank.f.account') %>", field: "account", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('bank.f.period') %>", field: "period", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('bank.f.lines') %>", field: "lines", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "small", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('bank.f.closing') %>", field: "closing", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('bank.f.system_balance') %>", field: "system_balance", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const rBodyTable = new Tabulator("#r-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('bank.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('bank.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('bank.f.conditions') %>", field: "conditions", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('bank.f.then') %>", field: "then", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('bank.f.hits') %>", field: "hits", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "small", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (tpl, vars) => String(tpl).replace(/\[(\w+)\]/g, (m, k) => (k in vars ? vars[k] : m));
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v, cur) => {
+					if (v === null || v === undefined || v === "") return "";
+					const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: dp }) + (cur ? " " + cur : "");
+				};
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('bank.e.server') %>");
+					return d;
+				}
+				async function postForm(url, fd) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('bank.e.server') %>");
+					return d;
+				}
+				/** Пошук клієнта / постачальника: input → вибір { type, id, name } */
+				function partySearch(input, results, onPick) {
+					let timer = null;
+					input.addEventListener("input", () => {
+						onPick(null);
+						clearTimeout(timer);
+						const q = input.value.trim();
+						if (q.length < 2) return results.classList.add("d-none");
+						timer = setTimeout(async () => {
+							try {
+								const d = await post("/api/finance/bank/parties/", { q });
+								results.innerHTML = d.rows.length ? d.rows.map((r, i) => `<button type="button" class="list-group-item list-group-item-action" data-i="${i}">${esc(r.name)} <span class="small text-muted">${esc(({ client: "<%= i18n.__('settlements.party.client') %>", supplier: "<%= i18n.__('settlements.party.supplier') %>" })[r.type])}</span></button>`).join("") : `<div class="list-group-item small text-muted"><%= i18n.__('contracts.none') %></div>`;
+								results.classList.remove("d-none");
+								results.onclick = (e) => {
+									const b = e.target.closest("[data-i]");
+									if (!b) return;
+									const r = d.rows[Number(b.dataset.i)];
+									input.value = `${r.name} (${({ client: "<%= i18n.__('settlements.party.client') %>", supplier: "<%= i18n.__('settlements.party.supplier') %>" })[r.type]})`;
+									results.classList.add("d-none");
+									onPick(r);
+								};
+							} catch (err) {
+								gcDialog.alert(err.message);
+							}
+						}, 250);
+					});
+				}
+
+				/* ─── Завантаження ─── */
+				let mapping = null; // { headers, sample, saved }
+				const mapModal = new bootstrap.Modal($("map-modal"));
+				const COLS = ["date", "amount", "credit", "debit", "direction", "currency", "name", "account", "code", "purpose", "ref"];
+				function renderMap(prev) {
+					const p = prev || (mapping && mapping.saved) || {};
+					const c = p.columns || {};
+					const guess = (k) => {
+						if (c[k]) return c[k];
+						const re = { date: /дат|date|datum|fecha|data/i, amount: /сума|amount|betrag|importe|kwota|montant|bedrag/i, purpose: /призн|purpose|zweck|concepto|opis|tytu|libell|omschr|descr/i, name: /контраг|отрим|платн|name|partner|kontrah|benef|counterparty/i, account: /рахун|iban|account|konto|cuenta|compte/i, code: /єдрпоу|код|code|tax|nip|vat/i, currency: /валют|currency|währ|waluta|devise|moneda/i, ref: /реф|ref|id транз|transaction/i }[k];
+						return re ? (mapping.headers.find((h) => re.test(h)) || "") : "";
+					};
+					$("m-cols").innerHTML = COLS.map(
+						(k) => `<div class="col-md-3 col-lg-2"><label class="form-label small mb-1" for="mc-${k}">${esc(<%- JSON.stringify(i18n.__('bank.col')) %>[k])}${k === "date" ? " *" : ""}</label>
+						<select class="form-select form-select-sm rounded-0" id="mc-${k}"><option value=""><%= i18n.__('bank.csv.not_chosen') %></option>${mapping.headers.map((h) => `<option${guess(k) === h ? " selected" : ""}>${esc(h)}</option>`).join("")}</select></div>`
+					).join("");
+					gcGrid("m-sample").innerHTML = `<thead><tr>${mapping.headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${mapping.sample.map((r) => `<tr>${mapping.headers.map((h) => `<td>${esc(r[h])}</td>`).join("")}</tr>`).join("")}</tbody>`;
+				}
+				function profileFromForm() {
+					const columns = {};
+					COLS.forEach((k) => {
+						const v = $("mc-" + k).value;
+						if (v) columns[k] = v;
+					});
+					return { delimiter: $("m-delim").value, skip: Number($("m-skip").value) || 0, date_format: $("m-datefmt").value, columns };
+				}
+				async function doPreview(profile) {
+					const f = $("up-file").files[0];
+					if (!f) throw new Error("<%= i18n.__('bank.e.file') %>");
+					const fd = new FormData();
+					fd.append("id_account", $("up-account").value);
+					if (profile) fd.append("profile", JSON.stringify(profile));
+					fd.append("file", f);
+					return postForm("/api/finance/bank/preview/", fd);
+				}
+				async function openMap(force) {
+					const d = await doPreview(null);
+					if (d.format !== "csv" && !force) return false;
+					if (d.format !== "csv") throw new Error("<%= i18n.__('bank.csv.not_chosen') %>");
+					mapping = d;
+					const p = d.saved || {};
+					$("m-delim").value = p.delimiter || "auto";
+					$("m-skip").value = p.skip || 0;
+					$("m-datefmt").value = p.date_format || "auto";
+					if (p.skip || (p.delimiter && p.delimiter !== "auto")) mapping = { ...(await doPreview(p)), saved: p };
+					renderMap(p);
+					mapModal.show();
+					return true;
+				}
+				async function doImport(profile, save) {
+					const fd = new FormData();
+					fd.append("id_account", $("up-account").value);
+					fd.append("format", $("up-format").value);
+					if (profile) fd.append("profile", JSON.stringify(profile));
+					if (save) fd.append("save_profile", "1");
+					fd.append("file", $("up-file").files[0]);
+					$("up-go").disabled = true;
+					try {
+						const r = await postForm("/api/finance/bank/import/", fd);
+						notyf.success(fill("<%= i18n.__('bank.imported') %>", { added: r.added, dup: r.duplicates, auto: r.existing + r.payment + r.order + r.rule + r.party, left: r.left }));
+						$("up-file").value = "";
+						$("l-status").value = "new";
+						page = 1;
+						await loadLines();
+					} finally {
+						$("up-go").disabled = false;
+					}
+				}
+				if ($("up-form")) {
+					$("up-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("up-file").files[0]) return gcDialog.alert("<%= i18n.__('bank.e.file') %>");
+						try {
+							const d = await doPreview(null);
+							// CSV без збереженого профілю рахунку — спершу вказати колонки
+							if (d.format === "csv" && ["auto", "csv"].includes($("up-format").value) && !(d.saved && d.saved.columns && d.saved.columns.date)) {
+								await openMap(true);
+								return;
+							}
+							await doImport(null, false);
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+					$("up-map").addEventListener("click", () => openMap(true).catch((err) => gcDialog.alert(err.message)));
+					$("m-refresh").addEventListener("click", async () => {
+						try {
+							const p = profileFromForm();
+							mapping = { ...(await doPreview(p)), saved: p };
+							renderMap(p);
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+					$("map-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const p = profileFromForm();
+						if (!p.columns.date || (!p.columns.amount && !p.columns.credit && !p.columns.debit)) return gcDialog.alert("<%= i18n.__('bank.csv.required') %>");
+						try {
+							await doImport(p, $("m-save").checked);
+							mapModal.hide();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+				}
+
+				/* ─── Рядки ─── */
+				let page = 1;
+				let LINES = [];
+				async function loadLines() {
+					const d = await post("/api/finance/bank/lines/", { status: $("l-status").value || null, id_account: Number($("l-account").value) || null, direction: $("l-dir").value || null, q: $("l-q").value.trim() || null, page, limit: 100 });
+					LINES = d.rows;
+					$("open-count").textContent = d.open || "";
+					lBodyTable.setData(
+						LINES.map((l) => {
+							const v = Number(l.amount);
+							const ops = l.operations
+							.map((o) => `<div class="small"><a href="/finance/money/">${esc(o.number)}</a>${o.status === "void" ? " ✕" : ""} ${esc(o.item || "")}${o.party ? " · " + esc(o.party) : ""}${o.entity === "order" ? ` · <a href="/orders/${o.id_entity}/"><%= i18n.__('finance.money.order') %> ${esc(o.order_reference || "#" + o.id_entity)}</a>` : ""}</div>`)
+							.join("");
+							const badge = `<span class="badge rounded-0 text-bg-${l.status === "new" ? "warning" : l.status === "matched" ? "success" : "secondary"}">${esc(<%- JSON.stringify(i18n.__('bank.status')) %>[l.status])}</span>${l.matched_by ? ` <span class="small text-muted">${esc(<%- JSON.stringify(i18n.__('bank.by')) %>[l.matched_by])}${l.rule_name ? ": " + esc(l.rule_name) : ""}</span>` : ""}`;
+							return {
+								date: `${esc(l.line_date)}<div class="text-muted">${esc(l.account)}</div>`,
+								amount: `<div class="font-monospace text-nowrap ${v > 0 ? "text-success" : "text-danger"}">${esc(fmt(l.amount, l.currency))}</div>`,
+								counterparty: `${esc(l.counterparty_name || "")}<div class="text-muted">${esc([l.counterparty_code, l.counterparty_account].filter(Boolean).join(" · "))}</div>`,
+								purpose: esc(l.purpose || ""),
+								result: `${badge}${ops}`,
+								actions: `${PERM.edit ? (l.status === "new" ? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-process="${l.id}"><%= i18n.__('bank.process') %></button>` : `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-undo="${l.id}" title="<%= i18n.__('bank.undo') %>" aria-label="<%= i18n.__('bank.undo') %>"><i class="fa-solid fa-rotate-left"></i></button>`) : ""}`,
+							};
+						})
+					);
+					$("l-total").textContent = fill("<%= i18n.__('bank.total') %>", { n: d.total });
+					$("l-prev").disabled = page <= 1;
+					$("l-next").disabled = page * d.limit >= d.total;
+				}
+				const runLines = () => loadLines().catch((err) => gcDialog.alert(err.message));
+				$("l-filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					page = 1;
+					runLines();
+				});
+				$("l-prev").addEventListener("click", () => ((page = Math.max(1, page - 1)), runLines()));
+				$("l-next").addEventListener("click", () => (page++, runLines()));
+
+				/* ─── Обробка ─── */
+				const pModal = new bootstrap.Modal($("p-modal"));
+				let cur = null;
+				let mode = "create";
+				function partRow(p) {
+					const v = Number(cur.amount);
+					const dir = v > 0 ? "in" : "out";
+					const items = ITEMS.filter((i) => i.direction === dir || i.direction === "both");
+					const i = document.querySelectorAll(".part").length;
+					return `<div class="part row g-2 align-items-end border-bottom pb-2 mb-2">
+						<div class="col-md-2"><label class="form-label small mb-1"><%= i18n.__('bank.f.amount') %></label><input class="form-control form-control-sm rounded-0 font-monospace" data-k="amount" inputmode="decimal" value="${esc(p.amount || "")}" /></div>
+						<div class="col-md-3"><label class="form-label small mb-1"><%= i18n.__('finance.f.item') %></label><select class="form-select form-select-sm rounded-0" data-k="item"><option value="">—</option>${items.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></div>
+						<div class="col-md-3 position-relative"><label class="form-label small mb-1"><%= i18n.__('bank.f.counterparty') %></label><input class="form-control form-control-sm rounded-0" data-k="party" autocomplete="off" placeholder="<%= i18n.__('contracts.cp_placeholder') %>" /><div class="list-group rounded-0 shadow-sm cp-results d-none" data-k="party-results"></div></div>
+						<div class="col-md-3 position-relative ${v > 0 ? "" : "d-none"}"><label class="form-label small mb-1"><%= i18n.__('finance.money.order') %></label><input class="form-control form-control-sm rounded-0" data-k="order" autocomplete="off" placeholder="<%= i18n.__('bank.p.order_ph') %>" /><div class="list-group rounded-0 shadow-sm cp-results d-none" data-k="order-results"></div></div>
+						<div class="col-md-1 text-end">${i ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-part-del aria-label="<%= i18n.__('finance.remove') %>"><i class="fa-solid fa-xmark"></i></button>` : ""}</div>
+					</div>`;
+				}
+				function wirePart(el) {
+					partySearch(el.querySelector('[data-k="party"]'), el.querySelector('[data-k="party-results"]'), (r) => (el._party = r));
+					const oi = el.querySelector('[data-k="order"]');
+					const or = el.querySelector('[data-k="order-results"]');
+					let t = null;
+					oi.addEventListener("input", () => {
+						el._order = null;
+						clearTimeout(t);
+						const q = oi.value.trim();
+						if (!q) return or.classList.add("d-none");
+						t = setTimeout(async () => {
+							try {
+								const d = await post("/api/finance/bank/orders/", { id: cur.id, q });
+								or.innerHTML = d.rows.length ? d.rows.map((o, i) => `<button type="button" class="list-group-item list-group-item-action small" data-i="${i}">${esc(o.reference || "#" + o.id)} · ${esc(o.client || "")} · ${esc(fmt(o.total, cur.currency))} <span class="text-muted">${esc(fill("<%= i18n.__('bank.p.unpaid') %>", { v: fmt(o.unpaid, cur.currency) }))}</span></button>`).join("") : `<div class="list-group-item small text-muted"><%= i18n.__('contracts.none') %></div>`;
+								or.classList.remove("d-none");
+								or.onclick = (e) => {
+									const b = e.target.closest("[data-i]");
+									if (!b) return;
+									const o = d.rows[Number(b.dataset.i)];
+									el._order = o;
+									oi.value = `${o.reference || "#" + o.id} · ${o.client || ""}`;
+									or.classList.add("d-none");
+									const a = el.querySelector('[data-k="amount"]');
+									if (!a.value) a.value = o.unpaid;
+									partsSum();
+								};
+							} catch (err) {
+								gcDialog.alert(err.message);
+							}
+						}, 250);
+					});
+				}
+				function partsSum() {
+					let s = 0;
+					document.querySelectorAll('.part [data-k="amount"]').forEach((x) => (s += Number(x.value.replace(",", ".")) || 0));
+					const need = Math.abs(Number(cur.amount));
+					const ok = Math.abs(s - need) < 0.005;
+					$("parts-sum").innerHTML = `<span class="${ok ? "text-success" : "text-danger"}">${esc(fill("<%= i18n.__('bank.p.split_sum') %>", { sum: fmt(s.toFixed(2), cur.currency), need: fmt(need.toFixed(2), cur.currency) }))}</span>`;
+				}
+				function addPart(p) {
+					$("parts").insertAdjacentHTML("beforeend", partRow(p || {}));
+					wirePart($("parts").lastElementChild);
+					partsSum();
+				}
+				$("part-add").addEventListener("click", () => addPart({}));
+				$("parts").addEventListener("input", partsSum);
+				$("parts").addEventListener("click", (e) => {
+					const d = e.target.closest("[data-part-del]");
+					if (d) (d.closest(".part").remove(), partsSum());
+				});
+				function setMode(m) {
+					mode = m;
+					document.querySelectorAll("[data-p]").forEach((b) => b.classList.toggle("active", b.dataset.p === m));
+					$("p-create").classList.toggle("d-none", m !== "create");
+					$("p-link").classList.toggle("d-none", m !== "link");
+				}
+				document.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.p)));
+				async function openProcess(id) {
+					cur = LINES.find((x) => x.id === id);
+					$("p-line").innerHTML = `<b class="font-monospace ${Number(cur.amount) > 0 ? "text-success" : "text-danger"}">${esc(fmt(cur.amount, cur.currency))}</b> · ${esc(cur.line_date)} · ${esc(cur.account)}<br>${esc(cur.counterparty_name || "")} ${esc([cur.counterparty_code, cur.counterparty_account].filter(Boolean).join(" · "))}<div class="small text-muted">${esc(cur.purpose || "")}</div>`;
+					$("parts").innerHTML = "";
+					addPart({ amount: String(Math.abs(Number(cur.amount)).toFixed(String(cur.amount).split(".")[1]?.length || 0)) });
+					setMode("create");
+					$("cands").innerHTML = "";
+					pModal.show();
+					try {
+						const d = await post("/api/finance/bank/candidates/", { id });
+						$("cands").innerHTML = d.rows.length
+							? d.rows
+									.map(
+										(o) => `<label class="list-group-item d-flex gap-2"><input class="form-check-input rounded-0" type="checkbox" value="${o.id}" ${o.exact && d.rows.filter((x) => x.exact).length === 1 ? "checked" : ""} />
+							<span class="flex-grow-1">${esc(o.number)} · ${esc(o.op_date)} · ${esc(o.client || o.supplier || o.counterparty || "")}${o.entity === "order" ? " · " + "<%= i18n.__('finance.money.order') %>" + " " + esc(o.order_reference || "#" + o.id_entity) : ""}<div class="small text-muted">${esc(o.description || "")}</div></span>
+							<span class="font-monospace ${o.exact ? "fw-bold" : ""}">${esc(fmt(o.amount, o.currency))}</span></label>`
+									)
+									.join("")
+							: `<div class="list-group-item text-muted small"><%= i18n.__('bank.p.no_cands') %></div>`;
+						if (d.rows.some((x) => x.exact)) setMode("link");
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				}
+				$("p-save").addEventListener("click", async () => {
+					try {
+						if (mode === "link") {
+							const ids = [...document.querySelectorAll("#cands input:checked")].map((x) => Number(x.value));
+							if (!ids.length) return gcDialog.alert("<%= i18n.__('bank.e.choose') %>");
+							await post("/api/finance/bank/process/", { id: cur.id, action: "link", ids });
+						} else {
+							const parts = [...document.querySelectorAll(".part")].map((el) => ({
+								amount: el.querySelector('[data-k="amount"]').value.trim().replace(",", "."),
+								id_cashflow_item: Number(el.querySelector('[data-k="item"]').value) || null,
+								party_type: el._party ? el._party.type : null,
+								id_party: el._party ? el._party.id : null,
+								id_order: el._order ? el._order.id : null,
+							}));
+							await post("/api/finance/bank/process/", { id: cur.id, action: "create", parts, remember: $("p-remember").checked });
+						}
+						pModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						runLines();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+				$("p-ignore").addEventListener("click", async () => {
+					if (!(await gcDialog.confirm("<%= i18n.__('bank.confirm_ignore') %>"))) return;
+					try {
+						await post("/api/finance/bank/process/", { id: cur.id, action: "ignore" });
+						pModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						runLines();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+				document.addEventListener("click", async (e) => {
+					const p = e.target.closest("[data-process]");
+					if (p) return openProcess(Number(p.dataset.process));
+					const u = e.target.closest("[data-undo]");
+					if (u) {
+						if (!(await gcDialog.confirm("<%= i18n.__('bank.confirm_undo') %>"))) return;
+						try {
+							await post("/api/finance/bank/undo/", { id: Number(u.dataset.undo) });
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							runLines();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					}
+				});
+
+				/* ─── Виписки ─── */
+				async function loadStatements() {
+					const d = await post("/api/finance/bank/statements/", {});
+					sBodyTable.setData(
+						d.rows.map((s) => {
+							const diff = s.difference !== null && Number(s.difference) !== 0;
+							return {
+								loaded: `${esc(String(s.date_add).slice(0, 16))}<div class="text-muted">${esc([s.file_name, API.titles[s.format] || s.format].filter(Boolean).join(" · "))}</div>`,
+								account: esc(s.account),
+								period: `${esc(String(s.period_from || "").slice(0, 10))} — ${esc(String(s.period_to || "").slice(0, 10))}`,
+								lines: `${s.lines_new} / ${s.lines_total}${s.lines_open ? ` <span class="badge text-bg-warning rounded-0">${s.lines_open}</span>` : ""}`,
+								closing: esc(fmt(s.closing_balance, s.currency)),
+								system_balance: `<div class="font-monospace ${diff ? "text-danger" : "text-success"}">${s.system_balance !== null ? esc(fmt(s.system_balance, s.currency)) + `<div class="small">${diff ? esc(fill("<%= i18n.__('bank.diff') %>", { v: fmt(s.difference, s.currency) })) : "<%= i18n.__('bank.ok_balance') %>"}</div>` : ""}</div>`,
+								actions: PERM.delete && s.lines_open === s.lines_new ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-st-del="${s.id}" aria-label="<%= i18n.__('finance.remove') %>"><i class="fa-solid fa-trash"></i></button>` : "",
+							};
+						})
+					);
+				}
+				$("tab-statements-btn").addEventListener("shown.bs.tab", () => loadStatements().catch((err) => gcDialog.alert(err.message)));
+				document.addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-st-del]");
+					if (!b) return;
+					if (!(await gcDialog.confirm("<%= i18n.__('bank.confirm_delete') %>", { danger: true }))) return;
+					try {
+						await post("/api/finance/bank/statement/delete/", { id: Number(b.dataset.stDel) });
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						loadStatements();
+						runLines();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* ─── Правила ─── */
+				let RULES = [];
+				async function loadRules() {
+					RULES = (await post("/api/finance/bank/rules/")).rows;
+					rBodyTable.setData(
+						RULES.map((r) => ({
+							_attr: { class: r.active ? "" : "text-muted" },
+							name: `<b>${esc(r.name)}</b>${r.organization ? `<div class="small text-muted">${esc(r.organization)}</div>` : ""}`,
+							conditions: `${esc(({ in: "<%= i18n.__('bank.dir.in') %>", out: "<%= i18n.__('bank.dir.out') %>", any: "<%= i18n.__('bank.all') %>" })[r.direction])}${r.purpose_contains ? ' · "' + esc(r.purpose_contains) + '"' : ""}${r.counterparty_contains ? " · " + esc(r.counterparty_contains) : ""}${r.counterparty_code ? " · " + esc(r.counterparty_code) : ""}${r.amount_min !== null || r.amount_max !== null ? ` · ${esc(r.amount_min || "0")}–${esc(r.amount_max || "∞")}` : ""}`,
+							then: `${esc(r.item || "")}${r.party ? " · " + esc(r.party) : ""}`,
+							hits: r.hits,
+							actions: `${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-rule-edit="${r.id}" aria-label="<%= i18n.__('finance.edit') %>"><i class="fa-solid fa-pen"></i></button> <button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-rule-del="${r.id}" aria-label="<%= i18n.__('finance.remove') %>"><i class="fa-solid fa-trash"></i></button>` : ""}`,
+						}))
+					);
+				}
+				$("tab-rules-btn").addEventListener("shown.bs.tab", () => loadRules().catch((err) => gcDialog.alert(err.message)));
+				if ($("rule-add")) {
+					const ruleModal = new bootstrap.Modal($("rule-modal"));
+					let editing = 0;
+					let party = null;
+					partySearch($("ru-party"), $("ru-party-results"), (r) => (party = r));
+					const openRule = (r) => {
+						editing = r ? r.id : 0;
+						party = r && r.party_type ? { type: r.party_type, id: r.id_party, name: r.party } : null;
+						$("ru-name").value = r ? r.name : "";
+						$("ru-org").value = r && r.id_organization ? r.id_organization : "";
+						$("ru-dir").value = r ? r.direction : "any";
+						$("ru-purpose").value = r ? r.purpose_contains || "" : "";
+						$("ru-name-contains").value = r ? r.counterparty_contains || "" : "";
+						$("ru-code").value = r ? r.counterparty_code || "" : "";
+						$("ru-min").value = r ? r.amount_min || "" : "";
+						$("ru-max").value = r ? r.amount_max || "" : "";
+						$("ru-type").value = r && r.op_type === "fee" ? "fee" : "";
+						$("ru-from").value = r && r.id_account_from ? r.id_account_from : "";
+						$("ru-item").value = r && r.id_cashflow_item ? r.id_cashflow_item : "";
+						$("ru-party").value = party ? `${party.name} (${({ client: "<%= i18n.__('settlements.party.client') %>", supplier: "<%= i18n.__('settlements.party.supplier') %>" })[party.type]})` : "";
+						$("ru-active").checked = r ? r.active : true;
+						ruleModal.show();
+					};
+					$("rule-add").addEventListener("click", () => openRule(null));
+					document.addEventListener("click", async (e) => {
+						const ed = e.target.closest("[data-rule-edit]");
+						if (ed) return openRule(RULES.find((r) => r.id === Number(ed.dataset.ruleEdit)));
+						const del = e.target.closest("[data-rule-del]");
+						if (!del) return;
+						if (!(await gcDialog.confirm("<%= i18n.__('bank.confirm_delete') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/bank/rules/delete/", { id: Number(del.dataset.ruleDel) });
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							loadRules();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+					$("rule-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("rule-form").checkValidity()) return $("rule-form").reportValidity();
+						const num = (id) => $(id).value.trim().replace(",", ".") || null;
+						try {
+							await post("/api/finance/bank/rules/save/", {
+								id: editing || null,
+								name: $("ru-name").value.trim(),
+								id_organization: Number($("ru-org").value) || null,
+								direction: $("ru-dir").value,
+								purpose_contains: $("ru-purpose").value.trim() || null,
+								counterparty_contains: $("ru-name-contains").value.trim() || null,
+								counterparty_code: $("ru-code").value.trim() || null,
+								amount_min: num("ru-min"),
+								amount_max: num("ru-max"),
+								op_type: $("ru-type").value || null,
+								id_account_from: Number($("ru-from").value) || null,
+								id_cashflow_item: Number($("ru-item").value) || null,
+								party_type: party ? party.type : null,
+								id_party: party ? party.id : null,
+								active: $("ru-active").checked,
+							});
+							ruleModal.hide();
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							loadRules();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+					$("reprocess").addEventListener("click", async () => {
+						try {
+							const r = await post("/api/finance/bank/reprocess/");
+							notyf.success(fill("<%= i18n.__('bank.reprocessed') %>", { auto: r.existing + r.payment + r.order + r.rule + r.party, left: r.left }));
+							runLines();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+				}
+
+				/* ─── Банки через API ─── */
+				let CONNS = [];
+				let polling = null;
+				const apiList = async () => (CONNS = (await post("/api/finance/bank/api/list/")).rows);
+				/** Завантаження йде у фоні: чекаємо, доки підключення звільняться */
+				function poll(quiet) {
+					clearTimeout(polling);
+					polling = setTimeout(async () => {
+						try {
+							await apiList();
+							paintConns();
+							if (CONNS.some((c) => c.busy)) return poll(quiet);
+							if ($("api-load")) $("api-load").disabled = false;
+							if (!quiet) CONNS.some((c) => c.active && c.accounts.some((a) => a.error)) ? notyf.error(LA.done_errors) : notyf.success(LA.done);
+							await loadLines();
+							if ($("tab-statements").classList.contains("active")) await loadStatements();
+						} catch (err) {
+							if ($("api-load")) $("api-load").disabled = false;
+							gcDialog.alert(err.message);
+						}
+					}, 3000);
+				}
+				async function startLoad(id) {
+					try {
+						if ($("api-load")) $("api-load").disabled = true;
+						await post("/api/finance/bank/api/start/", { id: id || null });
+						notyf.success(LA.started);
+						poll(false);
+					} catch (err) {
+						if ($("api-load")) $("api-load").disabled = false;
+						gcDialog.alert(err.message);
+					}
+				}
+				if ($("api-load")) $("api-load").addEventListener("click", () => startLoad(null));
+
+				let aBodyTable = null;
+				function paintConns() {
+					if (!aBodyTable) return;
+					const badge = (cls, t) => `<span class="badge rounded-0 text-bg-${cls}">${esc(t)}</span>`;
+					const every = (m) => fill(m < 60 ? LA.every_min : LA.every_hour, { n: m < 60 ? m : m / 60 });
+					aBodyTable.setData(
+						CONNS.flatMap((c) =>
+							(c.accounts.length ? c.accounts : [null]).map((a, i) => {
+								const state = !c.available ? badge("secondary", LA.s.unavailable) : !c.active ? badge("secondary", LA.s.off) : c.busy ? badge("info", LA.s.busy) : !a ? "" : a.error ? badge("danger", LA.s.error) : a.last_sync ? badge("success", LA.s.ok) : "";
+								const b = (attr, icon, label, cls) => `<button type="button" class="btn btn-sm btn-${cls || "primary"} rounded-0" data-${attr}="${c.id}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid fa-${icon}"></i></button>`;
+								return {
+									connection: i ? "" : `<b>${esc(c.name)}</b><div class="small text-muted">${esc([c.title !== c.name ? c.title : "", c.organization, c.hint ? "••••" + c.hint : "", every(c.interval_min)].filter(Boolean).join(" · "))}</div>`,
+									account: a ? `${esc(a.account)}<div class="small text-muted font-monospace">${esc(a.iban || a.remote_id)}</div>` : `<span class="text-danger">${esc(LA.not_linked)}</span>`,
+									state: `${state}${a && a.error ? `<div class="small text-danger">${esc(a.error)}</div>` : ""}${a && a.reversed ? `<div class="small text-danger">${esc(fill(LA.reversed, { list: a.reversed.map((r) => `${r.date} ${r.amount}`).join("; ") }))}</div>` : ""}`,
+									synced: a ? esc(a.synced_to || "—") : "",
+									last: a ? esc(a.last_sync || "—") : "",
+									actions: i ? "" : `<div class="d-inline-flex gap-1">${PERM.add && c.active && c.available && c.accounts.length ? b("api-start", "cloud-arrow-down", LA.load) : ""}${(API.edit || API.add) && c.available ? b("api-acc", "list-check", LA.accounts) : ""}${API.edit && c.available ? b("api-edit", "pen", LA.edit) : ""}${API.delete ? b("api-del", "trash", LA.remove, "danger") : ""}</div>`,
+								};
+							})
+						)
+					);
+				}
+				if (API.view) {
+					aBodyTable = new Tabulator("#a-body", {
+						layout: "fitColumns",
+						placeholder: LA.empty,
+						columns: [
+							{ title: LA.f.connection, field: "connection", formatter: "html", headerSort: false, minWidth: 200, widthGrow: 3, variableHeight: true },
+							{ title: LA.f.account, field: "account", formatter: "html", headerSort: false, minWidth: 220, widthGrow: 3 },
+							{ title: LA.f.state, field: "state", formatter: "html", headerSort: false, cssClass: "text-wrap", minWidth: 160, widthGrow: 3, variableHeight: true },
+							{ title: LA.f.synced, field: "synced", formatter: "html", headerSort: false, minWidth: 120, widthGrow: 1 },
+							{ title: LA.f.last, field: "last", formatter: "html", headerSort: false, minWidth: 140, widthGrow: 1 },
+							{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", width: 170 },
+						],
+					});
+					const showConns = async () => {
+						await apiList();
+						paintConns();
+						if (CONNS.some((c) => c.busy)) poll(true);
+					};
+					const runConns = () => showConns().catch((err) => gcDialog.alert(err.message));
+					$("tab-api-btn").addEventListener("shown.bs.tab", runConns);
+
+					/* Підключення: поля доступу дає модуль банку */
+					const apiModal = new bootstrap.Modal($("api-modal"));
+					let editing = null;
+					const provider = () => API.providers.find((p) => p.code === $("api-provider").value);
+					function paintProvider() {
+						const p = provider();
+						$("api-help").innerHTML = p ? `<b>${esc(LA.where)}.</b> ${esc(p.help)}${p.url ? ` <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="alert-link">${esc(p.url.replace(/^https?:\/\/|\/$/g, ""))}</a>` : ""}` : "";
+						$("api-fields").innerHTML = p ? p.fields.map((f) => `<div class="mb-2"><label class="form-label" for="api-f-${esc(f.key)}">${esc(f.label)}</label><input class="form-control rounded-0" id="api-f-${esc(f.key)}" data-cred="${esc(f.key)}" maxlength="2000" type="${f.secret ? "password" : "text"}" autocomplete="${f.secret ? "new-password" : "off"}"${f.required && !editing ? " required" : ""} placeholder="${editing ? esc(LA.keep) : ""}" /></div>`).join("") : "";
+						if (!editing) $("api-name").value = p ? p.title : "";
+					}
+					function openConn(c) {
+						editing = c || null;
+						$("api-title").textContent = c ? c.name : LA.connect;
+						if (c) $("api-provider").value = c.provider;
+						if (c) $("api-org").value = c.id_organization;
+						$("api-provider").disabled = $("api-org").disabled = !!c;
+						paintProvider();
+						if (c) $("api-name").value = c.name;
+						$("api-interval").value = c ? c.interval_min : 30;
+						$("api-active").checked = c ? c.active : true;
+						apiModal.show();
+					}
+					$("api-provider").addEventListener("change", paintProvider);
+					if ($("api-add")) $("api-add").addEventListener("click", () => openConn(null));
+					$("api-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const cred = {};
+						// При зміні порожнє поле не надсилається: сервер лишить попереднє значення
+						document.querySelectorAll("[data-cred]").forEach((x) => (x.value.trim() || !editing) && (cred[x.dataset.cred] = x.value.trim()));
+						$("api-save").disabled = true;
+						try {
+							const fresh = !editing;
+							const r = await post("/api/finance/bank/api/save/", { id: editing ? editing.id : null, provider: $("api-provider").value, id_organization: Number($("api-org").value), name: $("api-name").value.trim(), interval_min: Number($("api-interval").value), active: $("api-active").checked, cred });
+							apiModal.hide();
+							notyf.success(LA.saved);
+							await showConns();
+							if (fresh) await openAccounts(r.id, false);
+						} catch (err) {
+							gcDialog.alert(err.message);
+						} finally {
+							$("api-save").disabled = false;
+						}
+					});
+
+					/* Рахунки банку ↔ рахунки грошей */
+					const accModal = new bootstrap.Modal($("acc-modal"));
+					let ACCS = null;
+					const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+					const accTable = new Tabulator("#acc-body", {
+						layout: "fitColumns",
+						placeholder: LA.empty,
+						columns: [
+							{ title: LA.f.remote, field: "remote", formatter: "html", headerSort: false, minWidth: 260, widthGrow: 3 },
+							{ title: LA.f.account, field: "account", formatter: "html", headerSort: false, minWidth: 220, widthGrow: 2 },
+							{ title: LA.f.date_from, field: "date", formatter: "html", headerSort: false, width: 180 },
+						],
+					});
+					async function openAccounts(id, refresh) {
+						ACCS = await post("/api/finance/bank/api/remote/", { id, refresh });
+						$("acc-none").classList.toggle("d-none", !!ACCS.accounts.length);
+						const paint = () =>
+							accTable.setData(
+								ACCS.rows.map((r, i) => ({
+									remote: `<span class="font-monospace">${esc(r.iban || r.remote_id)}</span><div class="small text-muted">${esc([r.name, r.balance !== null && r.balance !== undefined ? fmt(r.balance, r.currency) : r.currency].filter(Boolean).join(" · "))}</div>`,
+									account: `<select class="form-select form-select-sm rounded-0" data-acc="${i}" aria-label="${esc(LA.f.account)}"><option value="">—</option>${ACCS.accounts.filter((a) => a.currency === r.currency).map((a) => `<option value="${a.id}"${a.id === r.id_account ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select>`,
+									date: `<input type="date" class="form-control form-control-sm rounded-0" data-from="${i}" value="${esc(r.date_from)}" max="${today}" aria-label="${esc(LA.f.date_from)}" />`,
+								}))
+							);
+						// Таблиця у прихованому вікні не має ширини: малюється, коли його показано
+						if ($("acc-modal").classList.contains("show")) return paint();
+						$("acc-modal").addEventListener("shown.bs.modal", () => (accTable.redraw(true), paint()), { once: true });
+						accModal.show();
+					}
+					$("acc-refresh").addEventListener("click", async () => {
+						$("acc-refresh").disabled = true;
+						try {
+							await openAccounts(ACCS.id, true);
+							notyf.success(LA.done);
+						} catch (err) {
+							gcDialog.alert(err.message);
+						} finally {
+							$("acc-refresh").disabled = false;
+						}
+					});
+					$("acc-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const rows = ACCS.rows.map((r, i) => ({ remote_id: r.remote_id, id_account: Number(document.querySelector(`[data-acc="${i}"]`).value) || null, date_from: document.querySelector(`[data-from="${i}"]`).value || null }));
+						$("acc-save").disabled = true;
+						try {
+							const r = await post("/api/finance/bank/api/accounts/", { id: ACCS.id, rows });
+							accModal.hide();
+							notyf.success(LA.saved);
+							await showConns();
+							const c = CONNS.find((x) => x.id === r.id);
+							if (r.n && PERM.add && c && c.active) startLoad(r.id);
+						} catch (err) {
+							gcDialog.alert(err.message);
+						} finally {
+							$("acc-save").disabled = false;
+						}
+					});
+					$("a-body").addEventListener("click", async (e) => {
+						const at = (k) => {
+							const b = e.target.closest(`[data-${k}]`);
+							return b ? Number(b.getAttribute(`data-${k}`)) : 0;
+						};
+						try {
+							if (at("api-start")) await startLoad(at("api-start"));
+							else if (at("api-edit")) openConn(CONNS.find((c) => c.id === at("api-edit")));
+							else if (at("api-acc")) await openAccounts(at("api-acc"), false);
+							else if (at("api-del") && (await gcDialog.confirm(LA.remove_q, { danger: true }))) {
+								await post("/api/finance/bank/api/delete/", { id: at("api-del") });
+								notyf.success(LA.removed);
+								await showConns();
+							}
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+					if ($("tab-api").classList.contains("active")) runConns();
+				}
+				if ($("tab-statements").classList.contains("active")) loadStatements().catch((err) => gcDialog.alert(err.message));
+				if ($("tab-rules").classList.contains("active")) loadRules().catch((err) => gcDialog.alert(err.message));
+
+				runLines();
+			})();
+		</script>
+	</body>
+</html>

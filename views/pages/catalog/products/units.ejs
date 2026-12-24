@@ -1,0 +1,226 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('catalog.units.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('catalog.units.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('catalog.groups.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/catalog/settings/"><%= i18n.__('catalog.menu.group_settings') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('catalog.units.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/catalog/settings/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('catalog.units.back') %>"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<% if (perms.edit) { %>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0" id="u-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('catalog.units.add') %></button>
+			</div>
+		</div>
+		<% } %>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('catalog.units.help') %></div>
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('catalog.units.title') %></span></div>
+					<div class="table-responsive">
+						<table class="table table-sm align-middle" aria-label="<%= i18n.__('catalog.units.title') %>">
+							<thead><tr><th><%= i18n.__('catalog.units.f.code') %></th><th><%= i18n.__('catalog.units.f.name') %></th><th><%= i18n.__('catalog.units.f.symbol') %></th><th><%= i18n.__('catalog.units.f.un_code') %></th><th class="text-end"><%= i18n.__('catalog.units.f.decimals') %></th><th><%= i18n.__('catalog.units.f.national') %></th><th class="text-end"><%= i18n.__('catalog.units.f.usage') %></th><th></th></tr></thead>
+							<tbody id="u-body"></tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="u-modal" tabindex="-1" aria-labelledby="u-title" aria-hidden="true">
+			<div class="modal-dialog modal-lg">
+				<form class="modal-content rounded-0" id="u-form" novalidate autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="u-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('catalog.units.close') %>"></button></div>
+					<div class="modal-body">
+						<fieldset<%= perms.edit ? '' : ' disabled' %>>
+							<div class="row g-2 mb-3">
+								<div class="col-sm-3"><label class="form-label small mb-1" for="u-code"><%= i18n.__('catalog.units.f.code') %> *</label><input class="form-control rounded-0 font-monospace" id="u-code" maxlength="16" pattern="[a-z0-9_]+" required /><div class="form-text"><%= i18n.__('catalog.units.h.code') %></div></div>
+								<div class="col-sm-3"><label class="form-label small mb-1" for="u-un"><%= i18n.__('catalog.units.f.un_code') %></label><input class="form-control rounded-0 text-uppercase font-monospace" id="u-un" maxlength="3" /><div class="form-text"><%= i18n.__('catalog.units.h.un_code') %></div></div>
+								<div class="col-sm-2"><label class="form-label small mb-1" for="u-dp"><%= i18n.__('catalog.units.f.decimals') %></label><input type="number" min="0" max="6" step="1" class="form-control rounded-0" id="u-dp" value="0" /></div>
+								<div class="col-sm-2"><label class="form-label small mb-1" for="u-sort"><%= i18n.__('catalog.units.f.sort') %></label><input type="number" step="1" class="form-control rounded-0" id="u-sort" value="0" /></div>
+								<div class="col-sm-2 d-flex align-items-end"><div class="form-check form-switch mb-2"><input class="form-check-input rounded-0" type="checkbox" role="switch" id="u-active" checked /><label class="form-check-label" for="u-active"><%= i18n.__('catalog.units.f.active') %></label></div></div>
+							</div>
+							<h6 class="mb-2"><%= i18n.__('catalog.units.names') %></h6>
+							<div class="row g-2 mb-3">
+								<% languages.forEach((l) => { %>
+								<div class="col-sm-6 col-lg-4"><div class="input-group input-group-sm">
+									<span class="input-group-text rounded-0"><%= String(l.iso).toUpperCase() %></span>
+									<input class="form-control rounded-0" data-name="<%= l.id %>" maxlength="64" placeholder="<%= i18n.__('catalog.units.f.name') %>" aria-label="<%= i18n.__('catalog.units.f.name') %> <%= l.iso %>" />
+									<input class="form-control rounded-0" data-symbol="<%= l.id %>" maxlength="16" placeholder="<%= i18n.__('catalog.units.f.symbol') %>" style="max-width: 6rem" aria-label="<%= i18n.__('catalog.units.f.symbol') %> <%= l.iso %>" />
+								</div></div>
+								<% }) %>
+							</div>
+							<h6 class="mb-1"><%= i18n.__('catalog.units.national_title') %></h6>
+							<div class="form-text mt-0 mb-2"><%= i18n.__('catalog.units.h.national') %></div>
+							<table class="table table-sm align-middle mb-2" aria-label="<%= i18n.__('catalog.units.national_title') %>">
+								<thead><tr><th style="width: 6rem"><%= i18n.__('catalog.units.f.country') %></th><th style="width: 9rem"><%= i18n.__('catalog.units.f.national_code') %></th><th><%= i18n.__('catalog.units.f.national_name') %></th><th></th></tr></thead>
+								<tbody id="nc-body"></tbody>
+							</table>
+							<datalist id="nc-list"></datalist>
+							<button type="button" class="btn btn-sm btn-primary rounded-0" id="nc-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('catalog.units.add_code') %></button>
+						</fieldset>
+					</div>
+					<div class="modal-footer">
+						<% if (perms.edit) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="u-delete"><%= i18n.__('catalog.units.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('catalog.units.close') %></button>
+						<% if (perms.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('catalog.units.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const LANGS = <%- JSON.stringify(languages.map((l) => ({ id: l.id, iso: l.iso }))).replace(/</g, '\\u003c') %>;
+				const COUNTRIES = <%- JSON.stringify(countries) %>;
+				const T = <%- JSON.stringify({ server: i18n.__('catalog.common.server_error'), add: i18n.__('catalog.units.add'), edit: i18n.__('catalog.units.edit'), saved: i18n.__('catalog.units.saved'), deleted: i18n.__('catalog.units.deleted'), confirm_delete: i18n.__('catalog.units.confirm_delete'), system: i18n.__('catalog.units.system'), inactive: i18n.__('catalog.units.inactive'), remove: i18n.__('catalog.units.remove'), usage: i18n.__('catalog.units.usage') }).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const uBodyGrid = gcGrid("u-body");
+				const ncBodyGrid = gcGrid("nc-body");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.error || T.server);
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				const modal = bootstrap.Modal.getOrCreateInstance($("u-modal"));
+				let rows = [];
+				let cur = null;
+				const nameOf = (u) => {
+					const first = LANGS.map((l) => u.names[l.id]).find(Boolean) || Object.values(u.names)[0];
+					return first || { name: u.code, symbol: u.code };
+				};
+
+				async function load() {
+					try {
+						rows = (await post("/api/catalog/products/units/list/")).rows;
+						uBodyGrid.set(rows
+							.map((u) => {
+								const n = nameOf(u);
+								const used = u.usage.products + u.usage.alternatives + u.usage.purchase_orders;
+								return `<tr data-id="${u.id}" role="button"><td class="font-monospace">${esc(u.code)}${u.is_system ? ` <span class="badge rounded-0 text-bg-light border">${esc(T.system)}</span>` : ""}${u.active ? "" : ` <span class="badge rounded-0 text-bg-secondary">${esc(T.inactive)}</span>`}</td>
+									<td>${esc(n.name)}</td><td>${esc(n.symbol)}</td><td class="font-monospace">${esc(u.un_code)}</td><td class="text-end">${u.decimals}</td>
+									<td class="small">${u.codes.map((c) => `${esc(c.country)}: <span class="font-monospace">${esc(c.code)}</span>${c.name ? " " + esc(c.name) : ""}`).join("<br>")}</td>
+									<td class="text-end small" title="${esc(T.usage)}">${used || ""}</td><td class="text-end"><i class="fa-solid fa-pen text-muted"></i></td></tr>`;
+							})
+							.join(""));
+					} catch (e) {
+						fail(e);
+					}
+				}
+				function ncRow(c) {
+					const opts = [...new Set([...COUNTRIES, c.country].filter(Boolean))];
+					return `<tr><td><input class="form-control form-control-sm rounded-0 text-uppercase" data-k="country" maxlength="2" list="nc-countries" value="${esc(c.country || COUNTRIES[0] || "")}" aria-label="country" /><datalist id="nc-countries">${opts.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist></td>
+						<td><input class="form-control form-control-sm rounded-0 font-monospace" data-k="code" maxlength="16" list="nc-list" value="${esc(c.code || "")}" aria-label="code" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="name" maxlength="255" value="${esc(c.name || "")}" aria-label="name" /></td>
+						<td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-del aria-label="${esc(T.remove)}"><i class="fa-solid fa-xmark"></i></button></td></tr>`;
+				}
+				function open(u) {
+					cur = u;
+					$("u-title").textContent = u ? T.edit : T.add;
+					$("u-code").value = u ? u.code : "";
+					$("u-code").disabled = !!(u && u.is_system);
+					$("u-un").value = u ? u.un_code : "";
+					$("u-dp").value = u ? u.decimals : 0;
+					$("u-sort").value = u ? u.sort : 0;
+					$("u-active").checked = u ? u.active : true;
+					document.querySelectorAll("[data-name]").forEach((el) => (el.value = u && u.names[el.dataset.name] ? u.names[el.dataset.name].name : ""));
+					document.querySelectorAll("[data-symbol]").forEach((el) => (el.value = u && u.names[el.dataset.symbol] ? u.names[el.dataset.symbol].symbol : ""));
+					ncBodyGrid.set((u ? u.codes : []).map(ncRow).join(""));
+					if ($("u-delete")) $("u-delete").classList.toggle("d-none", !u || u.is_system);
+					modal.show();
+				}
+				$("u-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-id]");
+					if (tr) open(rows.find((r) => r.id === Number(tr.dataset.id)));
+				});
+				if ($("u-new")) $("u-new").addEventListener("click", () => open(null));
+				$("nc-add").addEventListener("click", () => ncBodyGrid.add(ncRow({})));
+				$("nc-body").addEventListener("click", (e) => {
+					const d = e.target.closest("[data-del]");
+					if (d) gcGrid.remove(d);
+				});
+				// Пошук національного коду в довіднику пакета країни
+				let timer = null;
+				$("nc-body").addEventListener("input", (e) => {
+					const inp = e.target.closest('[data-k="code"]');
+					if (!inp) return;
+					const tr = inp.closest(".tabulator-row");
+					const country = tr.querySelector('[data-k="country"]').value.trim().toUpperCase();
+					clearTimeout(timer);
+					timer = setTimeout(async () => {
+						if (!COUNTRIES.includes(country) || !inp.value.trim()) return;
+						try {
+							const d = await post("/api/catalog/products/units/national/", { country, q: inp.value.trim() });
+							$("nc-list").innerHTML = d.rows.map((r) => `<option value="${esc(r.code)}">${esc(r.name)}</option>`).join("");
+							const hit = d.rows.find((r) => r.code === inp.value.trim());
+							const nm = tr.querySelector('[data-k="name"]');
+							if (hit && !nm.value) nm.value = hit.name;
+						} catch (err) {}
+					}, 300);
+				});
+				$("u-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const names = {};
+					LANGS.forEach((l) => {
+						const n = document.querySelector(`[data-name="${l.id}"]`).value.trim();
+						const s = document.querySelector(`[data-symbol="${l.id}"]`).value.trim();
+						if (n) names[l.id] = { name: n, symbol: s };
+					});
+					const codes = [...ncBodyGrid.rows].map((tr) => ({ country: tr.querySelector('[data-k="country"]').value.trim().toUpperCase(), code: tr.querySelector('[data-k="code"]').value.trim(), name: tr.querySelector('[data-k="name"]').value.trim() })).filter((c) => c.country || c.code);
+					try {
+						await post("/api/catalog/products/units/save/", { id: cur ? cur.id : null, code: $("u-code").value.trim(), un_code: $("u-un").value.trim().toUpperCase(), decimals: Number($("u-dp").value) || 0, sort: Number($("u-sort").value) || 0, active: $("u-active").checked, names, codes });
+						notyf.success(T.saved);
+						modal.hide();
+						load();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("u-delete"))
+					$("u-delete").addEventListener("click", async () => {
+						if (!cur || !(await gcDialog.confirm(T.confirm_delete, { danger: true }))) return;
+						try {
+							await post("/api/catalog/products/units/delete/", { id: cur.id });
+							notyf.success(T.deleted);
+							modal.hide();
+							load();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				load();
+			})();
+		</script>
+	</body>
+</html>

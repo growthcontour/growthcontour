@@ -1,0 +1,609 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('periods.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('periods.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('periods.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<label class="visually-hidden" for="org"><%= i18n.__('periods.f.organization') %></label>
+				<select class="form-select rounded-0 w-auto" id="org">
+					<% organizations.forEach((o) => { %><option value="<%= o.id %>"<% if (o.is_default) { %> selected<% } %>><%= o.name_short %></option><% }) %>
+				</select>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item" role="presentation"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#tab-per" type="button" role="tab"><%= i18n.__('periods.tab.periods') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-lock" type="button" role="tab"><%= i18n.__('periods.tab.lock') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-led" type="button" role="tab"><%= i18n.__('periods.tab.ledgers') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-seq" type="button" role="tab"><%= i18n.__('periods.tab.numbering') %></button></li>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<!-- Періоди -->
+					<div class="tab-pane fade show active" id="tab-per" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('periods.help') %></div>
+						<% if (perm.add) { %>
+						<form class="d-flex flex-wrap align-items-end gap-2 mb-3" id="year-form">
+							<div>
+								<label class="form-label small mb-1" for="year-start"><%= i18n.__('periods.f.year_start') %></label>
+								<input type="number" class="form-control form-control-sm rounded-0" id="year-start" min="1990" max="2200" value="<%= thisYear %>" required />
+							</div>
+							<button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('periods.year_create') %></button>
+							<span class="small text-muted" id="fy-start-note"></span>
+						</form>
+						<% } %>
+						<div id="years"></div>
+					</div>
+
+					<!-- Дата заборони -->
+					<div class="tab-pane fade" id="tab-lock" role="tabpanel">
+						<div class="form-text mt-0 mb-3"><%= i18n.__('periods.lock_help') %></div>
+						<form class="row g-2 align-items-end" id="lock-form">
+							<div class="col-sm-4 col-lg-3">
+								<label class="form-label small mb-1" for="lock-users"><%= i18n.__('periods.f.lock_users') %></label>
+								<input type="date" class="form-control rounded-0" id="lock-users"<% if (!perm.edit) { %> disabled<% } %> />
+							</div>
+							<div class="col-sm-4 col-lg-3">
+								<label class="form-label small mb-1" for="lock-all"><%= i18n.__('periods.f.lock_all') %></label>
+								<input type="date" class="form-control rounded-0" id="lock-all"<% if (!perm.edit) { %> disabled<% } %> />
+							</div>
+							<% if (perm.edit) { %><div class="col-auto"><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('periods.save') %></button></div><% } %>
+						</form>
+						<div class="small text-muted mt-2" id="lock-info"></div>
+						<hr />
+						<div class="form-text mt-0 mb-2"><%= i18n.__('periods.personal_help') %></div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('periods.personal') %></span></div>
+							<div id="pl-body"></div>
+						</div>
+						<% if (perm.edit) { %>
+						<form class="row g-2 align-items-end" id="pl-form">
+							<div class="col-sm-4 col-lg-3">
+								<label class="form-label small mb-1" for="pl-who"><%= i18n.__('periods.f.scope') %></label>
+								<select class="form-select rounded-0" id="pl-who" required>
+									<option value=""></option>
+									<optgroup label="<%= i18n.__('periods.scope.group') %>"><% people.groups.forEach((g) => { %><option value="group:<%= g.id %>"><%= g.name %></option><% }) %></optgroup>
+									<optgroup label="<%= i18n.__('periods.scope.user') %>"><% people.users.forEach((u) => { %><option value="user:<%= u.id %>"><%= u.name %></option><% }) %></optgroup>
+								</select>
+							</div>
+							<div class="col-sm-3 col-lg-2">
+								<label class="form-label small mb-1" for="pl-date"><%= i18n.__('periods.f.lock_date') %></label>
+								<input type="date" class="form-control rounded-0" id="pl-date" />
+							</div>
+							<div class="col-sm-4 col-lg-3">
+								<label class="form-label small mb-1" for="pl-note"><%= i18n.__('periods.f.note') %></label>
+								<input type="text" class="form-control rounded-0" id="pl-note" maxlength="500" />
+							</div>
+							<div class="col-auto"><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('periods.save') %></button></div>
+						</form>
+						<% } %>
+						<hr />
+						<form class="row g-2 align-items-end" id="check-form">
+							<div class="col-sm-4 col-lg-3">
+								<label class="form-label small mb-1" for="check-date"><%= i18n.__('periods.f.check_date') %></label>
+								<input type="date" class="form-control rounded-0" id="check-date" required />
+							</div>
+							<div class="col-auto"><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('periods.check') %></button></div>
+							<div class="col-12" id="check-out"></div>
+						</form>
+					</div>
+
+					<!-- Книги -->
+					<div class="tab-pane fade" id="tab-led" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('periods.ledgers_help') %></div>
+						<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="led-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('periods.ledger_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('periods.tab.ledgers') %></span></div>
+							<div id="led-body"></div>
+						</div>
+					</div>
+
+					<!-- Нумерація -->
+					<div class="tab-pane fade" id="tab-seq" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('periods.seq_help') %></div>
+						<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="seq-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('periods.seq_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('periods.tab.numbering') %></span></div>
+							<div id="seq-body"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Книга -->
+		<div class="modal fade" id="led-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="led-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="led-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('periods.close') %>"></button>
+					</div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-4">
+							<label class="form-label small mb-1" for="l-code"><%= i18n.__('periods.f.code') %></label>
+							<input type="text" class="form-control rounded-0 font-monospace" id="l-code" maxlength="32" required pattern="^[a-z][a-z0-9_]{0,31}$" />
+						</div>
+						<div class="col-sm-8">
+							<label class="form-label small mb-1" for="l-name"><%= i18n.__('periods.f.name') %></label>
+							<input type="text" class="form-control rounded-0" id="l-name" maxlength="255" required />
+						</div>
+						<div class="col-sm-8">
+							<label class="form-label small mb-1" for="l-chart"><%= i18n.__('periods.f.chart') %></label>
+							<select class="form-select rounded-0" id="l-chart">
+								<option value="">—</option>
+								<% charts.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-sm-4">
+							<label class="form-label small mb-1" for="l-currency"><%= i18n.__('periods.f.currency') %></label>
+							<input type="text" class="form-control rounded-0 text-uppercase" id="l-currency" maxlength="3" required pattern="^[A-Za-z]{3}$" />
+						</div>
+						<div class="col-12">
+							<label class="form-label small mb-1" for="l-note"><%= i18n.__('periods.f.note') %></label>
+							<input type="text" class="form-control rounded-0" id="l-note" maxlength="500" />
+						</div>
+						<div class="col-12">
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="l-primary" /><label class="form-check-label" for="l-primary"><%= i18n.__('periods.f.primary') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="l-active" checked /><label class="form-check-label" for="l-active"><%= i18n.__('periods.f.active') %></label></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="led-delete"><%= i18n.__('periods.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('periods.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('periods.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Нумерація -->
+		<div class="modal fade" id="seq-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="seq-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="seq-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('periods.close') %>"></button>
+					</div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-5">
+							<label class="form-label small mb-1" for="s-code"><%= i18n.__('periods.f.code') %></label>
+							<input type="text" class="form-control rounded-0 font-monospace" id="s-code" maxlength="48" required pattern="^[a-z][a-z0-9_.]{1,47}$" />
+						</div>
+						<div class="col-sm-7">
+							<label class="form-label small mb-1" for="s-name"><%= i18n.__('periods.f.name') %></label>
+							<input type="text" class="form-control rounded-0" id="s-name" maxlength="255" required />
+						</div>
+						<div class="col-12">
+							<label class="form-label small mb-1" for="s-org"><%= i18n.__('periods.f.organization') %></label>
+							<select class="form-select rounded-0" id="s-org">
+								<option value=""><%= i18n.__('periods.all_orgs') %></option>
+								<% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-sm-7">
+							<label class="form-label small mb-1" for="s-format"><%= i18n.__('periods.f.format') %></label>
+							<input type="text" class="form-control rounded-0 font-monospace" id="s-format" maxlength="64" required placeholder="JE-{Y}-{N:6}" />
+						</div>
+						<div class="col-sm-5">
+							<label class="form-label small mb-1" for="s-reset"><%= i18n.__('periods.f.reset') %></label>
+							<select class="form-select rounded-0" id="s-reset">
+								<% resets.forEach((r) => { %><option value="<%= r %>"><%= i18n.__('periods.reset.' + r) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-12 form-text mt-0"><%= i18n.__('periods.format_help') %></div>
+						<div class="col-sm-6">
+							<label class="form-label small mb-1" for="s-next"><%= i18n.__('periods.f.next_value') %></label>
+							<input type="number" class="form-control rounded-0" id="s-next" min="1" max="999999999" />
+							<div class="form-text"><%= i18n.__('periods.next_value_help') %></div>
+						</div>
+						<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="s-active" checked /><label class="form-check-label" for="s-active"><%= i18n.__('periods.f.active') %></label></div></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="seq-delete"><%= i18n.__('periods.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('periods.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('periods.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const $ = (id) => document.getElementById(id);
+				const plBodyTable = new Tabulator("#pl-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('periods.personal_empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('periods.f.scope') %>", field: "scope", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('periods.f.lock_date') %>", field: "lock_date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('periods.f.note') %>", field: "note", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('periods.f.changed') %>", field: "changed", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const ledBodyTable = new Tabulator("#led-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('periods.no_ledger') %>",
+					columns: [
+						{ title: "<%= i18n.__('periods.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "font-monospace", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('periods.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('periods.f.chart') %>", field: "chart", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('periods.f.currency') %>", field: "currency", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const seqBodyTable = new Tabulator("#seq-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('periods.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('periods.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "font-monospace small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('periods.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('periods.f.organization') %>", field: "organization", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('periods.f.format') %>", field: "format", formatter: "html", headerSort: false, cssClass: "font-monospace small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('periods.f.reset') %>", field: "reset", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('periods.f.next') %>", field: "next", formatter: "html", headerSort: false, cssClass: "font-monospace small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const dfmt = (d) => (d ? new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+				const mfmt = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", month: "long", year: "numeric" });
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m)).replace(/\{\{(\w+)\}\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('periods.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const org = () => Number($("org").value);
+				let S = null;
+
+				/* ═══ Стан ═══ */
+				async function load() {
+					S = await post("/api/finance/periods/", { id_organization: org() });
+					if ($("fy-start-note")) $("fy-start-note").textContent = tpl("<%= i18n.__('periods.fy_start') %>", { month: new Date(Date.UTC(2000, S.organization.fiscal_year_start - 1, 1)).toLocaleDateString(LANG, { month: "long", timeZone: "UTC" }) });
+					renderYears();
+					renderLock();
+					renderLedgers();
+					renderPersonal(await post("/api/finance/periods/locks/", { id_organization: org() }));
+				}
+				$("org").addEventListener("change", () => load().catch(fail));
+
+				function renderYears() {
+					$("years").innerHTML =
+						S.years
+							.map(
+								(y) => `<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span>${esc(y.code)} (${esc(dfmt(y.date_start))} – ${esc(dfmt(y.date_end))})</span>${PERM.delete ? `<button type="button" class="btn btn-sm btn-danger rounded-0" data-year-del="${y.id}"><%= i18n.__('periods.delete') %></button>` : ""}</div>
+							<div data-year="${y.id}"></div></div>`
+							)
+							.join("") || `<div class="text-muted"><%= i18n.__('periods.no_years') %></div>`;
+					const STATUS = { open: "<%= i18n.__('periods.status.open') %>", soft_closed: "<%= i18n.__('periods.status.soft_closed') %>", closed: "<%= i18n.__('periods.status.closed') %>" };
+					const COLOR = { open: "success", soft_closed: "warning", closed: "secondary" };
+					for (const y of S.years)
+						new Tabulator($("years").querySelector(`[data-year="${y.id}"]`), {
+							layout: "fitColumns",
+							data: y.periods,
+							columns: [
+								{ title: "<%= i18n.__('periods.tab.periods') %>", field: "date_start", headerSort: false, widthGrow: 3, cssClass: "text-capitalize", formatter: (c) => esc(mfmt(c.getValue())) },
+								{ title: "<%= i18n.__('packs.f.status') %>", field: "status", headerSort: false, widthGrow: 2, formatter: (c) => `<span class="badge rounded-0 text-bg-${COLOR[c.getValue()]}">${esc(STATUS[c.getValue()])}</span>` },
+								{
+									title: "", field: "id", headerSort: false, width: 260, hozAlign: "right",
+									formatter: (c) => {
+										const p = c.getData();
+										return PERM.edit ? `<select class="form-select form-select-sm rounded-0" data-per="${p.id}" data-cur="${p.status}" aria-label="${esc(mfmt(p.date_start))}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === p.status ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>` : "";
+									},
+								},
+							],
+						});
+				}
+				$("years").addEventListener("change", async (e) => {
+					const sel = e.target.closest("select[data-per]");
+					if (!sel) return;
+					const to = sel.value;
+					const from = sel.dataset.cur;
+					const rank = { open: 0, soft_closed: 1, closed: 2 };
+					const msg = rank[to] > rank[from] ? <%- JSON.stringify(i18n.__('periods.close_confirm')) %> : <%- JSON.stringify(i18n.__('periods.reopen_confirm')) %>;
+					if (!(await gcDialog.confirm(tpl(msg, { status: <%- JSON.stringify(i18n.__('periods.status')) %>[to] })))) {
+						sel.value = from;
+						return;
+					}
+					try {
+						await post("/api/finance/periods/status/", { id: Number(sel.dataset.per), status: to });
+						notyf.success("<%= i18n.__('finance.saved') %>");
+					} catch (err) {
+						sel.value = from;
+						fail(err);
+					}
+					load().catch(fail);
+				});
+				$("years").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-year-del]");
+					if (!b || !(await gcDialog.confirm("<%= i18n.__('periods.delete_year_confirm') %>", { danger: true }))) return;
+					try {
+						await post("/api/finance/periods/years/delete/", { id: Number(b.dataset.yearDel) });
+						notyf.success("<%= i18n.__('periods.deleted') %>");
+						load().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("year-form"))
+					$("year-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						try {
+							await post("/api/finance/periods/years/create/", { id_organization: org(), year: Number($("year-start").value) });
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Дата заборони ═══ */
+				function renderLock() {
+					$("lock-users").value = S.lock.lock_date_users || "";
+					$("lock-all").value = S.lock.lock_date_all || "";
+					$("lock-info").textContent = S.lock.date_edit ? tpl("<%= i18n.__('periods.lock_info') %>", { user: S.lock.user || "—", date: new Date(S.lock.date_edit).toLocaleString(LANG) }) : "";
+				}
+				$("lock-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post("/api/finance/periods/lock/", { id_organization: org(), lock_date_users: $("lock-users").value, lock_date_all: $("lock-all").value });
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						load().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				function renderPersonal(r) {
+					plBodyTable.setData(
+						r.rows.map((x) => ({
+							scope: `${esc(x.name)}<div class="small text-muted">${esc(({ user: "<%= i18n.__('periods.scope.user_one') %>", group: "<%= i18n.__('periods.scope.group_one') %>" })[x.scope])}</div>`,
+							lock_date: x.lock_date ? esc(dfmt(x.lock_date)) : `<span class="text-muted"><%= i18n.__('periods.no_lock') %></span>`,
+							note: esc(x.note),
+							changed: `${esc(x.author)}<div class="text-muted">${esc(new Date(x.date_edit).toLocaleString(LANG))}</div>`,
+							actions: `${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1 me-2" data-pl-edit="${x.id}" aria-label="<%= i18n.__('periods.edit') %>"><i class="fa-solid fa-pen"></i></button><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-pl-del="${x.id}" aria-label="<%= i18n.__('periods.delete') %>"><i class="fa-solid fa-trash"></i></button>` : ""}`,
+						}))
+					);
+					PLOCKS = r.rows;
+				}
+				let PLOCKS = [];
+				$("pl-body").addEventListener("click", async (e) => {
+					const ed = e.target.closest("[data-pl-edit]");
+					if (ed) {
+						const x = PLOCKS.find((r) => r.id === Number(ed.dataset.plEdit));
+						$("pl-who").value = `${x.scope}:${x.id_scope}`;
+						$("pl-date").value = x.lock_date || "";
+						$("pl-note").value = x.note;
+						return $("pl-date").focus();
+					}
+					const b = e.target.closest("[data-pl-del]");
+					if (!b || !(await gcDialog.confirm("<%= i18n.__('periods.delete_personal_confirm') %>", { danger: true }))) return;
+					try {
+						renderPersonal(await post("/api/finance/periods/locks/delete/", { id: Number(b.dataset.plDel) }));
+						notyf.success("<%= i18n.__('periods.deleted') %>");
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("pl-form"))
+					$("pl-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const [scope, id] = $("pl-who").value.split(":");
+						if (!id) return $("pl-form").reportValidity();
+						try {
+							renderPersonal(await post("/api/finance/periods/locks/save/", { id_organization: org(), scope, id_scope: Number(id), lock_date: $("pl-date").value, note: $("pl-note").value }));
+							$("pl-form").reset();
+							notyf.success("<%= i18n.__('finance.saved') %>");
+						} catch (err) {
+							fail(err);
+						}
+					});
+				$("check-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("check-date").value) return $("check-date").reportValidity();
+					try {
+						const r = await post("/api/finance/periods/check/", { id_organization: org(), date: $("check-date").value });
+						$("check-out").innerHTML = r.ok
+							? `<div class="alert alert-success rounded-0 py-2 mb-0"><%= i18n.__('periods.check_ok') %></div>`
+							: `<div class="alert alert-warning rounded-0 py-2 mb-0">${esc(tpl(({ no_period: "<%= i18n.__('periods.e.check.no_period') %>", closed: "<%= i18n.__('periods.e.check.closed') %>", soft_closed: "<%= i18n.__('periods.e.check.soft_closed') %>", locked_all: "<%= i18n.__('periods.e.check.locked_all') %>", locked_users: "<%= i18n.__('periods.e.check.locked_users') %>", locked_personal: "<%= i18n.__('periods.e.check.locked_personal') %>", date: "<%= i18n.__('periods.e.date') %>" })[r.reason] || r.reason, { date: dfmt(r.date || $("check-date").value) }))}</div>`;
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Книги ═══ */
+				function renderLedgers() {
+					ledBodyTable.setData(
+						S.ledgers.map((l) => ({
+							_attr: { class: l.active ? "" : "text-muted" },
+							code: esc(l.code),
+							name: `${esc(l.name)}${l.is_primary ? ` <span class="badge text-bg-primary rounded-0"><%= i18n.__('periods.f.primary') %></span>` : ""}${l.active ? "" : ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('periods.inactive') %></span>`}`,
+							chart: esc(l.chart || "—"),
+							currency: esc(l.currency),
+							actions: PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-led="${l.id}" aria-label="<%= i18n.__('periods.edit') %>"><i class="fa-solid fa-pen"></i></button>` : "",
+						}))
+					);
+				}
+				const ledModal = new bootstrap.Modal($("led-modal"));
+				let LEDIT = null;
+				function openLedger(l) {
+					LEDIT = l;
+					$("led-title").textContent = l ? "<%= i18n.__('periods.ledger_edit') %>" : "<%= i18n.__('periods.ledger_new') %>";
+					$("l-code").value = l ? l.code : S.ledgers.length ? "" : "main";
+					$("l-code").disabled = !!l;
+					$("l-name").value = l ? l.name : "";
+					$("l-chart").value = l ? l.id_chart || "" : S.organization.id_chart || "";
+					$("l-currency").value = l ? l.currency : S.organization.base_currency;
+					$("l-note").value = l ? l.note : "";
+					$("l-primary").checked = l ? l.is_primary : !S.ledgers.length;
+					$("l-active").checked = l ? l.active : true;
+					if ($("led-delete")) $("led-delete").classList.toggle("d-none", !l || l.is_primary);
+					ledModal.show();
+				}
+				if ($("led-new")) $("led-new").addEventListener("click", () => openLedger(null));
+				$("led-body").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-led]");
+					if (b) openLedger(S.ledgers.find((l) => l.id === Number(b.dataset.led)));
+				});
+				$("led-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("led-form").checkValidity()) return $("led-form").reportValidity();
+					try {
+						await post("/api/finance/periods/ledgers/save/", {
+							id: LEDIT ? LEDIT.id : null,
+							id_organization: org(),
+							code: $("l-code").value.trim(),
+							name: $("l-name").value.trim(),
+							id_chart: Number($("l-chart").value) || null,
+							currency: $("l-currency").value.trim().toUpperCase(),
+							note: $("l-note").value,
+							is_primary: $("l-primary").checked,
+							active: $("l-active").checked,
+						});
+						ledModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						load().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("led-delete"))
+					$("led-delete").addEventListener("click", async () => {
+						if (!LEDIT || !(await gcDialog.confirm("<%= i18n.__('periods.delete_ledger_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/periods/ledgers/delete/", { id: LEDIT.id });
+							ledModal.hide();
+							notyf.success("<%= i18n.__('periods.deleted') %>");
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Нумерація ═══ */
+				let SEQ = [];
+				async function loadSeq() {
+					SEQ = (await post("/api/finance/periods/sequences/")).rows;
+					seqBodyTable.setData(
+						SEQ.map((s) => ({
+							_attr: { class: s.active ? "" : "text-muted" },
+							code: esc(s.code),
+							name: esc(s.name),
+							organization: esc(s.organization || "<%= i18n.__('periods.all_orgs') %>"),
+							format: esc(s.format),
+							reset: esc(<%- JSON.stringify(i18n.__('periods.reset')) %>[s.reset]),
+							next: esc(s.next_preview),
+							actions: PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-seq="${s.id}" aria-label="<%= i18n.__('periods.edit') %>"><i class="fa-solid fa-pen"></i></button>` : "",
+						}))
+					);
+				}
+				const seqModal = new bootstrap.Modal($("seq-modal"));
+				let SEDIT = null;
+				function openSeq(s) {
+					SEDIT = s;
+					$("seq-title").textContent = s ? "<%= i18n.__('periods.seq_edit') %>" : "<%= i18n.__('periods.seq_new') %>";
+					$("s-code").value = s ? s.code : "";
+					$("s-code").disabled = !!s;
+					$("s-org").value = s ? s.id_organization || "" : "";
+					$("s-org").disabled = !!s;
+					$("s-name").value = s ? s.name : "";
+					$("s-format").value = s ? s.format : "";
+					$("s-reset").value = s ? s.reset : "year";
+					$("s-next").value = "";
+					$("s-next").placeholder = s ? String(s.last + 1) : "1";
+					$("s-active").checked = s ? s.active : true;
+					if ($("seq-delete")) $("seq-delete").classList.toggle("d-none", !s || s.last > 0);
+					seqModal.show();
+				}
+				if ($("seq-new")) $("seq-new").addEventListener("click", () => openSeq(null));
+				$("seq-body").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-seq]");
+					if (b) openSeq(SEQ.find((s) => s.id === Number(b.dataset.seq)));
+				});
+				$("seq-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("seq-form").checkValidity()) return $("seq-form").reportValidity();
+					try {
+						await post("/api/finance/periods/sequences/save/", {
+							id: SEDIT ? SEDIT.id : null,
+							code: $("s-code").value.trim(),
+							id_organization: Number($("s-org").value) || null,
+							name: $("s-name").value.trim(),
+							format: $("s-format").value.trim(),
+							reset: $("s-reset").value,
+							next_value: $("s-next").value || null,
+							active: $("s-active").checked,
+						});
+						seqModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						loadSeq().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("seq-delete"))
+					$("seq-delete").addEventListener("click", async () => {
+						if (!SEDIT || !(await gcDialog.confirm("<%= i18n.__('periods.delete_seq_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/periods/sequences/delete/", { id: SEDIT.id });
+							seqModal.hide();
+							notyf.success("<%= i18n.__('periods.deleted') %>");
+							loadSeq().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				Promise.all([load(), loadSeq()]).catch(fail);
+			})();
+		</script>
+	</body>
+</html>

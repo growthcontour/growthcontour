@@ -1,0 +1,192 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('budgets.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('budgets.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('budgets.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<% if (perm.add && kinds.length && organizations.length) { %><button type="button" class="btn btn-success rounded-0" id="add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('budgets.add') %></button><% } %>
+				<a href="/finance/budgets/summary/" class="btn btn-primary rounded-0"><i class="fa-solid fa-layer-group me-1"></i><%= i18n.__('budgets.summary') %></a>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('budgets.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse show" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<div class="col-6 col-lg-2"><label class="form-label small mb-1" for="f-kind"><%= i18n.__('budgets.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="f-kind"><option value=""><%= i18n.__('budgets.all') %></option><% kinds.forEach((k) => { %><option value="<%= k.key %>"><%= i18n.__('budgets.kind.' + k.key) %></option><% }) %></select></div>
+								<div class="col-6 col-lg-1"><label class="form-label small mb-1" for="f-year"><%= i18n.__('budgets.f.year') %></label><input type="number" class="form-control form-control-sm rounded-0" id="f-year" min="2000" max="2100" placeholder="<%= i18n.__('budgets.all') %>" /></div>
+								<% if (organizations.length > 1) { %><div class="col-6 col-lg-2"><label class="form-label small mb-1" for="f-org"><%= i18n.__('budgets.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="f-org"><option value=""><%= i18n.__('budgets.all') %></option><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select></div><% } %>
+								<div class="col-6 col-lg-2"><label class="form-label small mb-1" for="f-scenario"><%= i18n.__('budgets.f.scenario') %></label><select class="form-select form-select-sm rounded-0" id="f-scenario"><option value=""><%= i18n.__('budgets.all') %></option><% scenarios.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('budgets.scenario.' + s) %></option><% }) %></select></div>
+								<div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-archived" /><label class="form-check-label small" for="f-archived"><%= i18n.__('budgets.with_archived') %></label></div></div>
+							</form>
+						</div>
+					</div>
+					<div id="rows"></div>
+				</div>
+			</div>
+		</main>
+
+		<% if (perm.add && kinds.length && organizations.length) { %>
+		<div class="modal fade" id="m-new" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="new">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('budgets.new') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('budgets.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+							<div class="col-sm-6"><label class="form-label small mb-1" for="n-kind"><%= i18n.__('budgets.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="n-kind"><% kinds.forEach((k) => { %><option value="<%= k.key %>"><%= i18n.__('budgets.kind.' + k.key) %></option><% }) %></select></div>
+							<div class="col-sm-6 d-none" id="w-dim"><label class="form-label small mb-1" for="n-dim"><%= i18n.__('budgets.f.dim') %></label><select class="form-select form-select-sm rounded-0" id="n-dim"></select></div>
+							<div class="col-sm-6"><label class="form-label small mb-1" for="n-org"><%= i18n.__('budgets.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="n-org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"<% if (o.is_default) { %> selected<% } %>><%= o.name %></option><% }) %></select></div>
+							<div class="col-6 col-sm-3"><label class="form-label small mb-1" for="n-year"><%= i18n.__('budgets.f.year') %></label><input type="number" class="form-control form-control-sm rounded-0" id="n-year" min="2000" max="2100" value="<%= year %>" required /></div>
+							<div class="col-6 col-sm-3" id="w-currency"><label class="form-label small mb-1" for="n-currency"><%= i18n.__('budgets.f.currency') %></label><select class="form-select form-select-sm rounded-0" id="n-currency"><% currencies.forEach((c) => { %><option><%= c %></option><% }) %></select></div>
+							<div class="col-sm-6" id="w-department"><label class="form-label small mb-1" for="n-department"><%= i18n.__('budgets.f.department') %></label><select class="form-select form-select-sm rounded-0" id="n-department"><option value=""><%= i18n.__('budgets.whole') %></option><% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+							<div class="col-sm-6" id="w-project"><label class="form-label small mb-1" for="n-project"><%= i18n.__('budgets.f.project') %></label><select class="form-select form-select-sm rounded-0" id="n-project"><option value=""><%= i18n.__('budgets.whole') %></option><% projects.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+							<div class="col-sm-6"><label class="form-label small mb-1" for="n-scenario"><%= i18n.__('budgets.f.scenario') %></label><select class="form-select form-select-sm rounded-0" id="n-scenario"><% scenarios.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('budgets.scenario.' + s) %></option><% }) %></select></div>
+							<div class="col-sm-6"><label class="form-label small mb-1" for="n-name"><%= i18n.__('budgets.f.name') %></label><input class="form-control form-control-sm rounded-0" id="n-name" maxlength="191" placeholder="<%= i18n.__('budgets.auto_name') %>" /></div>
+						</div>
+						<h6 class="mt-3"><%= i18n.__('budgets.fill') %></h6>
+						<div class="row g-2">
+							<div class="col-sm-6"><label class="form-label small mb-1" for="n-source"><%= i18n.__('budgets.f.source') %></label><select class="form-select form-select-sm rounded-0" id="n-source"><option value="empty"><%= i18n.__('budgets.source.empty') %></option><option value="fact"><%= i18n.__('budgets.source.fact') %></option><option value="budget"><%= i18n.__('budgets.source.budget') %></option></select></div>
+							<div class="col-sm-6 d-none" id="w-from"><label class="form-label small mb-1" for="n-from"><%= i18n.__('budgets.f.from_budget') %></label><select class="form-select form-select-sm rounded-0" id="n-from"></select></div>
+							<div class="col-6 col-sm-3 n-pct d-none"><label class="form-label small mb-1" for="n-in"><%= i18n.__('budgets.f.pct_in') %></label><input type="number" step="0.1" min="-100" max="1000" class="form-control form-control-sm rounded-0" id="n-in" value="0" /></div>
+							<div class="col-6 col-sm-3 n-pct d-none"><label class="form-label small mb-1" for="n-out"><%= i18n.__('budgets.f.pct_out') %></label><input type="number" step="0.1" min="-100" max="1000" class="form-control form-control-sm rounded-0" id="n-out" value="0" /></div>
+						</div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('budgets.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0" id="n-save"><%= i18n.__('budgets.create') %></button></div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const KINDS = <%- JSON.stringify(kinds) %>;
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('budgets.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('budgets.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('budgets.f.kind') %>", field: "kind", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('budgets.f.organization') %>", field: "organization", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('budgets.f.scope') %>", field: "scope", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('budgets.f.year') %>", field: "year", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('budgets.f.scenario') %>", field: "scenario", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('budgets.f.income') %>", field: "income", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('budgets.f.expense') %>", field: "expense", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('budgets.f.status') %>", field: "status", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('budgets.f.author') %>", field: "author", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v) => Number(v).toLocaleString(LANG, { maximumFractionDigits: 0 });
+				const COLOR = { draft: "warning", approved: "success", archived: "secondary" };
+				async function post(url, body) {
+					const r = await fetch("/api/finance/budgets/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('budgets.e.server') %>");
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				async function load() {
+					const d = await post("list/", { kind: $("f-kind").value || null, year: Number($("f-year").value) || 0, id_organization: $("f-org") ? Number($("f-org").value) || null : null, scenario: $("f-scenario").value || null, archived: $("f-archived").checked });
+					rowsTable.setData(
+						d.rows.map((r) => ({
+							name: `<a href="/finance/budgets/${r.id}/">${esc(r.name)}</a>`,
+							kind: `${esc(<%- JSON.stringify(i18n.__('budgets.kind')) %>[r.kind])}${r.dim ? `<div class="text-muted">${esc(<%- JSON.stringify(i18n.__('budgets.dim')) %>[r.dim])}</div>` : ""}`,
+							organization: esc(r.organization),
+							scope: esc(r.department || r.project || "<%= i18n.__('budgets.whole') %>"),
+							year: r.year,
+							scenario: esc(<%- JSON.stringify(i18n.__('budgets.scenario')) %>[r.scenario]),
+							income: `${Number(r.income) ? `${esc(fmt(r.income))} ${esc(r.currency)}` : ""}`,
+							expense: `${Number(r.expense) ? `${esc(fmt(r.expense))} ${esc(r.currency)}` : ""}`,
+							status: `<span class="badge rounded-0 text-bg-${COLOR[r.status]}">${esc(<%- JSON.stringify(i18n.__('budgets.status')) %>[r.status])}</span> <span class="small text-muted">v${r.version_no}</span>`,
+							author: esc(r.author),
+						}))
+					);
+				}
+				$("filter").addEventListener("change", () => load().catch(fail));
+				$("filter").addEventListener("submit", (e) => (e.preventDefault(), load().catch(fail)));
+
+				if ($("add")) {
+					const modal = new bootstrap.Modal($("m-new"));
+					const kind = () => KINDS.find((k) => k.key === $("n-kind").value);
+					function toggle() {
+						const k = kind();
+						$("w-dim").classList.toggle("d-none", !k.dims.length);
+						const dim = $("n-dim").value;
+						$("n-dim").innerHTML = k.dims.map((d) => `<option value="${d}"${d === dim ? " selected" : ""}>${esc(<%- JSON.stringify(i18n.__('budgets.dim')) %>[d])}</option>`).join("");
+						for (const s of ["department", "project"]) {
+							$(`w-${s}`).classList.toggle("d-none", !k.scope.includes(s));
+							if (!k.scope.includes(s)) $(`n-${s}`).value = "";
+						}
+						$("w-currency").classList.toggle("d-none", k.key !== "cashflow");
+						const src = $("n-source").value;
+						$("w-from").classList.toggle("d-none", src !== "budget");
+						document.querySelectorAll(".n-pct").forEach((x) => x.classList.toggle("d-none", src === "empty"));
+						if (src === "budget") sources().catch(fail);
+					}
+					/** Бюджети того самого виду й розрізу: з них можна скопіювати рядки */
+					async function sources() {
+						const d = await post("list/", { kind: $("n-kind").value, archived: true });
+						const list = d.rows.filter((r) => (!kind().dims.length || r.dim === $("n-dim").value) && (r.kind !== "cashflow" || r.currency === $("n-currency").value));
+						$("n-from").innerHTML = list.length ? list.map((r) => `<option value="${r.id}">${esc([r.name, r.organization, r.year, <%- JSON.stringify(i18n.__('budgets.scenario')) %>[r.scenario], "v" + r.version_no].join(" · "))}</option>`).join("") : `<option value=""><%= i18n.__('budgets.empty') %></option>`;
+					}
+					["n-kind", "n-source", "n-dim", "n-currency"].forEach((x) => $(x).addEventListener("change", toggle));
+					// Бюджет — або відділу, або проєкту
+					$("n-department").addEventListener("change", () => $("n-department").value && ($("n-project").value = ""));
+					$("n-project").addEventListener("change", () => $("n-project").value && ($("n-department").value = ""));
+					$("add").addEventListener("click", () => (toggle(), modal.show()));
+					$("new").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						$("n-save").disabled = true;
+						try {
+							const r = await post("create/", { kind: $("n-kind").value, dim: $("n-dim").value || null, id_organization: Number($("n-org").value), id_department: Number($("n-department").value) || null, id_project: Number($("n-project").value) || null, year: Number($("n-year").value), currency: $("n-currency").value, scenario: $("n-scenario").value, name: $("n-name").value.trim() || null, source: $("n-source").value, id_source: $("n-source").value === "budget" ? Number($("n-from").value) || null : null, pct_in: Number($("n-in").value) || 0, pct_out: Number($("n-out").value) || 0 });
+							location.href = `/finance/budgets/${r.id}/`;
+						} catch (err) {
+							$("n-save").disabled = false;
+							fail(err);
+						}
+					});
+				}
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

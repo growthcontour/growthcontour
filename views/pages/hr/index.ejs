@@ -1,0 +1,948 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('hr.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+			#sheet-box .tabulator-col, #sheet-box .tabulator-cell { font-size: 0.75rem; padding: 0.15rem 0.25rem; white-space: nowrap; }
+			#sheet-box .tabulator-cell:has(> .day) { text-align: center; min-width: 2rem; line-height: 1.1; }
+			#sheet-box .tabulator-cell:has(> .day[data-e]) { cursor: pointer; }
+			#sheet-box .off { background: var(--bs-tertiary-bg); }
+			#sheet-box .man { box-shadow: inset 0 0 0 1px var(--bs-primary); }
+			#sheet-box .who { position: sticky; left: 0; background: var(--bs-body-bg); z-index: 1; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('hr.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('header.nav.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('hr.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!organizations.length) { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('hr.no_orgs') %></div>
+				<% } else { %>
+				<div class="row g-2 align-items-end mb-3">
+					<div class="col-sm-4 col-lg-3"><label class="form-label small mb-1" for="org"><%= i18n.__('hr.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="org" ><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select></div>
+				</div>
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item"><button class="nav-link rounded-0 active" data-bs-toggle="tab" data-bs-target="#t-emp" type="button"><%= i18n.__('hr.tab.employees') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-ord" type="button"><%= i18n.__('hr.tab.orders') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-sheet" type="button"><%= i18n.__('hr.tab.timesheet') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-vac" type="button"><%= i18n.__('hr.tab.vacations') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-staff" type="button"><%= i18n.__('hr.tab.staffing') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-dict" type="button"><%= i18n.__('hr.tab.dicts') %></button></li>
+				</ul>
+				<div class="tab-content border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="t-emp">
+						<div id="emp-free"></div>
+						<% if (perm.add) { %>
+						<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+							<button type="button" class="btn btn-primary rounded-0" id="emp-add"><i class="fas fa-plus"></i> <%= i18n.__('hr.add_employee') %></button>
+						</div>
+						<% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.tab.employees') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#t-emp-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="t-emp-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="d-flex flex-wrap gap-3 align-items-center">
+										<input class="form-control form-control-sm rounded-0 w-auto" id="emp-q" type="search" placeholder="<%= i18n.__('hr.search') %>" aria-label="<%= i18n.__('hr.search') %>" />
+										<div class="form-check mb-0"><input class="form-check-input rounded-0" type="checkbox" id="emp-all" /><label class="form-check-label small" for="emp-all"><%= i18n.__('hr.show_dismissed') %></label></div>
+										<div class="small text-muted" id="emp-stats"></div>
+									</div>
+								</div>
+							</div>
+							<div id="emp-rows"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="t-ord">
+						<% if (perm.add) { %>
+						<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+							<button type="button" class="btn btn-primary rounded-0" id="ord-add"><i class="fas fa-plus"></i> <%= i18n.__('hr.add_order') %></button>
+						</div>
+						<% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.tab.orders') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#t-ord-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse show" id="t-ord-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="d-flex flex-wrap gap-2 align-items-end">
+										<input class="form-control form-control-sm rounded-0" id="ord-year" type="number" min="2000" max="2100" style="width: 90px" aria-label="<%= i18n.__('hr.f.year') %>" />
+										<select class="form-select form-select-sm w-auto rounded-0" id="ord-kind" ><option value=""><%= i18n.__('hr.all_kinds') %></option><% order_kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('hr.ok.' + k) %></option><% }) %></select>
+									</div>
+								</div>
+							</div>
+							<div id="ord-rows"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="t-sheet">
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+							<input class="form-control form-control-sm rounded-0 w-auto" id="sh-period" type="month" aria-label="<%= i18n.__('hr.f.period') %>" />
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-success rounded-0 d-none" id="sh-approve"><%= i18n.__('hr.approve') %></button><% } %>
+							<% if (perm.delete) { %><button type="button" class="btn btn-sm btn-secondary rounded-0 d-none" id="sh-reopen"><%= i18n.__('hr.reopen') %></button><% } %>
+							<a class="btn btn-sm btn-secondary rounded-0 d-none" target="_blank" rel="noopener" id="sh-print"><i class="fas fa-print"></i> <%= i18n.__('hr.print') %></a>
+							<span class="small text-muted" id="sh-state"></span>
+						</div>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('hr.sheet_help') %></div>
+						<div class="table-responsive bg-white border" id="sheet-box"></div>
+						<div class="small text-muted mt-2" id="sh-legend"></div>
+					</div>
+					<div class="tab-pane fade" id="t-vac">
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="abs-add"><i class="fas fa-plus"></i> <%= i18n.__('hr.add_absence') %></button><% } %>
+							<input class="form-control form-control-sm rounded-0" id="vac-year" type="number" min="2000" max="2100" style="width: 90px" aria-label="<%= i18n.__('hr.f.year') %>" />
+						</div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span id="vac-title"></span></div>
+							<div id="vac-rows"></div>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.absences') %></span></div>
+							<div id="abs-rows"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="t-staff">
+						<div id="st-extra"></div>
+						<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+							<% if (perm.add && perm.private_edit) { %><button type="button" class="btn btn-primary rounded-0" id="st-add"><i class="fas fa-plus"></i> <%= i18n.__('hr.add_staffing') %></button><% } %>
+							<a class="btn btn-secondary rounded-0 d-none" target="_blank" rel="noopener" id="st-print"><i class="fas fa-print"></i> <%= i18n.__('hr.print') %></a>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.tab.staffing') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#t-staff-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="t-staff-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="d-flex flex-wrap gap-2 align-items-center">
+										<input class="form-control form-control-sm rounded-0 w-auto" id="st-date" type="date" aria-label="<%= i18n.__('hr.f.date') %>" />
+									</div>
+								</div>
+							</div>
+							<div id="st-rows"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="t-dict">
+						<div class="row g-4">
+							<div class="col-lg-6">
+								<div class="d-flex gap-2 align-items-center mb-2"><h6 class="mb-0"><%= i18n.__('hr.positions') %></h6><% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" id="pos-add"><%= i18n.__('hr.add') %></button><% } %></div>
+								<div class="card border-primary rounded-0">
+									<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.tab.dicts') %></span></div>
+									<div id="pos-rows"></div>
+								</div>
+							</div>
+							<div class="col-lg-6">
+								<div class="d-flex gap-2 align-items-center mb-2"><h6 class="mb-0"><%= i18n.__('hr.schedules') %></h6><% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" id="sch-add"><%= i18n.__('hr.add') %></button><% } %></div>
+								<div class="card border-primary rounded-0">
+									<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.tab.dicts') %></span></div>
+									<div id="sch-rows"></div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<div class="modal fade" id="m-emp" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="emp-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-emp-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div id="e-info"></div>
+						<div class="row g-2">
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-last"><%= i18n.__('hr.f.last_name') %></label><input class="form-control form-control-sm rounded-0" id="e-last" maxlength="100" required/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-first"><%= i18n.__('hr.f.first_name') %></label><input class="form-control form-control-sm rounded-0" id="e-first" maxlength="100" required/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-patr"><%= i18n.__('hr.f.patronymic') %></label><input class="form-control form-control-sm rounded-0" id="e-patr" maxlength="100"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-gender"><%= i18n.__('hr.f.gender') %></label><select class="form-select form-select-sm rounded-0" id="e-gender" ><option value="0"><%= i18n.__('hr.gender.0') %></option><option value="1"><%= i18n.__('hr.gender.1') %></option><option value="2"><%= i18n.__('hr.gender.2') %></option></select></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-phone"><%= i18n.__('hr.f.phone') %></label><input class="form-control form-control-sm rounded-0" id="e-phone" maxlength="32"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-email"><%= i18n.__('hr.f.email') %></label><input class="form-control form-control-sm rounded-0" id="e-email" type="email" maxlength="255"/></div>
+<div class="col-md-6"><label class="form-label small mb-1" for="e-user"><%= i18n.__('hr.f.user') %></label><select class="form-select form-select-sm rounded-0" id="e-user" ><option value="">—</option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select></div>
+<% if (perm.private) { %>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-birth"><%= i18n.__('hr.f.birth_date') %></label><input class="form-control form-control-sm rounded-0" id="e-birth" type="date" /></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-citizen"><%= i18n.__('hr.f.citizenship') %></label><input class="form-control form-control-sm rounded-0" id="e-citizen" maxlength="2" placeholder="UA"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-tax"><%= i18n.__('hr.f.tax_id') %></label><input class="form-control form-control-sm rounded-0" id="e-tax" maxlength="32"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-bank"><%= i18n.__('hr.f.bank_name') %></label><input class="form-control form-control-sm rounded-0" id="e-bank" maxlength="255"/></div>
+<div class="col-md-6"><label class="form-label small mb-1" for="e-iban"><%= i18n.__('hr.f.iban') %></label><input class="form-control form-control-sm rounded-0" id="e-iban" maxlength="42"/></div>
+<div class="col-md-6"><label class="form-label small mb-1" for="e-address"><%= i18n.__('hr.f.address') %></label><input class="form-control form-control-sm rounded-0" id="e-address" maxlength="500"/></div>
+<% } %>
+<div class="col-12"><label class="form-label small mb-1" for="e-note"><%= i18n.__('hr.f.note') %></label><input class="form-control form-control-sm rounded-0" id="e-note" maxlength="1000"/></div>
+						</div>
+						<div id="e-jobs"></div>
+						<div class="d-none" id="e-files-box">
+							<h6 class="mt-3"><%= i18n.__('hr.files') %></h6>
+							<div id="e-files"></div>
+							<% if (perm.edit) { %><div class="row g-2 align-items-end mt-1"><div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-cat"><%= i18n.__('hr.f.category') %></label><select class="form-select form-select-sm rounded-0" id="e-cat" ><% file_categories.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('hr.fc.' + k) %></option><% }) %></select></div>
+<div class="col-md-5"><label class="form-label small mb-1" for="e-file"><%= i18n.__('hr.f.file') %></label><input class="form-control form-control-sm rounded-0" id="e-file" type="file" /></div>
+<div class="col-auto"><button type="button" class="btn btn-sm btn-primary rounded-0" id="e-upload"><%= i18n.__('hr.upload') %></button></div></div><% } %>
+						</div>
+					</div>
+					<div class="modal-footer"><% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="e-del"><%= i18n.__('hr.delete') %></button><% } %><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button><% if (perm.edit || perm.add) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button><% } %></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-ord" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="ord-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-ord-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+<div class="col-md-6"><label class="form-label small mb-1" for="o-kind"><%= i18n.__('hr.f.order') %></label><select class="form-select form-select-sm rounded-0" id="o-kind" ><% order_kinds.forEach((k) => { if (perm.private_edit || !['hire', 'pay'].includes(k)) { %><option value="<%= k %>"><%= i18n.__('hr.ok.' + k) %></option><% } }) %></select></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="o-number"><%= i18n.__('hr.f.number') %></label><input class="form-control form-control-sm rounded-0" id="o-number" maxlength="64" placeholder="<%= i18n.__('hr.auto') %>"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="o-doc"><%= i18n.__('hr.f.date') %></label><input class="form-control form-control-sm rounded-0" id="o-doc" type="date" required/></div>
+<div class="col-md-6" data-ok="hire"><label class="form-label small mb-1" for="o-person"><%= i18n.__('hr.f.employee') %></label><select class="form-select form-select-sm rounded-0" id="o-person" ></select></div>
+<div class="col-md-6" data-ok="transfer pay vacation trip dismissal other"><label class="form-label small mb-1" for="o-job"><%= i18n.__('hr.f.employee') %></label><select class="form-select form-select-sm rounded-0" id="o-job" ></select></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="o-from"><%= i18n.__('hr.f.date_from') %></label><input class="form-control form-control-sm rounded-0" id="o-from" type="date" required/></div>
+<div class="col-6 col-md-3" data-ok="vacation trip"><label class="form-label small mb-1" for="o-to"><%= i18n.__('hr.f.date_to') %></label><input class="form-control form-control-sm rounded-0" id="o-to" type="date" /></div>
+						</div>
+						<div class="row g-2 mt-0">
+<div class="col-md-6" data-ok="hire"><label class="form-label small mb-1" for="o-ekind"><%= i18n.__('hr.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="o-ekind" ><% employment_kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('hr.ek.' + k) %></option><% }) %></select></div>
+<div class="col-6 col-md-3" data-ok="hire"><label class="form-label small mb-1" for="o-tab"><%= i18n.__('hr.f.tab_number') %></label><input class="form-control form-control-sm rounded-0" id="o-tab" maxlength="32" placeholder="<%= i18n.__('hr.auto') %>"/></div>
+<div class="col-6 col-md-3" data-ok="hire"><label class="form-label small mb-1" for="o-vdays"><%= i18n.__('hr.f.vacation_days') %></label><input class="form-control form-control-sm rounded-0" id="o-vdays" inputmode="decimal"/></div>
+<div class="col-6 col-md-3" data-ok="hire"><label class="form-label small mb-1" for="o-term"><%= i18n.__('hr.f.term_to') %></label><input class="form-control form-control-sm rounded-0" id="o-term" type="date" /></div>
+<div class="col-6 col-md-3" data-ok="hire"><label class="form-label small mb-1" for="o-prob"><%= i18n.__('hr.f.probation_to') %></label><input class="form-control form-control-sm rounded-0" id="o-prob" type="date" /></div>
+<div class="col-md-6 align-self-end" data-ok="hire"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="o-liable" /><label class="form-check-label small" for="o-liable"><%= i18n.__('hr.f.liable') %></label></div></div>
+<div data-ok="hire transfer" class="col-md-6"><label class="form-label small mb-1" for="o-department"><%= i18n.__('hr.f.department') %></label><select class="form-select form-select-sm rounded-0" id="o-department" ><option value="">—</option><% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.path %></option><% }) %></select></div>
+<div data-ok="hire transfer" class="col-md-6"><label class="form-label small mb-1" for="o-position"><%= i18n.__('hr.f.position') %></label><select class="form-select form-select-sm rounded-0" id="o-position" ></select></div>
+<div data-ok="hire transfer" class="col-md-6"><label class="form-label small mb-1" for="o-manager"><%= i18n.__('hr.f.manager') %></label><select class="form-select form-select-sm rounded-0" id="o-manager" ></select></div>
+<div data-ok="hire transfer" class="col-md-4"><label class="form-label small mb-1" for="o-schedule"><%= i18n.__('hr.f.schedule') %></label><select class="form-select form-select-sm rounded-0" id="o-schedule" ></select></div>
+<div data-ok="hire transfer" class="col-md-2"><label class="form-label small mb-1" for="o-rate"><%= i18n.__('hr.f.rate') %></label><input class="form-control form-control-sm rounded-0" id="o-rate" inputmode="decimal"/></div>
+<div class="col-md-4" data-ok="hire pay"><label class="form-label small mb-1" for="o-payk"><%= i18n.__('hr.f.pay_kind') %></label><select class="form-select form-select-sm rounded-0" id="o-payk" ><% pay_kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('hr.pk.' + k) %></option><% }) %></select></div>
+<div class="col-md-4" data-ok="hire pay"><label class="form-label small mb-1" for="o-pay"><%= i18n.__('hr.f.pay_amount') %></label><input class="form-control form-control-sm rounded-0" id="o-pay" inputmode="decimal"/></div>
+<div class="col-md-6" data-ok="vacation"><label class="form-label small mb-1" for="o-type"><%= i18n.__('hr.f.type') %></label><select class="form-select form-select-sm rounded-0" id="o-type" ></select></div>
+<div class="col-md-6" data-ok="trip"><label class="form-label small mb-1" for="o-place"><%= i18n.__('hr.f.place') %></label><input class="form-control form-control-sm rounded-0" id="o-place" maxlength="255"/></div>
+<div class="col-md-6" data-ok="trip"><label class="form-label small mb-1" for="o-purpose"><%= i18n.__('hr.f.purpose') %></label><input class="form-control form-control-sm rounded-0" id="o-purpose" maxlength="500"/></div>
+<div class="col-12" data-ok="dismissal"><label class="form-label small mb-1" for="o-reason"><%= i18n.__('hr.f.reason') %></label><input class="form-control form-control-sm rounded-0" id="o-reason" maxlength="500" list="o-reasons"/><datalist id="o-reasons"></datalist></div>
+<div class="col-12" data-ok="other"><label class="form-label small mb-1" for="o-title"><%= i18n.__('hr.f.title') %></label><input class="form-control form-control-sm rounded-0" id="o-title" maxlength="255"/></div>
+<div class="col-12" data-ok="other"><label class="form-label small mb-1" for="o-text"><%= i18n.__('hr.f.text') %></label><textarea class="form-control form-control-sm rounded-0" id="o-text" rows="6" maxlength="5000"></textarea></div>
+<div class="col-12"><label class="form-label small mb-1" for="o-basis"><%= i18n.__('hr.f.basis') %></label><input class="form-control form-control-sm rounded-0" id="o-basis" maxlength="500"/></div>
+						</div>
+						<div class="alert alert-info rounded-0 py-2 small mt-3 mb-0 d-none" id="o-hint"></div>
+					</div>
+					<div class="modal-footer"><div class="d-flex flex-wrap gap-2 me-auto" id="o-actions"></div><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button><button type="submit" class="btn btn-primary rounded-0" id="o-save"><%= i18n.__('hr.save_draft') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-day" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="day-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-day-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+<div class="col-6"><label class="form-label small mb-1" for="d-from"><%= i18n.__('hr.f.date_from') %></label><input class="form-control form-control-sm rounded-0" id="d-from" type="date" required/></div>
+<div class="col-6"><label class="form-label small mb-1" for="d-to"><%= i18n.__('hr.f.date_to') %></label><input class="form-control form-control-sm rounded-0" id="d-to" type="date" required/></div>
+<div class="col-12"><label class="form-label small mb-1" for="d-code"><%= i18n.__('hr.f.type') %></label><select class="form-select form-select-sm rounded-0" id="d-code" ></select></div>
+<div class="col-4"><label class="form-label small mb-1" for="d-hours"><%= i18n.__('hr.f.hours') %></label><input class="form-control form-control-sm rounded-0" id="d-hours" inputmode="decimal"/></div>
+<div class="col-4"><label class="form-label small mb-1" for="d-night"><%= i18n.__('hr.f.night') %></label><input class="form-control form-control-sm rounded-0" id="d-night" inputmode="decimal"/></div>
+<div class="col-4"><label class="form-label small mb-1" for="d-over"><%= i18n.__('hr.f.overtime') %></label><input class="form-control form-control-sm rounded-0" id="d-over" inputmode="decimal"/></div>
+						</div>
+						<div class="form-text"><%= i18n.__('hr.day_help') %></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-abs" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="abs-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-abs-title"><%= i18n.__('hr.absence') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+<div class="col-12"><label class="form-label small mb-1" for="a-job"><%= i18n.__('hr.f.employee') %></label><select class="form-select form-select-sm rounded-0" id="a-job" ></select></div>
+<div class="col-12"><label class="form-label small mb-1" for="a-type"><%= i18n.__('hr.f.type') %></label><select class="form-select form-select-sm rounded-0" id="a-type" ></select></div>
+<div class="col-6"><label class="form-label small mb-1" for="a-from"><%= i18n.__('hr.f.date_from') %></label><input class="form-control form-control-sm rounded-0" id="a-from" type="date" required/></div>
+<div class="col-6"><label class="form-label small mb-1" for="a-to"><%= i18n.__('hr.f.date_to') %></label><input class="form-control form-control-sm rounded-0" id="a-to" type="date" required/></div>
+<div class="col-12"><label class="form-label small mb-1" for="a-doc"><%= i18n.__('hr.f.doc_number') %></label><input class="form-control form-control-sm rounded-0" id="a-doc" maxlength="64"/></div>
+<div class="col-12"><label class="form-label small mb-1" for="a-note"><%= i18n.__('hr.f.note') %></label><input class="form-control form-control-sm rounded-0" id="a-note" maxlength="500"/></div>
+						</div>
+						<div class="form-text"><%= i18n.__('hr.absence_help') %></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-st" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="st-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-st-title"><%= i18n.__('hr.tab.staffing') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+<div class="col-md-6"><label class="form-label small mb-1" for="s-department"><%= i18n.__('hr.f.department') %></label><select class="form-select form-select-sm rounded-0" id="s-department" ><option value="">—</option><% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.path %></option><% }) %></select></div>
+<div class="col-md-6"><label class="form-label small mb-1" for="s-position"><%= i18n.__('hr.f.position') %></label><select class="form-select form-select-sm rounded-0" id="s-position" ></select></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="s-units"><%= i18n.__('hr.f.units') %></label><input class="form-control form-control-sm rounded-0" id="s-units" inputmode="decimal" required/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="s-min"><%= i18n.__('hr.f.pay_min') %></label><input class="form-control form-control-sm rounded-0" id="s-min" inputmode="decimal"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="s-max"><%= i18n.__('hr.f.pay_max') %></label><input class="form-control form-control-sm rounded-0" id="s-max" inputmode="decimal"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="s-allow"><%= i18n.__('hr.f.allowance') %></label><input class="form-control form-control-sm rounded-0" id="s-allow" inputmode="decimal"/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="s-from"><%= i18n.__('hr.f.date_start') %></label><input class="form-control form-control-sm rounded-0" id="s-from" type="date" required/></div>
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="s-to"><%= i18n.__('hr.f.date_to') %></label><input class="form-control form-control-sm rounded-0" id="s-to" type="date" /></div>
+						</div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-pos" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="pos-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-pos-title"><%= i18n.__('hr.f.position') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+<div class="col-8"><label class="form-label small mb-1" for="p-name"><%= i18n.__('hr.f.position') %></label><input class="form-control form-control-sm rounded-0" id="p-name" maxlength="255" required/></div>
+<div class="col-4"><label class="form-label small mb-1" for="p-code"><%= i18n.__('hr.f.code') %></label><input class="form-control form-control-sm rounded-0" id="p-code" maxlength="32"/></div>
+<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="p-active" /><label class="form-check-label small" for="p-active"><%= i18n.__('hr.f.active') %></label></div></div>
+						</div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-sch" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="sch-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-sch-title"><%= i18n.__('hr.f.schedule') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+<div class="col-12"><label class="form-label small mb-1" for="c-name"><%= i18n.__('hr.f.title') %></label><input class="form-control form-control-sm rounded-0" id="c-name" maxlength="255" required/></div>
+<div class="col-6"><label class="form-label small mb-1" for="c-kind"><%= i18n.__('hr.f.type') %></label><select class="form-select form-select-sm rounded-0" id="c-kind" ><option value="week"><%= i18n.__('hr.sk.week') %></option><option value="cycle"><%= i18n.__('hr.sk.cycle') %></option></select></div>
+<div class="col-6"><label class="form-label small mb-1" for="c-start"><%= i18n.__('hr.f.cycle_start') %></label><input class="form-control form-control-sm rounded-0" id="c-start" type="date" /></div>
+<div class="col-12"><label class="form-label small mb-1" for="c-days"><%= i18n.__('hr.f.hours') %></label><input class="form-control form-control-sm rounded-0" id="c-days" maxlength="1000" required/></div>
+<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="c-active" /><label class="form-check-label small" for="c-active"><%= i18n.__('hr.f.active') %></label></div></div>
+						</div>
+						<div class="form-text"><%= i18n.__('hr.schedule_help') %></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(() => {
+				"use strict";
+				const $ = (id) => document.getElementById(id);
+				if (!$("org")) return;
+				const empRowsTable = new Tabulator("#emp-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.tab_number') %>", field: "tab_number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.f.position') %>", field: "position", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.department') %>", field: "department", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.kind') %>", field: "kind", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.f.rate') %>", field: "rate", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.pay') %>", field: "pay", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.date_start') %>", field: "date_start", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const ordRowsTable = new Tabulator("#ord-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.number') %>", field: "number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.order') %>", field: "order", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.f.period') %>", field: "period", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const vacRowsTable = new Tabulator("#vac-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.f.vacation_days') %>", field: "vacation_days", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.opening') %>", field: "opening", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.accrued') %>", field: "accrued", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.used') %>", field: "used", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.balance') %>", field: "balance", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const absRowsTable = new Tabulator("#abs-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.f.type') %>", field: "type", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.period') %>", field: "period", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.days') %>", field: "days", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.doc_number') %>", field: "doc_number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const stRowsTable = new Tabulator("#st-rows", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.department') %>", field: "department", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.position') %>", field: "position", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.units') %>", field: "units", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.busy') %>", field: "busy", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.free') %>", field: "free", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.pay_range') %>", field: "pay_range", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.allowance') %>", field: "allowance", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.fund') %>", field: "fund", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const posRowsTable = new Tabulator("#pos-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.position') %>", field: "position", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.code') %>", field: "code", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const schRowsTable = new Tabulator("#sch-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('hr.f.schedule') %>", field: "schedule", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.hours') %>", field: "hours", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const PERM = <%- JSON.stringify(perm) %>;
+				const ORGS = <%- JSON.stringify(organizations).replace(/</g, '\\u003c') %>;
+				const LANG = document.documentElement.lang || undefined;
+				const nf = new Intl.NumberFormat(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const num = (v) => (v === null || v === undefined || v === "" ? "" : nf.format(Number(v)));
+				const short = (v) => String(Number(v));
+				const dt = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (text, vars) => String(text).replace(/\{\{(\w+)\}\}/g, (_, n) => (vars && vars[n] !== undefined ? vars[n] : ""));
+				const org = () => ORGS.find((o) => o.id === Number($("org").value));
+				const local = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+				const NOW = local(new Date());
+				async function send(url, opts) {
+					const r = await fetch("/api/hr/" + url, { method: "POST", credentials: "same-origin", ...opts });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('hr.e.server') %>");
+					return d;
+				}
+				const post = (url, body) => send(url, { headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+				const fail = (e) => gcDialog.alert(e.message);
+				const safe = (fn) => async (e) => {
+					try {
+						await fn(e);
+					} catch (err) {
+						fail(err);
+					}
+				};
+				const modal = (id) => bootstrap.Modal.getOrCreateInstance($(id));
+				const on = (id, ev, fn) => $(id) && $(id).addEventListener(ev, safe(fn));
+				const submit = (id, fn) => on(id, "submit", (e) => (e.preventDefault(), fn(e)));
+				const btn = (attr, text, cls) => `<button type="button" class="btn btn-sm btn-${cls || "primary"} rounded-0 py-0 px-1" ${attr}>${esc(text)}</button>`;
+				const badge = (cls, text) => `<span class="badge rounded-0 ${cls}">${esc(text)}</span>`;
+				const span = (a, b) => (b ? `${dt(a)} – ${dt(b)}` : dt(a));
+				const opts = (list, empty) => (empty ? '<option value="">—</option>' : "") + list.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+				const absName = (code) => (code === "hidden" ? "<%= i18n.__('hr.absence') %>" : code === "work" ? "<%= i18n.__('hr.work') %>" : (org().absences.find((a) => a.code === code) || { name: code }).name);
+				$("ord-year").value = $("vac-year").value = NOW.slice(0, 4);
+				$("sh-period").value = NOW.slice(0, 7);
+				$("st-date").value = NOW;
+				try {
+					const saved = Number(localStorage.getItem("hr_org"));
+					if (ORGS.some((o) => o.id === saved)) $("org").value = saved;
+				} catch (e) {}
+
+				/* ═══ Працівники ═══ */
+				let EMP = { rows: [], free: [] };
+				const ST = { active: "bg-success", planned: "bg-info text-dark", dismissed: "bg-secondary" };
+				const payText = (x) => (x.pay_kind ? (x.pay_kind === "piece" && !Number(x.pay_amount) ? "<%= i18n.__('hr.pk.piece') %>" : `${num(x.pay_amount)} ${x.currency}${x.pay_kind === "hour" ? " / " + "<%= i18n.__('hr.hour') %>" : ""}`) : "");
+				function drawEmployees() {
+					const q = $("emp-q").value.trim().toLowerCase();
+					const rows = EMP.rows.filter((r) => !q || [r.name, r.number, r.position, r.department, r.phone].join(" ").toLowerCase().includes(q));
+					empRowsTable.setData(
+						rows.map((r) => ({
+							tab_number: esc(r.number),
+							name: `<a href="#" data-emp="${r.id}">${esc(r.name)}</a><div class="small text-muted">${esc([r.phone, r.email].filter(Boolean).join(", "))}</div>`,
+							position: esc(r.position),
+							department: esc(r.department),
+							kind: esc(<%- JSON.stringify(i18n.__('hr.ek')) %>[r.kind]),
+							rate: esc(r.rate),
+							pay: esc(payText(r)),
+							date_start: span(r.date_start, r.date_end),
+							status: badge(ST[r.status], <%- JSON.stringify(i18n.__('hr.es')) %>[r.status]),
+						}))
+					);
+					$("emp-free").innerHTML = EMP.free.length ? `<div class="alert alert-warning rounded-0 py-2 small"><%= i18n.__('hr.not_hired') %>: ${EMP.free.map((e) => `<a href="#" class="alert-link" data-emp="${e.id}">${esc(e.name)}</a>`).join(", ")}</div>` : "";
+				}
+				async function loadEmployees() {
+					EMP = await post("employees/", { id_organization: org().id, all: $("emp-all").checked });
+					drawEmployees();
+					const s = await post("employees/stats/", { id_organization: org().id, year: Number(NOW.slice(0, 4)) });
+					$("emp-stats").textContent = fill("<%= i18n.__('hr.stats') %>", { n: s.months.length ? s.months[s.months.length - 1].end : 0, hired: s.hired, left: s.left, turnover: s.turnover });
+				}
+				on("emp-q", "input", drawEmployees);
+				on("emp-all", "change", loadEmployees);
+				const EF = { last_name: "e-last", first_name: "e-first", patronymic: "e-patr", gender: "e-gender", phone: "e-phone", email: "e-email", id_user: "e-user", birth_date: "e-birth", citizenship: "e-citizen", tax_id: "e-tax", bank_name: "e-bank", iban: "e-iban", address: "e-address", note: "e-note" };
+				let CUR = null;
+				function jobHtml(m) {
+					const facts = [`${"<%= i18n.__('hr.f.tab_number') %>"} ${m.number}`, <%- JSON.stringify(i18n.__('hr.ek')) %>[m.kind], span(m.date_start, m.date_end), m.term_to && `${"<%= i18n.__('hr.f.term_to') %>"} ${dt(m.term_to)}`, m.probation_to && `${"<%= i18n.__('hr.f.probation_to') %>"} ${dt(m.probation_to)}`, m.end_reason].filter(Boolean);
+					return `<div class="border p-2 mt-3" data-job="${m.id}"><div class="fw-semibold">${esc(m.organization)}</div><div class="small text-muted mb-2">${facts.map(esc).join(" · ")}</div>
+						<div class="table-responsive"><table class="table table-sm align-middle small mb-2"><thead><tr>${["<%= i18n.__('hr.f.date_from') %>", "<%= i18n.__('hr.f.position') %>", "<%= i18n.__('hr.f.department') %>", "<%= i18n.__('hr.f.manager') %>", "<%= i18n.__('hr.f.schedule') %>", "<%= i18n.__('hr.f.rate') %>", "<%= i18n.__('hr.f.pay') %>", "<%= i18n.__('hr.f.order') %>"].map((text) => `<th>${esc(text)}</th>`).join("")}</tr></thead><tbody>${m.conditions.map((c) => `<tr><td>${dt(c.date_from)}</td><td>${esc(c.position)}</td><td>${esc(c.department)}</td><td>${esc(c.manager)}</td><td>${esc(c.schedule)}</td><td>${esc(c.rate)}</td><td>${esc(payText(c))}</td><td>${esc(fill("<%= i18n.__('hr.order_ref') %>", { n: c.order, date: dt(c.order_date) }))}</td></tr>`).join("")}</tbody></table></div>
+						${m.kind === "civil" ? "" : `<div class="row g-2 align-items-end">${[["vacation_days", "<%= i18n.__('hr.f.vacation_days') %>", m.vacation_days, "text"], ["vacation_opening", "<%= i18n.__('hr.f.opening') %>", m.vacation_opening, "text"], ["vacation_opening_date", "<%= i18n.__('hr.f.opening_date') %>", m.vacation_opening_date || "", "date"]].map(([k, l, v, type]) => `<div class="col-6 col-md-2"><label class="form-label small mb-1">${esc(l)}<input type="${type}" class="form-control form-control-sm rounded-0" data-jf="${k}" value="${esc(v)}"${PERM.edit ? "" : " disabled"} /></label></div>`).join("")}
+						<div class="col-md-3"><div class="form-check mb-1"><label class="form-check-label small"><input class="form-check-input rounded-0" type="checkbox" data-jf="liable"${m.liable ? " checked" : ""}${PERM.edit ? "" : " disabled"} /> <%= i18n.__('hr.f.liable') %></label></div></div>
+						<div class="col-md-3 small">${m.balance ? esc(fill("<%= i18n.__('hr.balance_now') %>", { n: num(m.balance.balance) })) : ""} ${PERM.edit ? btn(`data-job-save="${m.id}"`, "<%= i18n.__('hr.save') %>") : ""}</div></div>`}</div>`;
+				}
+				const fileHtml = (f) => `<div class="small d-flex flex-wrap gap-2 align-items-center mb-1"><a href="/hr/employees/${CUR.id}/files/${f.id}/">${esc(f.name)}</a><span class="text-muted">${esc(<%- JSON.stringify(i18n.__('hr.fc')) %>[f.category])}, ${dt(f.date)}</span>${PERM.delete ? btn(`data-file-del="${f.id}"`, "<%= i18n.__('hr.delete') %>", "danger") : ""}</div>`;
+				const drawFiles = (d) => ($("e-files").innerHTML = d.rows.map(fileHtml).join("") || `<div class="small text-muted"><%= i18n.__('hr.empty') %></div>`);
+				async function showEmployee(x) {
+					CUR = x;
+					$("m-emp-title").textContent = x ? x.name : "<%= i18n.__('hr.add_employee') %>";
+					for (const [k, id] of Object.entries(EF)) if ($(id)) ($(id).value = x ? (x[k] ?? "") : k === "gender" ? 0 : ""), ($(id).disabled = !(x ? PERM.edit : PERM.add) || (["birth_date", "citizenship", "tax_id", "bank_name", "iban", "address"].includes(k) && !PERM.private_edit));
+					$("e-info").innerHTML = x && !x.employments.length && PERM.private_edit ? `<div class="alert alert-warning rounded-0 py-2 small"><%= i18n.__('hr.hire_hint') %> ${btn('id="e-hire"', "<%= i18n.__('hr.ok.hire') %>")}</div>` : "";
+					$("e-jobs").innerHTML = x ? x.employments.map(jobHtml).join("") : "";
+					gcGrid.all("e-jobs");
+					$("e-files-box").classList.toggle("d-none", !x);
+					if ($("e-del")) $("e-del").classList.toggle("d-none", !x || x.employments.length > 0);
+					modal("m-emp").show();
+					if (x) drawFiles(await post("employees/files/", { id: x.id }));
+				}
+				const openEmployee = async (id) => showEmployee((await post("employees/get/", { id: Number(id) })).item);
+				on("emp-add", "click", () => showEmployee(null));
+				on("t-emp", "click", async (e) => {
+					const a = e.target.closest("[data-emp]");
+					if (a) (e.preventDefault(), await openEmployee(a.dataset.emp));
+				});
+				submit("emp-form", async () => {
+					const body = CUR ? { id: CUR.id } : {};
+					for (const [k, id] of Object.entries(EF)) if ($(id)) body[k] = ["gender", "id_user"].includes(k) ? Number($(id).value) || 0 : $(id).value;
+					const r = await post("employees/save/", body);
+					notyf.success("<%= i18n.__('hr.saved') %>");
+					await loadEmployees();
+					await showEmployee(r.item);
+				});
+				on("m-emp", "click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					if (b.id === "e-hire") {
+						modal("m-emp").hide();
+						return editOrder({ kind: "hire", id_employee: CUR.id });
+					}
+					if (b.dataset.jobSave) {
+						const box = b.closest("[data-job]");
+						const v = (k) => box.querySelector(`[data-jf="${k}"]`);
+						const r = await post("employees/employment/", { id: Number(b.dataset.jobSave), vacation_days: v("vacation_days").value, vacation_opening: v("vacation_opening").value, vacation_opening_date: v("vacation_opening_date").value, liable: v("liable").checked });
+						notyf.success("<%= i18n.__('hr.saved') %>");
+						return showEmployee(r.item);
+					}
+					if (b.dataset.fileDel && (await gcDialog.confirm("<%= i18n.__('hr.delete_q') %>"))) return drawFiles(await post("employees/files/delete/", { id: CUR.id, fid: Number(b.dataset.fileDel) }));
+					if (b.id === "e-del" && (await gcDialog.confirm("<%= i18n.__('hr.delete_q') %>"))) {
+						await post("employees/delete/", { id: CUR.id });
+						modal("m-emp").hide();
+						return loadEmployees();
+					}
+					if (b.id === "e-upload" && $("e-file").files[0]) {
+						const body = new FormData();
+						body.append("category", $("e-cat").value);
+						body.append("file", $("e-file").files[0]);
+						drawFiles(await send(`employees/${CUR.id}/files/upload/`, { headers: { Accept: "application/json" }, body }));
+						$("e-file").value = "";
+					}
+				});
+
+				/* ═══ Накази ═══ */
+				const OS = { draft: "bg-secondary", posted: "bg-success", cancelled: "bg-danger" };
+				const orderDates = (o) => (["vacation", "trip"].includes(o.kind) ? span(o.date_from, o.date_to) : dt(o.date_from));
+				const orderName = (o) => (o.kind === "other" ? o.data.title : o.kind === "vacation" ? absName(o.data.type) : <%- JSON.stringify(i18n.__('hr.ok')) %>[o.kind]);
+				async function loadOrders() {
+					const { rows } = await post("orders/", { id_organization: org().id, year: Number($("ord-year").value), kind: $("ord-kind").value });
+					ordRowsTable.setData(
+						rows.map((o) => ({
+							number: esc(o.number),
+							date: dt(o.date_doc),
+							order: esc(orderName(o)),
+							name: esc(o.name),
+							period: orderDates(o),
+							status: badge(OS[o.status], <%- JSON.stringify(i18n.__('hr.os')) %>[o.status]),
+							actions: btn(`data-ord="${o.id}"`, "<%= i18n.__('hr.open') %>"),
+						}))
+					);
+				}
+				on("ord-year", "change", loadOrders);
+				on("ord-kind", "change", loadOrders);
+				let ORDER = null;
+				const OF = { number: "o-number", date_doc: "o-doc", date_from: "o-from", date_to: "o-to", basis: "o-basis" };
+				const OD = { employment_kind: "o-ekind", tab_number: "o-tab", vacation_days: "o-vdays", term_to: "o-term", probation_to: "o-prob", id_department: "o-department", id_position: "o-position", id_manager: "o-manager", id_schedule: "o-schedule", rate: "o-rate", pay_kind: "o-payk", pay_amount: "o-pay", type: "o-type", place: "o-place", purpose: "o-purpose", reason: "o-reason", title: "o-title", text: "o-text" };
+				const visible = (el) => !el.closest("[data-ok]") || el.closest("[data-ok]").dataset.ok.split(" ").includes($("o-kind").value);
+				function orderFields() {
+					const k = $("o-kind").value;
+					document.querySelectorAll("#ord-form [data-ok]").forEach((x) => x.classList.toggle("d-none", !x.dataset.ok.split(" ").includes(k)));
+					document.querySelector('label[for="o-from"]').textContent = k === "dismissal" ? "<%= i18n.__('hr.f.last_day') %>" : k === "hire" ? "<%= i18n.__('hr.f.first_day') %>" : "<%= i18n.__('hr.f.date_from') %>";
+				}
+				async function dicts() {
+					const [p, s, e] = await Promise.all([post("positions/"), post("schedules/"), post("employees/", { id_organization: org().id, all: false })]);
+					return { positions: p.rows, schedules: s.rows, rows: e.rows, free: e.free };
+				}
+				const jobs = (list) => list.map((r) => ({ id: r.id_employment, name: `${r.name} (${r.number}${r.position ? ", " + r.position : ""})` }));
+				async function editOrder(o) {
+					const d = await dicts();
+					const x = { date_doc: NOW, date_from: NOW, status: "draft", data: {}, ...o };
+					ORDER = x;
+					const keep = (list, id) => list.filter((i) => i.active || i.id === id);
+					$("o-position").innerHTML = opts(keep(d.positions, x.data.id_position), true);
+					$("o-schedule").innerHTML = opts(keep(d.schedules, x.data.id_schedule), true);
+					const people = [...new Map([...d.free, ...d.rows].map((p) => [p.id, { id: p.id, name: p.name }])).values()];
+					const own = (list, id) => (id && !list.some((i) => i.id === id) ? [...list, { id, name: x.name }] : list);
+					$("o-manager").innerHTML = opts([...new Map(d.rows.map((p) => [p.id, p])).values()], true);
+					$("o-person").innerHTML = opts(own(people, x.kind === "hire" ? x.id_employee : 0));
+					$("o-job").innerHTML = opts(own(jobs(d.rows), x.id_employment));
+					$("o-type").innerHTML = org().absences.filter((a) => ["vacation", "leave", "unpaid"].includes(a.kind)).map((a) => `<option value="${a.code}">${esc(a.name)}</option>`).join("");
+					$("o-reasons").innerHTML = org().reasons.map((r) => `<option value="${esc(r)}"></option>`).join("");
+					if (x.kind && !$("o-kind").querySelector(`option[value="${x.kind}"]`)) $("o-kind").insertAdjacentHTML("beforeend", `<option value="${x.kind}">${esc(<%- JSON.stringify(i18n.__('hr.ok')) %>[x.kind])}</option>`);
+					$("o-kind").value = x.kind || (PERM.private_edit ? "hire" : "vacation");
+					for (const [k, id] of Object.entries(OF)) $(id).value = x[k] || "";
+					const def = { employment_kind: "main", vacation_days: org().vacation_days, rate: 1, pay_kind: "month", id_schedule: (d.schedules.find((s) => s.active) || {}).id };
+					for (const [k, id] of Object.entries(OD)) {
+						const v = x.data[k] ?? (x.id ? "" : def[k]);
+						if (v !== undefined && v !== "" && v !== null) $(id).value = v;
+						else $(id).tagName === "SELECT" ? ($(id).selectedIndex = 0) : ($(id).value = "");
+					}
+					$("o-liable").checked = !!x.data.liable;
+					if (x.id_employee && x.kind === "hire") $("o-person").value = x.id_employee;
+					if (x.id_employment) $("o-job").value = x.id_employment;
+					const draft = x.status === "draft";
+					document.querySelectorAll("#ord-form .modal-body input, #ord-form .modal-body select, #ord-form .modal-body textarea").forEach((i) => (i.disabled = !draft || !(x.id ? PERM.edit : PERM.add)));
+					$("m-ord-title").textContent = x.id ? `${"<%= i18n.__('hr.f.order') %>"}${x.number ? " № " + x.number : ""} · ${(<%- JSON.stringify(i18n.__('hr.os')) %>)[x.status]}` : "<%= i18n.__('hr.add_order') %>";
+					$("o-save").classList.toggle("d-none", !draft || !(x.id ? PERM.edit : PERM.add));
+					const acts = [];
+					if (x.id && draft && PERM.edit) acts.push(`<button type="button" class="btn btn-success rounded-0" data-oa="post"><%= i18n.__('hr.post') %></button>`);
+					if (x.id && draft && PERM.delete) acts.push(`<button type="button" class="btn btn-danger rounded-0" data-oa="delete"><%= i18n.__('hr.delete') %></button>`);
+					if (x.status === "posted" && PERM.delete) acts.push(`<button type="button" class="btn btn-danger rounded-0" data-oa="cancel"><%= i18n.__('hr.cancel_order') %></button>`);
+					if (x.id && org().print) acts.push(`<a class="btn btn-secondary rounded-0" target="_blank" rel="noopener" href="${esc(org().print)}?doc=order&org=${x.id_organization}&id=${x.id}"><i class="fas fa-print"></i> <%= i18n.__('hr.print') %></a>`);
+					if (x.status === "posted" && x.kind === "hire" && org().notice && PERM.private) acts.push(`<button type="button" class="btn btn-secondary rounded-0" data-oa="notice"><%= i18n.__('hr.notice') %></button>`);
+					$("o-actions").innerHTML = acts.join("");
+					const left = x.status === "posted" && x.kind === "dismissal" ? x.data.vacation_left : x.balance;
+					$("o-hint").classList.toggle("d-none", left === undefined || left === null);
+					if (left !== undefined && left !== null) $("o-hint").textContent = fill(x.kind === "dismissal" ? Number(left) < 0 ? "<%= i18n.__('hr.left_overused') %>" : "<%= i18n.__('hr.left_dismissal') %>" : "<%= i18n.__('hr.left_vacation') %>", { n: num(Math.abs(Number(left))) });
+					orderFields();
+					modal("m-ord").show();
+				}
+				on("o-kind", "change", orderFields);
+				on("ord-add", "click", () => editOrder({}));
+				on("ord-rows", "click", async (e) => {
+					const b = e.target.closest("[data-ord]");
+					if (b) await editOrder((await post("orders/get/", { id: Number(b.dataset.ord) })).item);
+				});
+				function orderBody() {
+					const body = { id_organization: ORDER.id_organization || org().id, kind: $("o-kind").value, data: {} };
+					if (ORDER.id) body.id = ORDER.id;
+					for (const [k, id] of Object.entries(OF)) if (visible($(id))) body[k] = $(id).value;
+					for (const [k, id] of Object.entries(OD)) if (visible($(id))) body.data[k] = k.startsWith("id_") ? Number($(id).value) || 0 : $(id).value;
+					if (body.kind === "hire") (body.id_employee = Number($("o-person").value) || 0), (body.data.liable = $("o-liable").checked);
+					else body.id_employment = Number($("o-job").value) || 0;
+					return body;
+				}
+				const refresh = () => Promise.all([loadOrders(), loadEmployees()]);
+				submit("ord-form", async () => {
+					const r = await post("orders/save/", orderBody());
+					notyf.success("<%= i18n.__('hr.saved') %>");
+					await loadOrders();
+					await editOrder(r.item);
+				});
+				on("o-actions", "click", async (e) => {
+					const b = e.target.closest("[data-oa]");
+					if (!b) return;
+					const a = b.dataset.oa;
+					if (a === "notice") return notice();
+					if (a === "post") await post("orders/save/", orderBody());
+					if (a !== "post" && !(await gcDialog.confirm(a === "cancel" ? "<%= i18n.__('hr.cancel_q') %>" : "<%= i18n.__('hr.delete_q') %>"))) return;
+					const r = await post(`orders/${a}/`, { id: ORDER.id });
+					await refresh();
+					if (a === "delete") return modal("m-ord").hide();
+					notyf.success(<%- JSON.stringify(i18n.__('hr.os')) %>[r.item.status]);
+					await editOrder(r.item);
+				});
+				/** Повідомлення про прийняття: файл пакета країни */
+				async function notice() {
+					const sti = await gcDialog.prompt("<%= i18n.__('hr.notice_office') %>", "");
+					if (!sti) return;
+					const r = await fetch(org().notice, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ id_organization: ORDER.id_organization, id: ORDER.id, sti: String(sti).trim() }) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.error || "<%= i18n.__('hr.e.server') %>");
+					const a = document.createElement("a");
+					a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(d.b64), (c) => c.charCodeAt(0))], { type: "application/xml" }));
+					a.download = d.file;
+					a.click();
+					setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+				}
+
+				/* ═══ Табель ═══ */
+				let SHEET = null;
+				async function loadSheet() {
+					const period = $("sh-period").value;
+					if (!period) return;
+					SHEET = await post("timesheet/", { id_organization: org().id, period });
+					const n = new Date(Number(period.slice(0, 4)), Number(period.slice(5)), 0).getDate();
+					const dates = Array.from({ length: n }, (_, i) => `${period}-${String(i + 1).padStart(2, "0")}`);
+					const off = dates.map((d) => [0, 6].includes(new Date(d + "T00:00:00").getDay()) || SHEET.holidays.includes(d));
+					const mark = (c) => (c === "hidden" ? "•" : c === "work" ? org().work_mark : (org().absences.find((a) => a.code === c) || { mark: c }).mark);
+					const edit = PERM.edit && !SHEET.approved;
+					$("sheet-box").innerHTML = SHEET.rows.length
+						? `<table class="table sheet" data-min="38" data-frozen><thead><tr><th class="who"><%= i18n.__('hr.f.name') %></th>${dates.map((d, i) => `<th class="text-center${off[i] ? " off" : ""}">${i + 1}</th>`).join("")}${["<%= i18n.__('hr.f.days') %>", "<%= i18n.__('hr.f.hours') %>", "<%= i18n.__('hr.f.night') %>", "<%= i18n.__('hr.f.overtime') %>", "<%= i18n.__('hr.f.holiday') %>"].map((text) => `<th class="num">${esc(text)}</th>`).join("")}</tr></thead><tbody>${SHEET.rows
+								.map(
+									(r) => `<tr><td class="who">${esc(r.name)}<div class="text-muted">${esc([r.number, r.position].filter(Boolean).join(", "))}</div></td>${r.days.map((d, i) => (d ? `<td class="day${off[i] ? " off" : ""}${d.manual ? " man" : ""}"${edit ? ` data-e="${r.id_employment}" data-d="${dates[i]}"` : ""} title="${esc(d.code ? absName(d.code) : "")}">${esc(d.code ? mark(d.code) : "")}${Number(d.hours) ? `<div>${short(d.hours)}</div>` : ""}</td>` : '<td class="off"></td>')).join("")}<td class="num">${r.totals.days}</td><td class="num">${num(r.totals.hours)}</td><td class="num">${num(r.totals.night)}</td><td class="num">${num(r.totals.overtime)}</td><td class="num">${num(r.totals.holiday)}</td></tr>`
+								)
+								.join("")}</tbody></table>`
+						: `<div class="p-2 small text-muted"><%= i18n.__('hr.empty') %></div>`;
+					gcGrid.all("sheet-box");
+					const used = new Set(SHEET.rows.flatMap((r) => r.days.filter((d) => d && d.code).map((d) => d.code)));
+					$("sh-legend").textContent = [...used].map((c) => `${mark(c)} — ${absName(c)}`).join("; ");
+					$("sh-state").textContent = SHEET.approved ? fill("<%= i18n.__('hr.approved_on') %>", { date: new Date(SHEET.approved.date).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) }) : "";
+					if ($("sh-approve")) $("sh-approve").classList.toggle("d-none", !!SHEET.approved || !SHEET.rows.length);
+					if ($("sh-reopen")) $("sh-reopen").classList.toggle("d-none", !SHEET.approved);
+					$("sh-print").classList.toggle("d-none", !org().print || !SHEET.rows.length);
+					$("sh-print").href = `${org().print}?doc=timesheet&org=${org().id}&period=${period}`;
+				}
+				on("sh-period", "change", loadSheet);
+				const setApproved = async (approved) => {
+					await post("timesheet/approve/", { id_organization: org().id, period: $("sh-period").value, approved });
+					await loadSheet();
+				};
+				on("sh-approve", "click", () => setApproved(true));
+				on("sh-reopen", "click", async () => (await gcDialog.confirm("<%= i18n.__('hr.reopen_q') %>")) && setApproved(false));
+				let DAY = null;
+				on("sheet-box", "click", (e) => {
+					const c = e.target.closest("[data-e]");
+					if (!c) return;
+					const r = SHEET.rows.find((x) => x.id_employment === Number(c.dataset.e));
+					const d = r.days[Number(c.dataset.d.slice(8)) - 1];
+					DAY = r.id_employment;
+					$("m-day-title").textContent = r.name;
+					$("d-from").value = $("d-to").value = c.dataset.d;
+					$("d-code").innerHTML = [["auto", "<%= i18n.__('hr.by_schedule') %>"], ["work", "<%= i18n.__('hr.work') %>"], ...org().absences.filter((a) => ["trip", "absence"].includes(a.kind)).map((a) => [a.code, a.name])].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+					$("d-code").value = d.manual ? d.code : "work";
+					$("d-hours").value = short(Number(d.hours) ? d.hours : d.plan);
+					$("d-night").value = short(d.night);
+					$("d-over").value = short(d.overtime);
+					modal("m-day").show();
+				});
+				submit("day-form", async () => {
+					await post("timesheet/days/", { id_employment: DAY, date_from: $("d-from").value, date_to: $("d-to").value, code: $("d-code").value, hours: $("d-hours").value, night: $("d-night").value, overtime: $("d-over").value });
+					modal("m-day").hide();
+					await loadSheet();
+				});
+
+				/* ═══ Відпустки й відсутності ═══ */
+				let ABS = [];
+				async function loadVacations() {
+					const d = await post("vacations/", { id_organization: org().id, year: Number($("vac-year").value) });
+					ABS = d.absences;
+					$("vac-title").textContent = fill("<%= i18n.__('hr.balances') %>", { date: dt(d.date) });
+					vacRowsTable.setData(
+						d.balances.map((r) => ({
+							name: esc(r.name),
+							vacation_days: esc(r.vacation_days),
+							opening: num(r.opening),
+							accrued: num(r.accrued),
+							used: num(r.used),
+							balance: `<div class="text-nowrap fw-semibold${Number(r.balance) < 0 ? " text-danger" : ""}">${num(r.balance)}</div>`,
+						}))
+					);
+					absRowsTable.setData(
+						ABS.map((a, i) => ({
+							name: esc(a.name),
+							type: `${esc(absName(a.type))}${a.note ? `<div class="small text-muted">${esc(a.note)}</div>` : ""}`,
+							period: span(a.date_from, a.date_to),
+							days: esc(a.days),
+							doc_number: esc(a.doc_number),
+							actions: `${a.id_order ? btn(`data-abs-ord="${a.id_order}"`, "<%= i18n.__('hr.f.order') %>", "secondary") : a.type === "hidden" ? "" : `${PERM.edit ? btn(`data-abs="${i}"`, "<%= i18n.__('hr.open') %>") : ""} ${PERM.delete ? btn(`data-abs-del="${a.id}"`, "<%= i18n.__('hr.delete') %>", "danger") : ""}`}`,
+						}))
+					);
+				}
+				on("vac-year", "change", loadVacations);
+				let ABSENCE = null;
+				async function editAbsence(a) {
+					ABSENCE = a;
+					const list = jobs((await post("employees/", { id_organization: org().id, all: true })).rows);
+					$("a-job").innerHTML = opts(list);
+					$("a-type").innerHTML = org().absences.filter((x) => (x.kind === "sick" && PERM.private_edit) || x.kind === "absence").map((x) => `<option value="${x.code}">${esc(x.name)}</option>`).join("");
+					if (a) ($("a-job").value = a.id_employment), ($("a-type").value = a.type);
+					$("a-job").disabled = !!a;
+					$("a-from").value = a ? a.date_from : NOW;
+					$("a-to").value = a ? a.date_to : NOW;
+					$("a-doc").value = a ? a.doc_number : "";
+					$("a-note").value = a ? a.note : "";
+					modal("m-abs").show();
+				}
+				on("abs-add", "click", () => editAbsence(null));
+				on("abs-rows", "click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					if (b.dataset.absOrd) return editOrder((await post("orders/get/", { id: Number(b.dataset.absOrd) })).item);
+					if (b.dataset.abs) return editAbsence(ABS[Number(b.dataset.abs)]);
+					if (!(await gcDialog.confirm("<%= i18n.__('hr.delete_q') %>"))) return;
+					await post("absences/delete/", { id: Number(b.dataset.absDel) });
+					await loadVacations();
+				});
+				submit("abs-form", async () => {
+					await post("absences/save/", { ...(ABSENCE ? { id: ABSENCE.id } : {}), id_employment: Number($("a-job").value), type: $("a-type").value, date_from: $("a-from").value, date_to: $("a-to").value, doc_number: $("a-doc").value, note: $("a-note").value });
+					modal("m-abs").hide();
+					await loadVacations();
+				});
+
+				/* ═══ Штатний розпис ═══ */
+				let STAFF = null;
+				function drawStaffing(d) {
+					STAFF = d;
+					const range = (r) => (r.pay_min === undefined ? "" : [r.pay_min, r.pay_max].filter((x) => x !== null).map(num).filter((x, i, a) => a.indexOf(x) === i).join(" – "));
+					$("st-extra").innerHTML = d.extra.length ? `<div class="alert alert-warning rounded-0 py-2 small"><%= i18n.__('hr.staff_extra') %>: ${d.extra.map((x) => esc(`${x.position || "—"}${x.department ? ` (${x.department})` : ""}: ${short(x.units)}`)).join("; ")}</div>` : "";
+					stRowsTable.setData(
+						d.rows.length ? [
+							...d.rows.map((r) => ({
+								department: esc(r.department),
+								position: `${esc(r.position)}${r.position_code ? ` <span class="small text-muted">${esc(r.position_code)}</span>` : ""}`,
+								units: num(r.units),
+								busy: num(r.busy),
+								free: `<div class="text-nowrap${Number(r.free) > 0 ? " text-primary" : ""}">${num(r.free)}</div>`,
+								pay_range: range(r),
+								allowance: num(r.allowance),
+								fund: num(r.fund),
+								actions: `${PERM.edit && PERM.private_edit ? btn(`data-st="${r.id}"`, "<%= i18n.__('hr.open') %>") : ""} ${PERM.delete ? btn(`data-st-del="${r.id}"`, "<%= i18n.__('hr.delete') %>", "danger") : ""}`,
+							})),
+							{ _attr: { class: "fw-semibold" }, department: "<%= i18n.__('hr.total') %>", units: num(d.totals.units), busy: num(d.totals.busy), fund: num(d.totals.fund) },
+						] : []
+					);
+					$("st-print").classList.toggle("d-none", !org().print || !PERM.private || !d.rows.length);
+					$("st-print").href = `${org().print}?doc=staffing&org=${org().id}&date=${d.date}`;
+				}
+				const loadStaffing = async () => drawStaffing(await post("staffing/", { id_organization: org().id, date: $("st-date").value }));
+				on("st-date", "change", loadStaffing);
+				let UNIT = null;
+				async function editUnit(r) {
+					UNIT = r;
+					$("s-position").innerHTML = opts((await post("positions/")).rows.filter((p) => p.active || (r && r.id_position === p.id)));
+					$("s-department").value = (r && r.id_department) || "";
+					if (r) $("s-position").value = r.id_position;
+					for (const [id, k] of [["s-units", "units"], ["s-min", "pay_min"], ["s-max", "pay_max"], ["s-allow", "allowance"], ["s-from", "date_from"], ["s-to", "date_to"]]) $(id).value = r ? r[k] || "" : k === "units" ? 1 : k === "date_from" ? $("st-date").value : "";
+					modal("m-st").show();
+				}
+				on("st-add", "click", () => editUnit(null));
+				on("st-rows", "click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					if (b.dataset.st) return editUnit(STAFF.rows.find((r) => r.id === Number(b.dataset.st)));
+					if (await gcDialog.confirm("<%= i18n.__('hr.delete_q') %>")) drawStaffing(await post("staffing/delete/", { id: Number(b.dataset.stDel), id_organization: org().id, date: $("st-date").value }));
+				});
+				submit("st-form", async () => {
+					drawStaffing(await post("staffing/save/", { ...(UNIT ? { id: UNIT.id } : {}), id_organization: org().id, date: $("st-date").value, id_department: Number($("s-department").value) || 0, id_position: Number($("s-position").value) || 0, units: $("s-units").value, pay_min: $("s-min").value, pay_max: $("s-max").value, allowance: $("s-allow").value, date_from: $("s-from").value, date_to: $("s-to").value }));
+					modal("m-st").hide();
+				});
+
+				/* ═══ Довідники ═══ */
+				let POS = [];
+				let SCH = [];
+				const state = (x) => badge(x.active ? "bg-success" : "bg-secondary", x.active ? "<%= i18n.__('hr.f.active') %>" : "<%= i18n.__('hr.archived') %>");
+				const daysText = (s) => s.days.map(([h, n]) => (n ? `${h}:${n}` : h)).join(", ");
+				function drawPositions(d) {
+					POS = d.rows;
+					posRowsTable.setData(
+						POS.map((p) => ({
+							position: PERM.edit ? `<a href="#" data-pos="${p.id}">${esc(p.name)}</a>` : esc(p.name),
+							code: esc(p.code),
+							status: state(p),
+						}))
+					);
+				}
+				function drawSchedules(d) {
+					SCH = d.rows;
+					schRowsTable.setData(
+						SCH.map((s) => ({
+							schedule: `${PERM.edit ? `<a href="#" data-sch="${s.id}">${esc(s.name)}</a>` : esc(s.name)}<div class="small text-muted">${esc(<%- JSON.stringify(i18n.__('hr.sk')) %>[s.kind])}</div>`,
+							hours: esc(daysText(s)),
+							status: state(s),
+						}))
+					);
+				}
+				const loadDicts = async () => (drawPositions(await post("positions/")), drawSchedules(await post("schedules/")));
+				let ITEM = null;
+				function editPosition(p) {
+					ITEM = p;
+					$("p-name").value = p ? p.name : "";
+					$("p-code").value = p ? p.code : "";
+					$("p-active").checked = p ? p.active : true;
+					modal("m-pos").show();
+				}
+				function editSchedule(s) {
+					ITEM = s;
+					$("c-name").value = s ? s.name : "";
+					$("c-kind").value = s ? s.kind : "week";
+					$("c-start").value = (s && s.cycle_start) || "";
+					$("c-days").value = s ? daysText(s) : "8, 8, 8, 8, 8, 0, 0";
+					$("c-active").checked = s ? s.active : true;
+					modal("m-sch").show();
+				}
+				on("pos-add", "click", () => editPosition(null));
+				on("sch-add", "click", () => editSchedule(null));
+				on("t-dict", "click", (e) => {
+					const a = e.target.closest("[data-pos], [data-sch]");
+					if (!a) return;
+					e.preventDefault();
+					if (a.dataset.pos) editPosition(POS.find((p) => p.id === Number(a.dataset.pos)));
+					else editSchedule(SCH.find((s) => s.id === Number(a.dataset.sch)));
+				});
+				submit("pos-form", async () => {
+					drawPositions(await post("positions/save/", { ...(ITEM ? { id: ITEM.id } : {}), name: $("p-name").value, code: $("p-code").value, active: $("p-active").checked }));
+					modal("m-pos").hide();
+				});
+				submit("sch-form", async () => {
+					drawSchedules(await post("schedules/save/", { ...(ITEM ? { id: ITEM.id } : {}), name: $("c-name").value, kind: $("c-kind").value, days: $("c-days").value, cycle_start: $("c-kind").value === "cycle" ? $("c-start").value : "", active: $("c-active").checked }));
+					modal("m-sch").hide();
+				});
+
+				/* ═══ Вкладки ═══ */
+				const LOAD = { "#t-emp": loadEmployees, "#t-ord": loadOrders, "#t-sheet": loadSheet, "#t-vac": loadVacations, "#t-staff": loadStaffing, "#t-dict": loadDicts };
+				const tabs = document.querySelectorAll('[data-bs-toggle="tab"]');
+				tabs.forEach((b) => b.addEventListener("shown.bs.tab", () => LOAD[b.dataset.bsTarget]().catch(fail)));
+				on("org", "change", () => {
+					try {
+						localStorage.setItem("hr_org", $("org").value);
+					} catch (e) {}
+					return LOAD[[...tabs].find((b) => b.classList.contains("active")).dataset.bsTarget]();
+				});
+				loadEmployees().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

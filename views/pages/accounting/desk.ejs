@@ -1,0 +1,189 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('desk.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; white-space: nowrap; }
+			.item + .item { border-top: 1px solid var(--bs-border-color); }
+			.item { border-left: 4px solid var(--bs-secondary); }
+			.item.danger { border-left-color: var(--bs-danger); }
+			.item.warning { border-left-color: var(--bs-warning); }
+			.item.info { border-left-color: var(--bs-info); }
+			.steps { display: flex; gap: 2px; }
+			.steps span { flex: 1; height: 8px; background: var(--bs-secondary-bg); }
+			.steps .ok { background: var(--bs-success); }
+			.steps .warn { background: var(--bs-warning); }
+			.steps .error { background: var(--bs-danger); }
+			.steps .skipped { background: var(--bs-gray-500); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('finance.menu') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('finance.menu') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<% if (organizations.length > 1) { %>
+					<select class="form-select rounded-0 w-auto" id="org" aria-label="<%= i18n.__('desk.all_orgs') %>"><option value=""><%= i18n.__('desk.all_orgs') %></option><% organizations.forEach((o) => { %><option value="<%= o.id %>" <%= o.id === org ? 'selected' : '' %>><%= o.name %></option><% }) %></select>
+					<% } %>
+					<button type="button" class="btn btn-primary rounded-0" id="reload"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('desk.reload') %></button>
+				</div>
+
+				<div class="row g-3 mb-3"><%- include('../../partials/finance-menu', { page: true, on: () => false }) %></div>
+				<div class="row g-3">
+					<div class="col-lg-7">
+						<div class="bg-white border mb-3">
+							<div class="p-3 border-bottom d-flex align-items-center gap-2"><h6 class="mb-0"><%= i18n.__('desk.attention') %></h6><span class="badge rounded-0 text-bg-danger d-none" id="a-count"></span></div>
+							<div id="attention"></div>
+						</div>
+						<div class="bg-white border d-none" id="b-signals">
+							<div class="p-3 border-bottom"><h6 class="mb-0"><%= i18n.__('desk.signals') %></h6></div>
+							<div id="signals"></div>
+						</div>
+					</div>
+					<div class="col-lg-5">
+						<div class="bg-white border mb-3 d-none" id="b-deadlines">
+							<div class="p-3 border-bottom d-flex"><h6 class="mb-0"><%= i18n.__('desk.deadlines', { n: days }) %></h6><a href="/finance/tax-calendar/" class="ms-auto small"><%= i18n.__('taxcal.title') %></a></div>
+							<div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody id="deadlines"></tbody></table></div>
+						</div>
+						<div class="bg-white border mb-3 d-none" id="b-closing">
+							<div class="p-3 border-bottom d-flex"><h6 class="mb-0"><%= i18n.__('desk.closing') %></h6><a href="/finance/closing/" class="ms-auto small"><%= i18n.__('closing.title') %></a></div>
+							<div id="closing"></div>
+						</div>
+						<div class="bg-white border d-none" id="b-money">
+							<div class="p-3 border-bottom d-flex"><h6 class="mb-0"><%= i18n.__('desk.money') %></h6><a href="/finance/money/" class="ms-auto small"><%= i18n.__('finance.money.title') %></a></div>
+							<div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody id="money"></tbody></table></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%
+			const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+		%>
+		<script>
+			(function () {
+				"use strict";
+				const LANG = document.documentElement.lang || "en";
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const month = (p) => (p ? new Date(p + "-01T00:00:00").toLocaleDateString(LANG, { month: "long", year: "numeric" }) : "");
+				const fill = (s, v) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => (v[k] === undefined ? "" : k === "date" ? day(v[k]) : k === "period" ? month(v[k]) : v[k]));
+				const num = (v) => Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const org = () => ($("org") ? Number($("org").value) || null : null);
+				async function post(url, body) {
+					const r = await fetch("/api/finance/desk/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('desk.server') %>");
+					return d;
+				}
+				const line = (s) => `<div class="text-muted p-3">${esc(s)}</div>`;
+				const bad = `<div class="alert alert-warning rounded-0 m-0 small"><%= i18n.__('desk.failed') %></div>`;
+				const item = (r, text) => `<div class="item ${r.level} px-3 py-2 d-flex gap-2 align-items-start"><div class="flex-grow-1">${esc(text)}${r.organization ? `<div class="small text-muted">${esc(r.organization)}</div>` : ""}</div>${r.url ? `<a href="${esc(r.url)}" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></a>` : ""}</div>`;
+				const show = (id, d) => $("b-" + id).classList.toggle("d-none", !d);
+
+				function drawClosing(d) {
+					$("closing").innerHTML =
+						d.rows
+							.map((r) => {
+								const head = `<div class="d-flex gap-2"><strong class="flex-grow-1">${esc(r.organization)}</strong>`;
+								const warn = r.no_period ? `<div class="small text-danger"><%= i18n.__('desk.no_period') %> <a href="/finance/start/?org=${r.id_organization}"><%= i18n.__('desk.open') %></a></div>` : "";
+								if (r.state === "no_ledger") return `<div class="item warning px-3 py-2">${head}</div><div class="small text-muted"><%= i18n.__('desk.no_ledger') %> <a href="/finance/start/?org=${r.id_organization}"><%= i18n.__('desk.open') %></a></div></div>`;
+								if (r.state === "closed") return `<div class="item px-3 py-2">${head}<span class="badge rounded-0 text-bg-success"><%= i18n.__('desk.closed') %></span></div>${warn}</div>`;
+								return `<div class="item px-3 py-2">${head}<span>${esc(month(r.period))}</span></div><div class="steps my-2">${r.steps.map((s) => `<span class="${s.status}" title="${esc(<%- JSON.stringify(i18n.__('closing.step')) %>[s.code])}: ${esc(<%- JSON.stringify(i18n.__('closing.sstatus')) %>[s.status])}"></span>`).join("")}</div><div class="small text-muted">${esc(fill("<%= i18n.__('desk.progress') %>", { n: r.done, total: r.steps.length }))}${r.months > 1 ? `. ${esc(fill("<%= i18n.__('desk.months') %>", { n: r.months }))}` : ""}</div>${warn}</div>`;
+							})
+							.join("") + (d.failed ? bad : "");
+				}
+				function draw(d) {
+					const a = d.attention;
+					if (!d.organizations.length) return void ($("attention").innerHTML = line("<%= i18n.__('desk.no_orgs') %>"));
+					const hot = a.rows.filter((r) => r.level === "danger").length;
+					$("a-count").textContent = hot;
+					$("a-count").classList.toggle("d-none", !hot);
+					$("attention").innerHTML = (a.rows.map((r) => item(r, fill(<%- JSON.stringify(i18n.__('desk.a')) %>[r.code], r.vars))).join("") || line("<%= i18n.__('desk.none') %>")) + (a.failed ? bad : "");
+					for (const k of ["deadlines", "closing", "money"]) show(k, d[k]);
+					if (d.deadlines)
+						gcGrid("deadlines").set(d.deadlines.rows
+								.map((r) => `<tr><td class="text-nowrap ps-3 ${r.overdue ? "text-danger fw-semibold" : ""}">${esc(day(r.date))}${r.overdue ? `<div class="small fw-normal"><%= i18n.__('taxcal.overdue') %></div>` : ""}</td><td><a href="${esc(r.url)}">${esc(r.title)}</a> <span class="text-muted small">${esc(r.period)}</span><div class="small text-muted">${esc(<%- JSON.stringify(i18n.__('taxcal.kind')) %>[r.kind] || "")}${organizationsShown(d) ? `, ${esc(r.organization)}` : ""}</div></td><td class="num pe-3">${r.amount ? `${num(r.amount)} ${esc(r.currency)}` : ""}</td></tr>`)
+								.join("") || `<tr><td class="text-muted p-3">${esc(d.deadlines.failed ? "<%= i18n.__('desk.failed') %>" : "<%= i18n.__('desk.no_deadlines') %>")}</td></tr>`);
+					if (d.closing) drawClosing(d.closing);
+					if (d.money)
+						gcGrid("money").set(d.money.rows.length
+							? d.money.rows.map((r) => `<tr><td class="ps-3">${esc(r.name)}${organizationsShown(d) ? `<div class="small text-muted">${esc(r.organization)}</div>` : ""}</td><td class="num pe-3 ${r.negative ? "text-danger" : ""}">${num(r.balance)} ${esc(r.currency)}</td></tr>`).join("") + d.money.totals.map((x) => `<tr class="fw-semibold table-light"><td class="ps-3"><%= i18n.__('desk.total') %></td><td class="num pe-3">${num(x.amount)} ${esc(x.currency)}</td></tr>`).join("")
+							: `<tr><td class="text-muted p-3">${esc(d.money.failed ? "<%= i18n.__('desk.failed') %>" : "<%= i18n.__('desk.no_accounts') %>")}</td></tr>`);
+				}
+				const organizationsShown = (d) => d.organizations.length > 1;
+
+				/** Перевірки країни довші, тому йдуть по одній організації після решти стола */
+				let turn = 0;
+				async function signals(list) {
+					const my = turn;
+					const own = list.filter((o) => o.signals);
+					show("signals", own.length);
+					$("signals").innerHTML = own.length ? line("<%= i18n.__('desk.loading') %>") : "";
+					const out = [];
+					for (const [i, o] of own.entries()) {
+						let part;
+						try {
+							part = (await post("signals/", { id_organization: o.id })).rows.map((r) => item({ ...r, organization: own.length > 1 ? r.organization : "" }, r.text));
+						} catch (e) {
+							part = [bad];
+						}
+						// Стіл уже перезавантажили або вибрали іншу організацію
+						if (my !== turn) return;
+						out.push(...part);
+						$("signals").innerHTML = out.join("") + (i < own.length - 1 ? line("<%= i18n.__('desk.loading') %>") : out.length ? "" : line("<%= i18n.__('desk.none') %>"));
+					}
+				}
+				async function load() {
+					const my = ++turn;
+					$("reload").disabled = true;
+					try {
+						const d = await post("", { id_organization: org() });
+						if (my !== turn) return;
+						draw(d);
+						signals(d.organizations);
+					} catch (e) {
+						gcDialog.alert(e.message);
+					} finally {
+						$("reload").disabled = false;
+					}
+				}
+				$("reload").addEventListener("click", load);
+				if ($("org"))
+					$("org").addEventListener("change", () => {
+						history.replaceState(null, "", org() ? "?org=" + org() : location.pathname);
+						load();
+					});
+				load();
+			})();
+		</script>
+	</body>
+</html>

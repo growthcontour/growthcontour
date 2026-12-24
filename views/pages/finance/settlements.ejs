@@ -1,0 +1,264 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('settlements.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('settlements.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('settlements.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<% if (perm.edit) { %>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0" id="rebuild" title="<%= i18n.__('settlements.rebuild_help') %>"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('settlements.rebuild') %></button>
+				<button type="button" class="btn btn-primary rounded-0" id="open-settings" aria-label="<%= i18n.__('settlements.settings') %>" title="<%= i18n.__('settlements.settings') %>"><i class="fa-solid fa-gear"></i></button>
+			</div>
+		</div>
+		<% } %>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<ul class="nav nav-tabs mb-3" id="side-tabs">
+					<li class="nav-item"><button type="button" class="nav-link active" data-side="receivable"><%= i18n.__('settlements.receivable') %></button></li>
+					<li class="nav-item"><button type="button" class="nav-link" data-side="payable"><%= i18n.__('settlements.payable') %></button></li>
+				</ul>
+
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('settlements.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<% if (organizations.length > 1) { %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-org"><%= i18n.__('settlements.f.organization') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-org"><option value=""><%= i18n.__('settlements.all') %></option><% organizations.forEach(function (o) { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select>
+								</div>
+								<% } %>
+								<div class="col-6 col-lg-1">
+									<label class="form-label small mb-1" for="f-currency"><%= i18n.__('settlements.f.currency') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-currency"><option value=""><%= i18n.__('settlements.all') %></option><% currencies.forEach(function (c) { %><option><%= c %></option><% }) %></select>
+								</div>
+								<div class="col-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-party"><%= i18n.__('settlements.f.party_type') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-party">
+										<option value=""><%= i18n.__('settlements.all') %></option>
+										<option value="client"><%= i18n.__('settlements.party.client') %></option>
+										<option value="supplier"><%= i18n.__('settlements.party.supplier') %></option>
+									</select>
+								</div>
+								<div class="col-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-asof"><%= i18n.__('settlements.f.as_of') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="f-asof" value="<%= today %>" />
+								</div>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-q"><%= i18n.__('settlements.f.search') %></label>
+									<input class="form-control form-control-sm rounded-0" id="f-q" maxlength="100" />
+								</div>
+								<div class="col-auto">
+									<div class="form-check small mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-overdue" /><label class="form-check-label" for="f-overdue"><%= i18n.__('settlements.overdue_only') %></label></div>
+									<button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('settlements.show') %></button>
+								</div>
+							</form>
+						</div>
+					</div>
+					<div id="body"></div>
+					<div class="table-responsive border-top"><table class="table table-sm mb-0"><tbody id="foot"></tbody></table></div>
+				</div>
+				<div class="form-text" id="hint"></div>
+			</div>
+		</main>
+
+		<!-- Налаштування -->
+		<div class="modal fade" id="settings-modal" tabindex="-1" aria-labelledby="settings-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="settings-form">
+					<div class="modal-header">
+						<h5 class="modal-title" id="settings-title"><%= i18n.__('settlements.settings') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<label class="form-label" for="s-accrual"><%= i18n.__('settlements.s.accrual_on') %></label>
+						<select class="form-select rounded-0" id="s-accrual">
+							<option value="shipped"><%= i18n.__('settlements.s.accrual_shipped') %></option>
+							<option value="created"><%= i18n.__('settlements.s.accrual_created') %></option>
+						</select>
+						<div class="form-text mb-3"><%= i18n.__('settlements.s.accrual_help') %></div>
+						<label class="form-label" for="s-credit"><%= i18n.__('settlements.s.credit_check') %></label>
+						<select class="form-select rounded-0" id="s-credit">
+							<option value="off"><%= i18n.__('settlements.s.credit_off') %></option>
+							<option value="warn"><%= i18n.__('settlements.s.credit_warn') %></option>
+							<option value="block"><%= i18n.__('settlements.s.credit_block') %></option>
+						</select>
+						<div class="form-text mb-3"><%= i18n.__('settlements.s.credit_help') %></div>
+						<label class="form-label" for="s-tax"><%= i18n.__('settlements.s.tax_check') %></label>
+						<div class="row g-2">
+							<div class="col-8"><select class="form-select rounded-0" id="s-tax">
+								<option value="off"><%= i18n.__('settlements.s.credit_off') %></option>
+								<option value="warn"><%= i18n.__('settlements.s.credit_warn') %></option>
+								<option value="block"><%= i18n.__('settlements.s.tax_block') %></option>
+							</select></div>
+							<div class="col-4"><input type="number" class="form-control rounded-0" id="s-tax-days" min="0" max="730" aria-label="<%= i18n.__('settlements.s.tax_days') %>" title="<%= i18n.__('settlements.s.tax_days') %>" /></div>
+						</div>
+						<div class="form-text mb-3"><%= i18n.__('settlements.s.tax_help') %></div>
+						<label class="form-label" for="s-reminders"><%= i18n.__('settlements.s.reminder_days') %></label>
+						<input class="form-control rounded-0" id="s-reminders" pattern="[0-9 ,]*" maxlength="60" />
+						<div class="form-text"><%= i18n.__('settlements.s.reminder_help') %></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('finance.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const SETTINGS = <%- JSON.stringify(settings) %>;
+				const $ = (id) => document.getElementById(id);
+				const footGrid = gcGrid("foot");
+				const bodyTable = new Tabulator("#body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('settlements.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('settlements.f.party') %>", field: "party", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('settlements.f.balance') %>", field: "balance", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('settlements.f.current') %>", field: "current", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "1–30", field: "col3", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "31–60", field: "col4", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "61–90", field: "col5", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "90+", field: "col6", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('settlements.f.overdue') %>", field: "overdue", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-danger", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('settlements.f.oldest_due') %>", field: "oldest_due", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v) => {
+					if (v === null || v === undefined || Number(v) === 0) return "";
+					const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+				};
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('settlements.e.server') %>");
+					return d;
+				}
+				let side = "receivable";
+				async function load() {
+					const d = await post("/api/finance/settlements/aging/", {
+						side,
+						id_organization: $("f-org") ? Number($("f-org").value) || null : null,
+						currency: $("f-currency").value || null,
+						party_type: $("f-party").value || null,
+						as_of: $("f-asof").value,
+						overdue_only: $("f-overdue").checked,
+						q: $("f-q").value.trim() || null,
+					});
+					const multiOrg = new Set(d.rows.map((r) => r.id_organization)).size > 1;
+					bodyTable.setData(
+						d.rows.map((r) => ({
+							party: `<a href="/finance/settlements/${r.party_type}/${r.id_party}/">${esc(r.name)}</a> <span class="small text-muted">${esc(({ server: "<%= i18n.__('settlements.e.server') %>", empty: "<%= i18n.__('settlements.empty') %>", saved: "<%= i18n.__('finance.saved') %>", total: "<%= i18n.__('settlements.total') %>", client: "<%= i18n.__('settlements.party.client') %>", supplier: "<%= i18n.__('settlements.party.supplier') %>", rebuild_started: "<%= i18n.__('settlements.rebuild_started') %>", confirm_rebuild: "<%= i18n.__('settlements.confirm_rebuild') %>", hint_receivable: "<%= i18n.__('settlements.hint_receivable') %>", hint_payable: "<%= i18n.__('settlements.hint_payable') %>" })[r.party_type])}${multiOrg ? " · " + esc(r.organization) : ""}</span>`,
+							balance: `<b>${esc(fmt(r.balance))}</b> ${esc(r.currency)}`,
+							current: esc(fmt(r.current)),
+							col3: esc(fmt(r.d30)),
+							col4: esc(fmt(r.d60)),
+							col5: esc(fmt(r.d90)),
+							col6: esc(fmt(r.d90p)),
+							overdue: esc(fmt(r.overdue)),
+							oldest_due: esc(r.oldest_due || ""),
+						}))
+					);
+					footGrid.set(d.totals
+						.map(
+							(t) => `<tr class="table-light fw-bold"><td class="text-end"><%= i18n.__('settlements.total') %> ${esc(t.currency)}</td><td class="text-end font-monospace">${esc(fmt(t.balance))}</td><td class="text-end font-monospace">${esc(fmt(t.current))}</td>
+						<td class="text-end font-monospace">${esc(fmt(t.d30))}</td><td class="text-end font-monospace">${esc(fmt(t.d60))}</td><td class="text-end font-monospace">${esc(fmt(t.d90))}</td><td class="text-end font-monospace">${esc(fmt(t.d90p))}</td><td class="text-end font-monospace text-danger">${esc(fmt(t.overdue))}</td><td></td></tr>`
+						)
+						.join(""));
+					$("hint").textContent = side === "receivable" ? "<%= i18n.__('settlements.hint_receivable') %>" : "<%= i18n.__('settlements.hint_payable') %>";
+				}
+				const run = () => load().catch((err) => gcDialog.alert(err.message));
+				document.querySelectorAll("[data-side]").forEach((b) =>
+					b.addEventListener("click", () => {
+						document.querySelectorAll("[data-side]").forEach((x) => x.classList.toggle("active", x === b));
+						side = b.dataset.side;
+						run();
+					})
+				);
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					run();
+				});
+
+				if ($("open-settings")) {
+					const modal = new bootstrap.Modal($("settings-modal"));
+					$("open-settings").addEventListener("click", () => {
+						$("s-accrual").value = SETTINGS.accrual_on;
+						$("s-credit").value = SETTINGS.credit_check;
+						$("s-tax").value = SETTINGS.tax_check;
+						$("s-tax-days").value = SETTINGS.tax_check_days;
+						$("s-reminders").value = SETTINGS.reminder_days.join(", ");
+						modal.show();
+					});
+					$("settings-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("settings-form").checkValidity()) return $("settings-form").reportValidity();
+						try {
+							const d = await post("/api/finance/settlements/settings/save/", {
+								accrual_on: $("s-accrual").value,
+								credit_check: $("s-credit").value,
+								tax_check: $("s-tax").value,
+								tax_check_days: Number($("s-tax-days").value) || 0,
+								reminder_days: $("s-reminders").value.split(/[\s,]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n <= 365),
+							});
+							Object.assign(SETTINGS, d.settings);
+							modal.hide();
+							notyf.success("<%= i18n.__('finance.saved') %>");
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+					$("rebuild").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('settlements.confirm_rebuild') %>"))) return;
+						try {
+							await post("/api/finance/settlements/rebuild/");
+							notyf.success("<%= i18n.__('settlements.rebuild_started') %>");
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+				}
+				run();
+			})();
+		</script>
+	</body>
+</html>

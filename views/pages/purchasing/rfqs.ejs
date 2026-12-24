@@ -1,0 +1,89 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('purchasing.rfq.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span id="page-title"><%= i18n.__('purchasing.rfq.title') %></span>
+						<div><ul class="list-inline mb-0"><li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li><li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('purchasing.rfq.title') %></li></ul></div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2"><a href="/catalog/stock/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('purchasing.back') %>"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3"><div class="d-flex flex-wrap align-items-center gap-2" id="toolbar"><% if (perm.add) { %><a href="/catalog/stock/rfq/new/" class="btn btn-primary rounded-0"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('purchasing.rfq.add') %></a><% } %><% if (perm.requisitions) { %><a href="/catalog/stock/requisitions/" class="btn btn-secondary rounded-0"><i class="fa-solid fa-list-check me-1"></i><%= i18n.__('purchasing.title') %></a><% } %></div></div>
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div>
+					<div class="form-text mt-0 mb-2"><%= i18n.__('purchasing.rfq.help') %></div>
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('purchasing.rfq.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+						<div class="collapse" id="filter-panel">
+							<div class="card-body border-bottom bg-light table-filter">
+								<form class="row g-2 align-items-end" id="filter">
+									<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="f-status"><%= i18n.__('purchasing.f.status') %></label><select class="form-select form-select-sm rounded-0" id="f-status"><option value="current"><%= i18n.__('purchasing.current') %></option><option value=""><%= i18n.__('purchasing.all') %></option><% ['draft', 'sent', 'awarded', 'cancelled'].forEach((s) => { %><option value="<%= s %>"><%= i18n.__('purchasing.rfq.status.' + s) %></option><% }) %></select></div>
+									<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="f-q"><%= i18n.__('purchasing.search') %></label><input class="form-control form-control-sm rounded-0" id="f-q" maxlength="64" /></div>
+									<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('purchasing.show') %></button></div>
+								</form>
+							</div>
+						</div>
+						<div id="rows"></div>
+					</div>
+					<div class="d-flex align-items-center gap-2 mt-2"><span class="small text-muted" id="total"></span><div class="ms-auto btn-group"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="prev" aria-label="<%= i18n.__('purchasing.prev') %>"><i class="fa-solid fa-angle-left"></i></button><button type="button" class="btn btn-sm btn-secondary rounded-0" id="next" aria-label="<%= i18n.__('purchasing.next') %>"><i class="fa-solid fa-angle-right"></i></button></div></div>
+				</div>
+			</div>
+		</main>
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/purchase-lines'); %>
+		<script>
+			(() => {
+				"use strict";
+				const { esc, dt, fill, post, safe, badge } = gcPur;
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					columns: [
+						{ title: "<%= i18n.__('purchasing.f.number') %>", field: "number", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.lines') %>", field: "lines", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.deadline') %>", field: "deadline", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.rfq.quotes') %>", field: "quotes", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const COLOR = { draft: "secondary", sent: "primary", awarded: "success", cancelled: "danger" };
+				let page = 1;
+				async function load() {
+					const d = await post("rfq/list/", { status: $("f-status").value, q: $("f-q").value.trim(), page });
+					rowsTable.setData(
+						d.rows.map((r) => ({
+							number: `<a href="/catalog/stock/rfq/${r.id}/">${esc(r.number)}</a><div class="small text-muted">${esc(r.organization)}</div>`,
+							lines: esc(r.names),
+							date: dt(r.date),
+							deadline: `<div class="text-nowrap${r.late ? " text-danger" : ""}">${dt(r.deadline)}</div>`,
+							quotes: `${r.quoted} / ${r.invited}`,
+							status: badge(<%- JSON.stringify(i18n.__('purchasing.rfq.status')) %>[r.status], COLOR[r.status]),
+						}))
+					);
+					$("total").textContent = fill("<%= i18n.__('purchasing.total_rows') %>", { n: d.total });
+					$("prev").disabled = page <= 1;
+					$("next").disabled = page * 50 >= d.total;
+				}
+				$("filter").addEventListener("submit", safe((e) => (e.preventDefault(), (page = 1), load())));
+				$("prev").addEventListener("click", safe(() => (page--, load())));
+				$("next").addEventListener("click", safe(() => (page++, load())));
+				safe(load)();
+			})();
+		</script>
+	</body>
+</html>

@@ -1,0 +1,311 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('pl.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#pl-table .tabulator-col, #pl-table .tabulator-cell { white-space: nowrap; }
+			#pl-table .tabulator-cell:has(> .cell) { cursor: pointer; }
+			#pl-table .tabulator-cell:has(> .cell):hover { background: var(--bs-light); }
+			#pl-table .tabulator-row.item .tabulator-cell:first-child { padding-left: 1.5rem; }
+			#pl-table .tabulator-row.total .tabulator-cell { font-weight: 600; background: var(--bs-light); }
+			#pl-table .tabulator-row.strong .tabulator-cell { border-top: 2px solid var(--bs-dark); }
+			#pl-table .tabulator-row.pct .tabulator-cell { font-size: 0.8rem; color: var(--bs-secondary-color); }
+			#pl-table .tabulator-col.muted { color: var(--bs-secondary-color); font-style: italic; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('pl.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('pl.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0" id="csv-btn"><i class="fa-solid fa-file-csv me-1"></i><%= i18n.__('pl.csv') %></button>
+				<% if (perm.edit) { %><button type="button" class="btn btn-primary rounded-0" id="settings-open" aria-label="<%= i18n.__('pl.settings') %>" title="<%= i18n.__('pl.settings') %>"><i class="fa-solid fa-gear"></i></button><% } %>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+
+				<div class="alert alert-warning rounded-0 py-2 small d-none" id="warn"></div>
+				<div class="card border-primary rounded-0 mb-2">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('pl.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse show" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<div class="col-6 col-sm-3 col-lg-2">
+									<label class="form-label small mb-1" for="f-from"><%= i18n.__('pl.f.from') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="f-from" value="<%= today.slice(0, 4) %>-01-01" required />
+								</div>
+								<div class="col-6 col-sm-3 col-lg-2">
+									<label class="form-label small mb-1" for="f-to"><%= i18n.__('pl.f.to') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="f-to" value="<%= today %>" required />
+								</div>
+								<% if (organizations.length > 1) { %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-org"><%= i18n.__('pl.f.organization') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-org">
+										<option value=""><%= i18n.__('pl.all') %></option>
+										<% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %>
+									</select>
+								</div>
+								<% } %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-by"><%= i18n.__('pl.f.by') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-by">
+										<optgroup label="<%= i18n.__('pl.by_periods') %>">
+											<% ['month', 'quarter', 'year'].forEach((b) => { %><option value="<%= b %>"><%= i18n.__('pl.by.' + b) %></option><% }) %>
+										</optgroup>
+										<optgroup label="<%= i18n.__('pl.by_dims') %>">
+											<% ['organization', 'channel', 'manager', 'department', 'deal', 'project'].forEach((b) => { %><option value="<%= b %>"><%= i18n.__('pl.by.' + b) %></option><% }) %>
+										</optgroup>
+									</select>
+								</div>
+								<% if (organizations.length > 1) { %><div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-external" /><label class="form-check-label small" for="f-external"><%= i18n.__('pl.external') %></label></div></div><% } %>
+								<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('pl.show') %></button></div>
+							</form>
+						</div>
+					</div>
+					<div class="table-responsive">
+						<table class="table table-sm align-middle mb-0" id="pl-table">
+							<thead id="pl-head"></thead>
+							<tbody id="pl-body"><tr><td class="text-muted"><%= i18n.__('pl.loading') %></td></tr></tbody>
+						</table>
+					</div>
+				</div>
+				<div class="form-text mt-0 mb-3" id="help"></div>
+
+				<div class="bg-white border p-2 mb-4 d-none" id="detail">
+					<div class="d-flex justify-content-between align-items-center mb-2">
+						<b id="detail-title"></b>
+						<button type="button" class="btn-close" id="detail-close" aria-label="<%= i18n.__('pl.close') %>"></button>
+					</div>
+					<div id="detail-body"></div>
+				</div>
+			</div>
+		</main>
+
+		<% if (perm.edit) { %>
+		<div class="modal fade" id="settings-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="settings-form">
+					<div class="modal-header">
+						<h5 class="modal-title"><%= i18n.__('pl.settings') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('pl.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="form-check mb-1">
+							<input class="form-check-input rounded-0" type="checkbox" id="st-receipts" />
+							<label class="form-check-label" for="st-receipts"><%= i18n.__('pl.receipts') %></label>
+						</div>
+						<div class="form-text mt-0 mb-3"><%= i18n.__('pl.receipts_help') %></div>
+						<div class="form-check mb-1">
+							<input class="form-check-input rounded-0" type="checkbox" id="st-depreciation" />
+							<label class="form-check-label" for="st-depreciation"><%= i18n.__('pl.depreciation') %></label>
+						</div>
+						<div class="form-text mt-0 mb-3"><%= i18n.__('pl.depreciation_help') %></div>
+						<div class="small mb-2"><%= i18n.__('pl.items_help') %></div>
+						<table class="table table-sm align-middle mb-0">
+							<thead>
+								<tr>
+									<th><%= i18n.__('pl.f.item') %></th>
+									<th><%= i18n.__('pl.f.mode') %></th>
+								</tr>
+							</thead>
+							<tbody id="st-items"></tbody>
+						</table>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('pl.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('pl.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const $ = (id) => document.getElementById(id);
+				const plBodyGrid = gcGrid("pl-body", { frozen: true });
+				const stItemsGrid = gcGrid("st-items");
+				const detailBodyTable = new Tabulator("#detail-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('pl.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('pl.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('pl.f.document') %>", field: "document", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('pl.f.party') %>", field: "party", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('pl.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v) => {
+					if (v === null || v === undefined || v === "") return "";
+					const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+				};
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				const dfmt = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('pl.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const filter = () => ({ from: $("f-from").value, to: $("f-to").value, by: $("f-by").value, id_organization: $("f-org") ? Number($("f-org").value) || null : null, external: !!($("f-external") && $("f-external").checked) });
+				const colLabel = (c, by) => {
+					if (by === "month") return new Date(c.key + "-01T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", month: "short", year: "numeric" });
+					return c.label;
+				};
+				let DATA = null;
+				let F = null;
+				function render() {
+					const d = DATA;
+					const n = d.columns.length;
+					plBodyGrid.head(`<tr><th><%= i18n.__('pl.f.line') %>, ${esc(d.base)}</th>${d.columns.map((c) => `<th class="text-end${c.muted ? " muted" : ""}">${esc(colLabel(c, d.by))}</th>`).join("")}<th class="text-end"><%= i18n.__('pl.total') %></th></tr>`);
+					plBodyGrid.set(d.rows
+						.map((r) => {
+							const cls = [r.kind === "item" ? "item" : "", r.kind === "total" ? "total" : "", r.strong ? "strong" : "", r.kind === "pct" ? "pct" : "", r.kind === "group" ? "fw-semibold" : ""].join(" ");
+							const click = r.line || r.kind === "group";
+							const cells = r.values
+								.map((v, i) => {
+									const col = i === n ? "__total" : d.columns[i].key;
+									if (r.kind === "pct") return `<td class="text-end">${v === null ? "" : esc(v.toLocaleString(LANG)) + "%"}</td>`;
+									const neg = Number(v) < 0;
+									return `<td class="text-end font-monospace${click && Number(v) ? " cell" : ""}${neg && r.kind === "total" ? " text-danger" : ""}"${
+										click ? ` data-line="${esc(r.line || "expense")}"${r.kind === "item" ? ` data-item="${r.item}"` : ""} data-col="${esc(col)}" data-label="${esc(r.label)}"` : ""
+									}>${Number(v) ? esc(fmt(v)) : ""}</td>`;
+								})
+								.join("");
+							return `<tr class="${cls}"><td>${esc(r.label)}</td>${cells}</tr>`;
+						})
+						.join(""));
+					const w = [];
+					if (d.warnings.no_cost) w.push(tpl("<%= i18n.__('pl.warn_cost') %>", { n: d.warnings.no_cost }));
+					if (d.warnings.no_rate) w.push(tpl("<%= i18n.__('pl.warn_rate') %>", { n: d.warnings.no_rate }));
+					$("warn").innerHTML = w.map(esc).join("<br>");
+					$("warn").classList.toggle("d-none", !w.length);
+					$("help").textContent = d.accrual_on === "created" ? "<%= i18n.__('pl.help_created') %>" : "<%= i18n.__('pl.help_shipped') %>";
+				}
+				async function load() {
+					F = filter();
+					DATA = await post("/api/finance/pl/report/", F);
+					$("detail").classList.add("d-none");
+					render();
+				}
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					load().catch(fail);
+				});
+				["f-by", "f-org", "f-external"].forEach((id) => $(id) && $(id).addEventListener("change", () => load().catch(fail)));
+				$("pl-body").addEventListener("click", async (e) => {
+					const td = e.target.closest(".cell");
+					if (!td) return;
+					try {
+						const body = { ...F, line: td.dataset.line, col: td.dataset.col };
+						if (td.dataset.item !== undefined) body.item = Number(td.dataset.item);
+						const r = await post("/api/finance/pl/detail/", body);
+						const col = td.dataset.col === "__total" ? "<%= i18n.__('pl.total') %>" : colLabel(DATA.columns.find((c) => c.key === td.dataset.col) || { label: "" }, DATA.by);
+						$("detail-title").textContent = `${td.dataset.label} · ${col} · ${fmt(r.total)} ${DATA.base}`;
+						detailBodyTable.setData(
+							[
+								...r.rows.map((x) => ({
+									date: esc(dfmt(x.date)),
+									document: x.url ? `<a href="${esc(x.url)}">${esc(x.label)}</a>` : esc(x.label),
+									party: `${esc(x.party || "")}${x.note ? `<div class="text-muted">${esc(x.note)}</div>` : ""}`,
+									amount: esc(fmt(x.amount)),
+								})),
+								...(r.count > r.rows.length ? [{ date: `<span class="text-muted small">${esc(tpl("<%= i18n.__('pl.more') %>", { n: r.count - r.rows.length }))}</span>` }] : []),
+							]
+						);
+						$("detail").classList.remove("d-none");
+						$("detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("detail-close").addEventListener("click", () => $("detail").classList.add("d-none"));
+
+				/* CSV: числа з крапкою, роздільник ";" */
+				$("csv-btn").addEventListener("click", () => {
+					if (!DATA) return;
+					const q = (s) => `"${String(s == null ? "" : s).replace(/"/g, '""')}"`;
+					const lines = [["<%= i18n.__('pl.f.line') %>", ...DATA.columns.map((c) => colLabel(c, DATA.by)), "<%= i18n.__('pl.total') %>"].map(q).join(";")];
+					for (const r of DATA.rows) lines.push([q(r.label), ...r.values.map((v) => (v === null ? "" : String(v)))].join(";"));
+					const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+					const a = document.createElement("a");
+					a.href = URL.createObjectURL(blob);
+					a.download = `pl_${DATA.from}_${DATA.to}_${DATA.by}.csv`;
+					document.body.appendChild(a);
+					a.click();
+					setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 1000);
+				});
+
+				/* Налаштування */
+				if ($("settings-open")) {
+					const modal = new bootstrap.Modal($("settings-modal"));
+					$("settings-open").addEventListener("click", async () => {
+						try {
+							const r = await post("/api/finance/pl/settings/");
+							$("st-receipts").checked = !!r.settings.receipts;
+							$("st-depreciation").checked = !!r.settings.depreciation;
+							stItemsGrid.set(r.items
+								.filter((i) => i.active || i.mode !== "auto")
+								.map(
+									(i) => `<tr><td>${esc(i.name)}</td><td><select class="form-select form-select-sm rounded-0" data-id="${i.id}">
+									<option value="auto"${i.mode === "auto" ? " selected" : ""}><%= i18n.__('pl.mode.auto') %>: ${esc(i.auto === "include" ? "<%= i18n.__('pl.mode.include') %>" : "<%= i18n.__('pl.mode.exclude') %>")}</option>
+									<option value="include"${i.mode === "include" ? " selected" : ""}><%= i18n.__('pl.mode.include') %></option>
+									<option value="exclude"${i.mode === "exclude" ? " selected" : ""}><%= i18n.__('pl.mode.exclude') %></option></select></td></tr>`
+								)
+								.join(""));
+							modal.show();
+						} catch (err) {
+							fail(err);
+						}
+					});
+					$("settings-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						try {
+							const items = [...document.querySelectorAll("#st-items select")].filter((s) => s.value !== "auto").map((s) => ({ id: Number(s.dataset.id), mode: s.value }));
+							await post("/api/finance/pl/settings/save/", { receipts: $("st-receipts").checked, depreciation: $("st-depreciation").checked, items });
+							modal.hide();
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

@@ -1,0 +1,177 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('itemgroups.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>#l-hints { position: absolute; z-index: 20; left: 0; right: 0; max-height: 240px; overflow: auto; }</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('itemgroups.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('header.nav.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/charts/"><%= i18n.__('charts.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('itemgroups.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/charts/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="d-flex gap-3 align-items-start mb-3">
+					<div class="small text-muted"><%= i18n.__('itemgroups.help') %></div>
+					<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 ms-auto text-nowrap" id="add"><i class="fa-solid fa-plus"></i> <%= i18n.__('itemgroups.add') %></button><% } %>
+				</div>
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('itemgroups.title') %></span></div>
+					<div id="rows"></div>
+				</div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('itemgroups.one') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('itemgroups.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-md-6"><label class="form-label small mb-1" for="g-name"><%= i18n.__('itemgroups.f.name') %></label><input class="form-control form-control-sm rounded-0" id="g-name" maxlength="191" required /></div>
+							<div class="col-md-6"><label class="form-label small mb-1" for="g-note"><%= i18n.__('itemgroups.f.note') %></label><input class="form-control form-control-sm rounded-0" id="g-note" maxlength="500" /></div>
+						</div>
+						<table class="table table-sm mt-3 mb-1">
+							<thead><tr><th><%= i18n.__('itemgroups.f.chart') %></th><% roles.forEach((r) => { %><th><%= i18n.__('itemgroups.role.' + r) %></th><% }) %></tr></thead>
+							<tbody><% charts.forEach((c) => { %><tr><td class="small"><%= c.name %></td><% roles.forEach((r) => { %><td><input class="form-control form-control-sm rounded-0 font-monospace" data-chart="<%= c.id %>" data-role="<%= r %>" maxlength="32" aria-label="<%= i18n.__('itemgroups.role.' + r) %>" /></td><% }) %></tr><% }) %></tbody>
+						</table>
+						<div class="form-text mb-3"><%= i18n.__('itemgroups.accounts_help') %></div>
+						<div class="position-relative"><label class="form-label small mb-1" for="l-q"><%= i18n.__('itemgroups.f.links') %></label><input class="form-control form-control-sm rounded-0" id="l-q" placeholder="<%= i18n.__('itemgroups.search') %>" /><div class="list-group rounded-0 shadow d-none" id="l-hints"></div></div>
+						<div class="d-flex flex-wrap gap-1 mt-2" id="links"></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('itemgroups.cancel') %></button><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('itemgroups.save') %></button></div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(() => {
+				const PERM = <%- JSON.stringify(perm) %>;
+				const CHARTS = <%- JSON.stringify(charts).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('itemgroups.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('itemgroups.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('itemgroups.f.accounts') %>", field: "accounts", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('itemgroups.f.links') %>", field: "links", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('charts.e.server') %>");
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				const modal = new bootstrap.Modal($("modal"));
+				const badge = (l, i) => `<span class="badge rounded-0 text-bg-light border"><span class="text-muted">${esc(({ category: "<%= i18n.__('itemgroups.category') %>", product: "<%= i18n.__('itemgroups.product') %>" })[l.type])}:</span> ${esc(l.name)}${i === undefined ? "" : ` <a href="#" class="text-danger" data-rm="${i}" title="<%= i18n.__('itemgroups.remove') %>"><i class="fa-solid fa-xmark"></i></a>`}</span>`;
+				let ROWS = [];
+				let CUR = null;
+				async function load() {
+					ROWS = (await post("/api/finance/item-groups/")).rows;
+					rowsTable.setData(
+						ROWS.map((r) => ({
+							name: `${esc(r.name)}${r.note ? `<div class="small text-muted">${esc(r.note)}</div>` : ""}`,
+							accounts: `${CHARTS.map((c) => {
+							const a = r.accounts.filter((x) => x.id_chart === c.id);
+							return a.length ? `<div>${CHARTS.length > 1 ? `<span class="text-muted">${esc(c.name)}:</span> ` : ""}${a.map((x) => `${esc(<%- JSON.stringify(i18n.__('itemgroups.role')) %>[x.role])} <b class="font-monospace">${esc(x.account)}</b>`).join(", ")}</div>` : "";
+						}).join("")}`,
+							links: `${r.links.slice(0, 8).map((l) => badge(l)).join(" ")}${r.links.length > 8 ? ` +${r.links.length - 8}` : ""}`,
+							actions: `${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-edit="${r.id}" title="<%= i18n.__('itemgroups.edit') %>"><i class="fa-solid fa-pen"></i></button>` : ""} ${PERM.delete ? `<button type="button" class="btn btn-sm btn-danger rounded-0" data-del="${r.id}" title="<%= i18n.__('itemgroups.remove') %>"><i class="fa-solid fa-trash"></i></button>` : ""}`,
+						}))
+					);
+				}
+				const paint = () => ($("links").innerHTML = CUR.links.map(badge).join(""));
+				function open(r) {
+					CUR = r ? JSON.parse(JSON.stringify(r)) : { id: null, accounts: [], links: [] };
+					$("g-name").value = CUR.name || "";
+					$("g-note").value = CUR.note || "";
+					document.querySelectorAll("[data-role]").forEach((el) => (el.value = (CUR.accounts.find((a) => a.id_chart === Number(el.dataset.chart) && a.role === el.dataset.role) || {}).account || ""));
+					$("l-q").value = "";
+					paint();
+					modal.show();
+				}
+				if ($("add")) $("add").addEventListener("click", () => open(null));
+				$("links").addEventListener("click", (e) => {
+					const a = e.target.closest("[data-rm]");
+					if (a) (e.preventDefault(), CUR.links.splice(Number(a.dataset.rm), 1), paint());
+				});
+				let timer = null;
+				let hints = [];
+				$("l-q").addEventListener("input", () => {
+					clearTimeout(timer);
+					timer = setTimeout(async () => {
+						const q = $("l-q").value.trim();
+						hints = q.length < 2 ? [] : (await post("/api/finance/item-groups/search/", { q }).catch(() => ({ rows: [] }))).rows;
+						$("l-hints").innerHTML = hints.map((h, i) => `<button type="button" class="list-group-item list-group-item-action rounded-0 small" data-hint="${i}"><span class="text-muted">${esc(({ category: "<%= i18n.__('itemgroups.category') %>", product: "<%= i18n.__('itemgroups.product') %>" })[h.type])}:</span> ${esc(h.name)}</button>`).join("");
+						$("l-hints").classList.toggle("d-none", !hints.length);
+					}, 300);
+				});
+				$("l-hints").addEventListener("mousedown", (e) => {
+					const b = e.target.closest("[data-hint]");
+					if (!b) return;
+					e.preventDefault();
+					const h = hints[Number(b.dataset.hint)];
+					if (!CUR.links.some((l) => l.type === h.type && l.id === h.id)) CUR.links.push(h);
+					$("l-q").value = "";
+					$("l-hints").classList.add("d-none");
+					paint();
+				});
+				$("l-q").addEventListener("blur", () => $("l-hints").classList.add("d-none"));
+				$("form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post("/api/finance/item-groups/save/", {
+							id: CUR.id || null, name: $("g-name").value.trim(), note: $("g-note").value.trim(), links: CUR.links.map((l) => ({ type: l.type, id: l.id })),
+							accounts: [...document.querySelectorAll("[data-role]")].filter((el) => el.value.trim()).map((el) => ({ id_chart: Number(el.dataset.chart), role: el.dataset.role, account: el.value.trim() })),
+						});
+						modal.hide();
+						gcDialog.success("<%= i18n.__('itemgroups.saved') %>");
+						load().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-edit], [data-del]");
+					if (!b) return;
+					if (b.dataset.edit) return open(ROWS.find((r) => r.id === Number(b.dataset.edit)));
+					if (await gcDialog.confirm("<%= i18n.__('itemgroups.remove_q') %>", { danger: true })) post("/api/finance/item-groups/delete/", { id: Number(b.dataset.del) }).then(load).catch(fail);
+				});
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

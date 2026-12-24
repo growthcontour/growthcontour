@@ -1,0 +1,70 @@
+{
+	"leads": {
+		"webhooks": {
+			"title": "Lead-Webhooks",
+			"new": "Neuer Webhook",
+			"edit_title": "Webhook",
+			"intro": "Ein Webhook ist die Adresse eines anderen Systems (Website, Zapier, Make, n8n, eigener Server), an die wir die Lead-Daten automatisch senden, sobald etwas mit dem Lead passiert: neuer Lead, Status- oder Phasenwechsel, Zuweisung eines Verantwortlichen.",
+			"empty": "Noch keine Webhooks",
+			"delete_title": "Webhook löschen?",
+			"delete_text": "Das Senden an diese Adresse wird beendet, das Zustellprotokoll gelöscht.",
+			"col_last": "Letzte Zustellung",
+			"col_event": "Ereignis",
+			"col_response": "Antwort",
+			"cards": {
+				"general": "Wohin und wann senden",
+				"security": "Sicherheit",
+				"format": "Was wir senden"
+			},
+			"f": {
+				"name": "Name",
+				"url": "Adresse (URL)",
+				"method": "Methode",
+				"events": "Ereignisse",
+				"secret": "Signatur-Secret",
+				"headers": "Zusätzliche Header"
+			},
+			"ph": {
+				"name": "Z. B.: Synchronisierung mit der Website",
+				"secret": "Leer — ohne Signatur"
+			},
+			"gen_secret": "Generieren",
+			"ev": {
+				"lead_created": "Neuer Lead",
+				"lead_updated": "Lead geändert",
+				"lead_status_changed": "Status geändert",
+				"lead_stage_changed": "Phase geändert",
+				"lead_assigned": "Verantwortlicher geändert",
+				"lead_converted": "Lead konvertiert",
+				"lead_deleted": "Lead gelöscht"
+			},
+			"hint": {
+				"secret": "Jede Anfrage wird signiert: X-GC-Signature = sha256-HMAC des Bodys mit diesem Secret. Der Empfänger prüft die Signatur — so weiß er, dass die Anfrage von uns kommt.",
+				"headers": "\"Name: Wert\", einer pro Zeile (z. B. API-Schlüssel des Empfängers).",
+				"format": "JSON-Body mit dem Ereignis und den vollständigen Lead-Daten; Header — Ereignis, Zustellnummer, Zeit und Signatur.",
+				"verify": "Signaturprüfung beim Empfänger (PHP):",
+				"retry": "Antwort 2xx — zugestellt. Sonst Wiederholung nach 1, 5, 15, 60 und 180 Minuten; nach dem 6. Versuch — \"nicht zugestellt\" (manuell aus dem Protokoll wiederholbar). Wir warten bis zu 10 Sekunden auf eine Antwort."
+			},
+			"test": "Test senden",
+			"test_ok": "Test zugestellt, HTTP",
+			"test_fail": "Test nicht zugestellt:",
+			"log": "Zustellprotokoll",
+			"log_retention": "Erfolgreiche Zustellungen werden 30 Tage aufbewahrt, fehlgeschlagene 90.",
+			"res": {
+				"success": "Zugestellt",
+				"pending": "In der Warteschlange",
+				"failed": "Nicht zugestellt",
+				"cancelled": "Abgebrochen"
+			},
+			"next_try": "Nächster Versuch:",
+			"retry": "Wiederholen",
+			"retried": "In die Warteschlange gestellt",
+			"e": {
+				"bad_url": "Geben Sie eine http(s)://…-Adresse ein",
+				"private_url": "Die Adresse führt in ein internes Netz — nicht erlaubt",
+				"dns_failed": "Domain der Adresse nicht gefunden",
+				"events": "Wählen Sie mindestens ein Ereignis"
+			}
+		}
+	}
+}

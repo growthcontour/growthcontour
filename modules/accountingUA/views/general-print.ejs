@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="uk">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<%
+			const n2 = (v) => Number(v).toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+			const z = (v) => (Number(v) ? n2(v) : '');
+			const dt = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('.') : '');
+			const MONTHS = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
+			const label = (r) => (r.kind === 'day' ? dt(r.label) : r.kind === 'month' ? 'Усього за ' + MONTHS[r.label - 1] : r.kind === 'quarter' ? 'Усього за ' + r.label + ' квартал' : 'Усього за рік');
+		%>
+		<title>Типова форма обліку доходів і витрат · <%= x.year %></title>
+		<style>
+			body { font-family: "Times New Roman", Times, serif; font-size: 12px; color: #000; margin: 20px; }
+			h1 { font-size: 15px; text-align: center; margin: 4px 0 8px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+			th, td { border: 1px solid #000; padding: 2px 4px; vertical-align: top; }
+			th { font-weight: normal; background: #f2f2f2; font-size: 11px; }
+			.num { text-align: right; white-space: nowrap; }
+			.docs { font-size: 10px; }
+			.total td { font-weight: bold; background: #f7f7f7; }
+			tr { page-break-inside: avoid; }
+			.annex { page-break-before: always; margin-top: 18px; }
+			.toolbar { margin-bottom: 12px; }
+			@page { size: A4 landscape; margin: 8mm; }
+			@media print { .toolbar { display: none; } body { margin: 0; } }
+		</style>
+	</head>
+	<body>
+		<div class="toolbar"><button type="button" id="print"><%= L.print %></button></div>
+		<div>Типова форма затверджена наказом Міністерства фінансів України від 13.05.2021 № 261</div>
+		<h1>Облік доходів і витрат фізичної особи - підприємця на загальній системі оподаткування за <%= x.year %> рік</h1>
+		<div><%= org.name_full || org.name %> · РНОКПП: <%= org.rnokpp || '' %><% if (org.vat_ipn) { %> · ІПН: <%= org.vat_ipn %><% } %></div>
+		<table>
+			<thead>
+				<tr>
+					<th rowspan="2">Період обліку (дата)</th><th rowspan="2">Сума доходу, отриманого від здійснення господарської діяльності, грн</th><th rowspan="2">Сума повернених коштів, грн</th><th rowspan="2">Дохід, що підлягає декларуванню (гр. 2 - гр. 3), грн</th><th rowspan="2">Реквізити документа, що підтверджує понесені витрати</th>
+					<th colspan="5">Сума документально підтверджених витрат, грн</th><th rowspan="2">Сума чистого оподатковуваного доходу (гр. 4 - гр. 6 - гр. 7 - гр. 8 - гр. 9 - гр. 10), грн</th>
+				</tr>
+				<tr><th>вартість товарно-матеріальних цінностей, реалізованих або використаних</th><th>на оплату праці</th><th>податки, збори, єдиний внесок, ліцензії</th><th>інші витрати</th><th>амортизаційні відрахування</th></tr>
+				<tr><% for (let i = 1; i <= 11; i++) { %><th><%= i %></th><% } %></tr>
+			</thead>
+			<tbody>
+				<% x.rows.forEach((r) => { %>
+				<tr class="<%= r.kind === 'day' ? '' : 'total' %>"><td><%= label(r) %></td><td class="num"><%= z(r.income) %></td><td class="num"><%= z(r.refund) %></td><td class="num"><%= n2(r.declared) %></td><td class="docs"><%= r.docs %></td><td class="num"><%= z(r.goods) %></td><td class="num"><%= z(r.wages) %></td><td class="num"><%= z(r.taxes) %></td><td class="num"><%= z(r.other) %></td><td class="num"><%= z(r.depreciation) %></td><td class="num"><%= Number(r.net) < 0 ? '—' : n2(r.net) %></td></tr>
+				<% }) %>
+			</tbody>
+		</table>
+		<% if (x.assets.length) { %>
+		<h1 class="annex">Розрахунок амортизаційних відрахувань за <%= x.year %> рік</h1>
+		<table>
+			<thead><tr><th>Код</th><th>Об'єкт</th><th>Дата введення в експлуатацію</th><th>Первісна вартість, грн</th><th>Строк корисного використання, місяців</th><th>Місяців у звітному році</th><th>Сума амортизації за рік, грн</th></tr></thead>
+			<tbody><% x.assets.forEach((a) => { %><tr><td><%= a.code %></td><td><%= a.name %></td><td><%= dt(a.date) %></td><td class="num"><%= n2(a.cost) %></td><td class="num"><%= a.months %></td><td class="num"><%= a.n %></td><td class="num"><%= n2(a.amount) %></td></tr><% }) %></tbody>
+		</table>
+		<% } %>
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

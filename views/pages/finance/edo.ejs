@@ -1,0 +1,500 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('edo.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('edo.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('edo.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!providers.length) { %>
+				<div class="alert alert-info rounded-0"><%= i18n.__('edo.no_provider') %> <a href="/modules/" class="alert-link"><%= i18n.__('edo.modules') %></a></div>
+				<% } %>
+				<ul class="nav nav-tabs mb-3" role="tablist">
+					<% tabs.forEach((k) => { %>
+					<li class="nav-item" role="presentation"><button type="button" class="nav-link <%= k === tab ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#t-<%= k === 'api' ? 'api' : 'docs' %>" data-tab="<%= k %>" role="tab"><%= i18n.__('edo.tab.' + k) %></button></li>
+					<% }) %>
+				</ul>
+
+				<div class="tab-content">
+					<div class="tab-pane <%= tab === 'api' ? '' : 'active' %>" id="t-docs" role="tabpanel">
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center">
+								<span id="panel-title"></span>
+								<button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('edo.filters') %></button>
+							</div>
+							<div class="collapse show" id="filter-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<form class="row g-2 align-items-end" id="filter">
+										<div class="col-12 col-md-3"><label class="form-label small mb-1" for="f-q"><%= i18n.__('edo.f.search') %></label><input class="form-control form-control-sm rounded-0" id="f-q" maxlength="64" value="<%= filter.q %>" /></div>
+										<div class="col-6 col-md-2">
+											<label class="form-label small mb-1" for="f-state"><%= i18n.__('edo.f.state') %></label>
+											<select class="form-select form-select-sm rounded-0" id="f-state"><option value=""><%= i18n.__('edo.all') %></option><% states.forEach((s) => { %><option value="<%= s %>" <%= s === filter.state ? 'selected' : '' %>><%= i18n.__('edo.s.' + s) %></option><% }) %></select>
+										</div>
+										<div class="col-6 col-md-2">
+											<label class="form-label small mb-1" for="f-org"><%= i18n.__('edo.f.organization') %></label>
+											<select class="form-select form-select-sm rounded-0" id="f-org"><option value=""><%= i18n.__('edo.all') %></option><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select>
+										</div>
+										<div class="col-6 col-md-2"><label class="form-label small mb-1" for="f-from"><%= i18n.__('edo.f.from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="f-from" /></div>
+										<div class="col-6 col-md-2"><label class="form-label small mb-1" for="f-to"><%= i18n.__('edo.f.to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="f-to" /></div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-magnifying-glass me-1"></i><%= i18n.__('edo.show') %></button></div>
+									</form>
+								</div>
+							</div>
+							<div class="p-3 d-flex flex-wrap gap-2 align-items-center">
+								<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-success rounded-0" id="sign" disabled><i class="fa-solid fa-signature me-1"></i><%= i18n.__('edo.sign') %></button><% } %>
+								<% if (signing.length) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="sync"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('edo.sync') %></button><% } %>
+								<span class="form-text m-0" id="tab-help"></span>
+							</div>
+							<div id="docs"></div>
+							<div class="p-3 d-flex justify-content-between align-items-center">
+								<span class="text-muted small" id="total"></span>
+								<div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-primary rounded-0" id="prev" aria-label="<%= i18n.__('edo.prev') %>"><i class="fa-solid fa-angle-left"></i></button><button type="button" class="btn btn-sm btn-primary rounded-0" id="next" aria-label="<%= i18n.__('edo.next') %>"><i class="fa-solid fa-angle-right"></i></button></div>
+							</div>
+						</div>
+					</div>
+
+					<% if (api.view) { %>
+					<div class="tab-pane <%= tab === 'api' ? 'active' : '' %>" id="t-api" role="tabpanel">
+						<% if (api.add && providers.length) { %><div class="mb-3"><button type="button" class="btn btn-sm btn-primary rounded-0" id="c-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('edo.connect') %></button></div><% } %>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0"><%= i18n.__('edo.tab.api') %></div>
+							<div class="form-text m-3"><%= i18n.__('edo.api_help') %></div>
+							<div id="conns"></div>
+						</div>
+					</div>
+					<% } %>
+				</div>
+			</div>
+		</main>
+
+		<% if (perm.edit) { %>
+		<!-- Підписання: хмарний ключ або готовий файл підпису -->
+		<div class="modal fade" id="sign-modal" tabindex="-1" aria-labelledby="sign-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="sign-form" autocomplete="off" data-silent>
+					<div class="modal-header">
+						<h5 class="modal-title" id="sign-title"><%= i18n.__('edo.sign') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('edo.cancel') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="mb-3" id="sign-what"></div>
+						<div id="sign-cloud">
+							<div class="mb-3">
+								<label class="form-label" for="sign-key"><%= i18n.__('edo.f.cloud_key') %></label>
+								<input class="form-control rounded-0" id="sign-key" maxlength="128" />
+							</div>
+							<div class="alert alert-info rounded-0 d-none" id="sign-wait"><span class="spinner-border spinner-border-sm me-2"></span><span id="sign-wait-text"></span></div>
+							<div class="d-none" id="sign-pass-box">
+								<label class="form-label" for="sign-pass"><%= i18n.__('edo.f.password') %></label>
+								<input type="password" class="form-control rounded-0" id="sign-pass" maxlength="255" autocomplete="off" />
+								<div class="form-text"><%= i18n.__('edo.password_help') %></div>
+							</div>
+						</div>
+						<div class="border-top pt-3 mt-3" id="sign-file-box">
+							<label class="form-label" for="sign-file"><%= i18n.__('edo.f.p7s') %></label>
+							<input type="file" class="form-control rounded-0" id="sign-file" accept=".p7s" />
+							<div class="form-text"><%= i18n.__('edo.p7s_help') %></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('edo.cancel') %></button>
+						<button type="submit" class="btn btn-success rounded-0" id="sign-go"></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<% if (api.view) { %>
+		<div class="modal fade" id="c-modal" tabindex="-1" aria-labelledby="c-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="c-form" autocomplete="off">
+					<div class="modal-header">
+						<h5 class="modal-title" id="c-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('edo.cancel') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-md-6"><label class="form-label" for="c-provider"><%= i18n.__('edo.f.service') %></label><select class="form-select rounded-0" id="c-provider"><% providers.forEach((p) => { %><option value="<%= p.code %>"><%= p.title %></option><% }) %></select></div>
+							<div class="col-md-6"><label class="form-label" for="c-org"><%= i18n.__('edo.f.organization') %></label><select class="form-select rounded-0" id="c-org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select></div>
+							<div class="col-12"><div class="alert alert-light border rounded-0 small mb-0" id="c-help"></div></div>
+							<div class="col-12" id="c-fields"></div>
+							<div class="col-md-6"><label class="form-label" for="c-name"><%= i18n.__('edo.f.name') %></label><input class="form-control rounded-0" id="c-name" maxlength="128" /></div>
+							<div class="col-md-6"><label class="form-label" for="c-from"><%= i18n.__('edo.f.date_from') %></label><input type="date" class="form-control rounded-0" id="c-from" required /></div>
+							<div class="col-12" id="c-cloud"><label class="form-label" for="c-key"><%= i18n.__('edo.f.cloud_key') %></label><input class="form-control rounded-0" id="c-key" maxlength="128" /><div class="form-text" id="c-cloud-help"></div></div>
+							<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="c-active" checked /><label class="form-check-label" for="c-active"><%= i18n.__('edo.f.active') %></label></div></div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('edo.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0" id="c-save"><%= i18n.__('edo.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('edo')).replace(/</g, '\\u003c') %>;
+				const PERM = <%- JSON.stringify(perm) %>;
+				const API = <%- JSON.stringify(api) %>;
+				const PROVIDERS = <%- JSON.stringify(providers).replace(/</g, '\\u003c') %>;
+				const SIGNING = <%- JSON.stringify(signing).replace(/</g, '\\u003c') %>;
+				const TODAY = "<%= today %>";
+				const LANG = document.documentElement.lang || undefined;
+				const COLOR = { sending: "secondary", draft: "secondary", to_sign: "warning", partner: "info", done: "success", rejected: "danger", removed: "secondary" };
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const day = (v) => (v ? new Date(v + "T00:00:00").toLocaleDateString(LANG) : "");
+				const time = (v) => (v ? new Date(String(v).replace(" ", "T")).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				const num = (v) => Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const fill = (s, v) => s.replace(/\[(\w+)\]/g, (m, k) => (k in v ? v[k] : m));
+				const btn = (attr, id, icon, title, color) => `<button type="button" class="btn btn-sm btn-${color || "primary"} rounded-0" data-${attr}="${id}" title="${esc(title)}" aria-label="${esc(title)}"><i class="fa-solid fa-${icon}"></i></button>`;
+				const link = (href, icon, title, blank) => `<a class="btn btn-sm btn-primary rounded-0" href="${esc(href)}" title="${esc(title)}" aria-label="${esc(title)}"${blank ? ' target="_blank" rel="noopener noreferrer"' : ""}><i class="fa-solid fa-${icon}"></i></a>`;
+				async function post(url, body) {
+					const r = await fetch("/api/finance/edo/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || L.e.server);
+					return d;
+				}
+
+				/* ─── Документи ─── */
+				let tab = "<%= tab %>";
+				let dir = tab === "in" ? "in" : "out";
+				let page = 1;
+				let ROWS = [];
+				const picked = new Set();
+				const table = new Tabulator("#docs", {
+					layout: "fitColumns",
+					placeholder: L.empty,
+					columns: [
+						{ title: "", field: "pick", formatter: "html", headerSort: false, width: 44, hozAlign: "center" },
+						{ title: L.f.document, field: "doc", formatter: "html", headerSort: false, minWidth: 260, widthGrow: 3 },
+						{ title: L.f.date, field: "date", formatter: "html", headerSort: false, minWidth: 100, widthGrow: 1 },
+						{ title: L.f.party, field: "party", formatter: "html", headerSort: false, minWidth: 200, widthGrow: 2 },
+						{ title: L.f.amount, field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 120, widthGrow: 1 },
+						{ title: L.f.state, field: "state", formatter: "html", headerSort: false, minWidth: 180, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", minWidth: 250, widthGrow: 1 },
+					],
+				});
+				const canSign = (r) => PERM.edit && r.state === "to_sign" && SIGNING.some((c) => c.id === r.id_connection);
+				function rowOf(r) {
+					const party = r.id_client ? `<a href="/clients/${r.id_client}/">${esc(r.party_name)}</a>` : esc(r.party_name);
+					const a = [];
+					if (r.source) a.push(link(r.source, "arrow-up-right-from-square", L.open_source));
+					if (r.url) a.push(link(r.url, "eye", L.open_service, true));
+					if (r.remote && r.state !== "removed") a.push(link(`/finance/edo/file/${r.id}/original/`, "file-arrow-down", L.original));
+					if (r.archive) a.push(link(`/finance/edo/file/${r.id}/archive/`, "file-zipper", L.archive));
+					if (dir === "in" && r.id_bill && PERM.bills) a.push(link(`/finance/bills/?id=${r.id_bill}`, "file-invoice", L.bill_open));
+					if (dir === "in" && !r.id_bill && PERM.bill && !["rejected", "removed"].includes(r.state)) a.push(link(`/finance/bills/?edo=${r.id}`, "file-circle-plus", L.bill_add));
+					if (canSign(r) && dir === "out") a.push(btn("deliver", r.id, "paper-plane", L.deliver));
+					if (canSign(r) && dir === "in") a.push(btn("reject", r.id, "xmark", L.reject, "danger"));
+					if (PERM.delete && dir === "out" && ["draft", "to_sign", "partner", "rejected"].includes(r.state)) a.push(btn("remove", r.id, "trash", L.remove, "danger"));
+					return {
+						id: r.id,
+						pick: canSign(r) ? `<input type="checkbox" class="form-check-input rounded-0" data-pick="${r.id}" aria-label="${esc(L.sign)}"${picked.has(r.id) ? " checked" : ""} />` : "",
+						doc: `<div class="text-wrap">${esc(r.title || r.number || "—")}</div><div class="small text-muted">${esc([r.number && r.title !== r.number ? "№ " + r.number : "", r.organization].filter(Boolean).join(" · "))}</div>`,
+						date: esc(day(r.date_doc)),
+						party: `${party}<div class="small text-muted">${esc(r.party_code)}</div>`,
+						amount: r.amount === null ? "—" : `${num(r.amount)} ${esc(r.currency)}`,
+						state: `<span class="badge rounded-0 text-bg-${COLOR[r.state] || "secondary"}">${esc(dir === "in" && L.s_in[r.state] ? L.s_in[r.state] : L.s[r.state] || r.state)}</span>${r.date_finished ? `<div class="small text-muted">${esc(time(r.date_finished))}</div>` : ""}${r.reason ? `<div class="small text-danger text-wrap">${esc(r.reason)}</div>` : ""}`,
+						actions: `<div class="d-inline-flex gap-1">${a.join("")}</div>`,
+					};
+				}
+				const paintSign = () => $("sign") && ($("sign").disabled = !picked.size);
+				async function load(keep) {
+					if (!keep) picked.clear();
+					paintSign();
+					$("panel-title").textContent = L.tab[dir];
+					$("tab-help").textContent = dir === "in" ? L.in_help : L.out_help;
+					const d = await post("list/", { direction: dir, state: $("f-state").value, id_organization: Number($("f-org").value) || null, from: $("f-from").value, to: $("f-to").value, q: $("f-q").value.trim(), page });
+					ROWS = d.rows;
+					await table.setData(ROWS.map(rowOf));
+					$("total").textContent = fill(L.total, { n: d.total });
+					$("prev").disabled = page <= 1;
+					$("next").disabled = page * 100 >= d.total;
+				}
+				const reload = (keep) => ready.then(() => load(keep)).catch((e) => notyf.error(e.message));
+				const ready = new Promise((r) => table.on("tableBuilt", r));
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					page = 1;
+					reload();
+				});
+				$("prev").addEventListener("click", () => (page--, reload()));
+				$("next").addEventListener("click", () => (page++, reload()));
+				document.querySelectorAll("[data-tab]").forEach((b) =>
+					b.addEventListener("shown.bs.tab", () => {
+						tab = b.dataset.tab;
+						if (tab === "api") return showConns();
+						dir = tab;
+						page = 1;
+						reload();
+					})
+				);
+				if ($("sync"))
+					$("sync").addEventListener("click", async () => {
+						$("sync").disabled = true;
+						try {
+							const r = await post("sync/");
+							notyf.success(fill(L.synced, { added: r.added, changed: r.changed }));
+							reload();
+						} catch (e) {
+							notyf.error(e.message);
+						} finally {
+							$("sync").disabled = false;
+						}
+					});
+				$("docs").addEventListener("change", (e) => {
+					const c = e.target.closest("[data-pick]");
+					if (!c) return;
+					picked[c.checked ? "add" : "delete"](Number(c.dataset.pick));
+					paintSign();
+				});
+				$("docs").addEventListener("click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					const run = async (url, body, text) => {
+						b.disabled = true;
+						try {
+							await post(url, body);
+							notyf.success(text);
+							reload();
+						} catch (err) {
+							notyf.error(err.message);
+							b.disabled = false;
+						}
+					};
+					if (b.dataset.deliver && (await gcDialog.confirm(L.deliver_q))) await run("deliver/", { id: Number(b.dataset.deliver) }, L.delivered);
+					if (b.dataset.remove && (await gcDialog.confirm(L.remove_q, { danger: true }))) await run("remove/", { id: Number(b.dataset.remove) }, L.removed);
+					if (b.dataset.reject) {
+						const reason = await gcDialog.prompt(L.reject_q, "");
+						if (reason && reason.trim()) await run("reject/", { id: Number(b.dataset.reject), reason: reason.trim() }, L.rejected);
+					}
+				});
+
+				/* ─── Підпис ─── */
+				if ($("sign")) {
+					const modal = new bootstrap.Modal($("sign-modal"));
+					let S = null;
+					const step = (ready) => {
+						S.ready = ready;
+						$("sign-pass-box").classList.toggle("d-none", !ready);
+						$("sign-go").textContent = ready || !S.conn.cloud ? L.sign : L.open_session;
+						if (ready) $("sign-pass").focus();
+					};
+					const wait = (text) => {
+						$("sign-wait").classList.toggle("d-none", !text);
+						$("sign-wait-text").textContent = text || "";
+					};
+					$("sign").addEventListener("click", () => {
+						const rows = ROWS.filter((r) => picked.has(r.id));
+						const id = rows.length && rows[0].id_connection;
+						if (!rows.length) return;
+						if (rows.some((r) => r.id_connection !== id)) return notyf.error(L.e.one_connection);
+						S = { rows, conn: SIGNING.find((c) => c.id === id), ready: false, open: true };
+						if (!S.conn.cloud && rows.length > 1) return notyf.error(L.e.one_file);
+						$("sign-what").textContent = rows.length === 1 ? rows[0].title || rows[0].number : fill(L.total, { n: rows.length });
+						$("sign-key").value = S.conn.key;
+						$("sign-key").disabled = false;
+						$("sign-pass").value = "";
+						$("sign-file").value = "";
+						$("sign-cloud").classList.toggle("d-none", !S.conn.cloud);
+						$("sign-file-box").classList.toggle("d-none", rows.length > 1);
+						$("sign-go").disabled = false;
+						wait("");
+						step(false);
+						modal.show();
+					});
+					$("sign-modal").addEventListener("hidden.bs.modal", () => {
+						if (S) S.open = false;
+						$("sign-pass").value = "";
+					});
+					const base64 = (file) => new Promise((ok, no) => {
+						const r = new FileReader();
+						r.onload = () => ok(String(r.result).split(",")[1] || "");
+						r.onerror = () => no(new Error(L.e.p7s));
+						r.readAsDataURL(file);
+					});
+					// Власник ключа підтверджує запит у застосунку: чекаємо до трьох хвилин
+					async function session(s) {
+						const body = { id_connection: s.conn.id, key: $("sign-key").value.trim() };
+						const r = await post("session/", body);
+						if (r.ready) return true;
+						$("sign-key").disabled = true;
+						wait(r.mobile ? L.wait_mobile : L.wait_link);
+						for (let i = 0; i < 60 && s.open; i++) {
+							await new Promise((x) => setTimeout(x, 3000));
+							if (s.open && (await post("session/check/", body)).ready) return true;
+						}
+						if (s.open) throw new Error(L.e.session);
+						return false;
+					}
+					$("sign-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const s = S;
+						const file = $("sign-file").files[0];
+						$("sign-go").disabled = true;
+						try {
+							if (file && s.rows.length === 1) {
+								if (file.size > 100000) throw new Error(L.e.p7s);
+								await post("attach/", { id: s.rows[0].id, signature: await base64(file) });
+								notyf.success(fill(L.signed, { n: 1 }));
+							} else if (!s.conn.cloud) throw new Error(L.e.p7s);
+							else if (!s.ready) {
+								if ((await session(s)) && s.open) step(true);
+								return;
+							} else {
+								const r = await post("sign/", { id_connection: s.conn.id, ids: s.rows.map((x) => x.id), password: $("sign-pass").value });
+								if (r.done) notyf.success(fill(L.signed, { n: r.done }));
+								r.errors.forEach((x) => notyf.error(`${x.title}: ${x.message}`));
+								if (!r.done) return;
+							}
+							modal.hide();
+							reload();
+						} catch (err) {
+							notyf.error(err.message);
+							$("sign-key").disabled = false;
+						} finally {
+							if (S === s) {
+								wait("");
+								$("sign-go").disabled = false;
+							}
+						}
+					});
+				}
+
+				/* ─── Підключення ─── */
+				let CONNS = [];
+				let conns = null;
+				async function showConns() {
+					try {
+						CONNS = (await post("connections/")).rows;
+						if (!conns) {
+							conns = new Tabulator("#conns", {
+								layout: "fitColumns",
+								placeholder: L.no_connections,
+								columns: [
+									{ title: L.f.name, field: "name", formatter: "html", headerSort: false, minWidth: 220, widthGrow: 2 },
+									{ title: L.f.organization, field: "org", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 1 },
+									{ title: L.f.date_from, field: "from", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 1 },
+									{ title: L.f.state, field: "state", formatter: "html", headerSort: false, minWidth: 260, widthGrow: 3 },
+									{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", minWidth: 110, widthGrow: 1 },
+								],
+							});
+							await new Promise((r) => conns.on("tableBuilt", r));
+						}
+						conns.setData(
+							CONNS.map((c) => {
+								const st = !c.available ? ["secondary", L.c.unavailable] : !c.active ? ["secondary", L.c.off] : c.busy ? ["info", L.c.busy] : c.error ? ["danger", L.c.error] : ["success", L.c.ok];
+								return {
+									name: `${esc(c.name)}<div class="small text-muted">${esc(c.title)}${c.hint ? " · …" + esc(c.hint) : ""}</div>`,
+									org: esc(c.organization),
+									from: esc(day(c.date_from)),
+									state: `<span class="badge rounded-0 text-bg-${st[0]}">${esc(st[1])}</span>${c.last_sync ? ` <span class="small text-muted">${esc(time(c.last_sync))}</span>` : ""}${c.error ? `<div class="small text-danger text-wrap">${esc(c.error)}</div>` : ""}`,
+									actions: `<div class="d-inline-flex gap-1">${API.edit && c.available ? btn("c-edit", c.id, "pen", L.edit) : ""}${API.delete ? btn("c-del", c.id, "trash", L.c_remove, "danger") : ""}</div>`,
+								};
+							})
+						);
+					} catch (e) {
+						notyf.error(e.message);
+					}
+				}
+				if ($("c-modal")) {
+					const modal = new bootstrap.Modal($("c-modal"));
+					let editing = null;
+					const provider = () => PROVIDERS.find((p) => p.code === $("c-provider").value);
+					function paint() {
+						const p = provider();
+						if (!p) return;
+						$("c-help").innerHTML = `<b>${esc(L.where)}.</b> ${esc(p.help)}${p.url ? ` <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="alert-link">${esc(p.url.replace(/^https?:\/\/|\/$/g, ""))}</a>` : ""}`;
+						$("c-fields").innerHTML = p.fields.map((f) => `<div class="mb-2"><label class="form-label" for="c-f-${esc(f.key)}">${esc(f.label)}</label><input class="form-control rounded-0" id="c-f-${esc(f.key)}" data-cred="${esc(f.key)}" maxlength="2000" type="${f.secret ? "password" : "text"}" autocomplete="${f.secret ? "new-password" : "off"}"${f.required && !editing ? " required" : ""} placeholder="${editing ? esc(L.keep) : ""}" /></div>`).join("");
+						$("c-cloud").classList.toggle("d-none", !p.cloud);
+						$("c-cloud-help").textContent = p.cloud_help;
+						if (!editing) $("c-name").value = p.title;
+					}
+					function open(c) {
+						editing = c || null;
+						$("c-title").textContent = c ? c.name : L.connect;
+						if (c) $("c-provider").value = c.provider;
+						if (c) $("c-org").value = c.id_organization;
+						$("c-provider").disabled = $("c-org").disabled = !!c;
+						paint();
+						if (c) $("c-name").value = c.name;
+						$("c-from").value = c ? c.date_from : TODAY.slice(0, 8) + "01";
+						$("c-from").max = TODAY;
+						$("c-key").value = c ? c.cloud_key : "";
+						$("c-active").checked = c ? c.active : true;
+						modal.show();
+					}
+					$("c-provider").addEventListener("change", paint);
+					if ($("c-add")) $("c-add").addEventListener("click", () => open(null));
+					$("conns").addEventListener("click", async (e) => {
+						const ed = e.target.closest("[data-c-edit]");
+						if (ed) return open(CONNS.find((c) => c.id === Number(ed.dataset.cEdit)));
+						const del = e.target.closest("[data-c-del]");
+						if (!del || !(await gcDialog.confirm(L.c_remove_q, { danger: true }))) return;
+						try {
+							await post("connections/delete/", { id: Number(del.dataset.cDel) });
+							notyf.success(L.c_removed);
+							showConns();
+						} catch (err) {
+							notyf.error(err.message);
+						}
+					});
+					$("c-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const cred = {};
+						// При зміні порожнє поле не надсилається: сервер лишить попереднє значення
+						document.querySelectorAll("[data-cred]").forEach((x) => (x.value.trim() || !editing) && (cred[x.dataset.cred] = x.value.trim()));
+						$("c-save").disabled = true;
+						try {
+							await post("connections/save/", { id: editing ? editing.id : null, provider: $("c-provider").value, id_organization: Number($("c-org").value), name: $("c-name").value.trim(), cloud_key: $("c-key").value.trim(), date_from: $("c-from").value, active: $("c-active").checked, cred });
+							notyf.success(L.saved);
+							// Нове підключення додає кнопки підпису й оновлення: сторінка перечитується
+							if (!editing) return setTimeout(() => (location.href = "/finance/edo/?tab=api"), 600);
+							modal.hide();
+							showConns();
+						} catch (err) {
+							notyf.error(err.message);
+						} finally {
+							$("c-save").disabled = false;
+						}
+					});
+				}
+				if (tab === "api") showConns();
+				else reload();
+			})();
+		</script>
+	</body>
+</html>

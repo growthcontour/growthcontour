@@ -1,0 +1,189 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('purchasing.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span id="page-title"><%= i18n.__('purchasing.title') %></span>
+						<div><ul class="list-inline mb-0"><li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li><li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('purchasing.title') %></li></ul></div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2"><a href="/catalog/stock/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('purchasing.back') %>"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3"><div class="d-flex flex-wrap align-items-center gap-2" id="toolbar"><% if (perm.add) { %><a href="/catalog/stock/requisitions/new/" class="btn btn-primary rounded-0"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('purchasing.add') %></a><% } %><% if (perm.edit) { %><button type="button" class="btn btn-secondary rounded-0" id="b-settings"><i class="fa-solid fa-gear me-1"></i><%= i18n.__('purchasing.settings') %></button><% } %></div></div>
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-list" type="button" role="tab"><%= i18n.__('purchasing.tab.list') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-needs" type="button" role="tab"><%= i18n.__('purchasing.tab.needs') %> <span class="badge text-bg-secondary rounded-0" id="n-count"></span></button></li>
+				</ul>
+				<div class="tab-content border border-top-0 bg-white p-3">
+					<div class="tab-pane fade show active" id="tab-list" role="tabpanel">
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('purchasing.tab.list') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="filter-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<form class="row g-2 align-items-end" id="filter">
+										<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="f-status"><%= i18n.__('purchasing.f.status') %></label><select class="form-select form-select-sm rounded-0" id="f-status"><option value="current"><%= i18n.__('purchasing.current') %></option><option value=""><%= i18n.__('purchasing.all') %></option><% ['draft', 'approved', 'closed', 'cancelled'].forEach((s) => { %><option value="<%= s %>"><%= i18n.__('purchasing.status.' + s) %></option><% }) %></select></div>
+										<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="f-q"><%= i18n.__('purchasing.search') %></label><input class="form-control form-control-sm rounded-0" id="f-q" maxlength="64" /></div>
+										<div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-mine" /><label class="form-check-label small" for="f-mine"><%= i18n.__('purchasing.mine') %></label></div></div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('purchasing.show') %></button></div>
+									</form>
+								</div>
+							</div>
+							<div id="rows"></div>
+						</div>
+						<div class="d-flex align-items-center gap-2 mt-2"><span class="small text-muted" id="total"></span><div class="ms-auto btn-group"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="prev" aria-label="<%= i18n.__('purchasing.prev') %>"><i class="fa-solid fa-angle-left"></i></button><button type="button" class="btn btn-sm btn-secondary rounded-0" id="next" aria-label="<%= i18n.__('purchasing.next') %>"><i class="fa-solid fa-angle-right"></i></button></div></div>
+					</div>
+					<div class="tab-pane fade" id="tab-needs" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('purchasing.needs_help') %></div>
+						<div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+							<div style="min-width: 220px"><label class="form-label small mb-1" for="n-wh"><%= i18n.__('purchasing.f.warehouse') %></label><select class="form-select form-select-sm rounded-0" id="n-wh"><option value=""><%= i18n.__('purchasing.from_requisition') %></option><% warehouses.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></select></div>
+							<% if (perm.rfq) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="n-rfq"><i class="fa-solid fa-scale-balanced me-1"></i><%= i18n.__('purchasing.to_rfq') %></button><% } %>
+							<% if (perm.orders && perm.edit) { %><button type="button" class="btn btn-sm btn-success rounded-0" id="n-orders"><i class="fa-solid fa-truck me-1"></i><%= i18n.__('purchasing.to_orders') %></button><% } %>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('purchasing.tab.needs') %></span></div>
+							<div id="needs"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+		<div class="modal fade" id="m-settings" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ">
+				<form class="modal-content rounded-0" id="s-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-settings-title"><%= i18n.__('purchasing.settings') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><label class="form-label" for="s-budget"><%= i18n.__('purchasing.budget_check') %></label><select class="form-select rounded-0" id="s-budget"><option value="off"><%= i18n.__('purchasing.mode.off') %></option><option value="warn"><%= i18n.__('purchasing.mode.warn') %></option><option value="block"><%= i18n.__('purchasing.mode.block') %></option></select><div class="form-text"><%= i18n.__('purchasing.budget_help') %></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button> <button type="submit" class="btn btn-primary rounded-0" id="s-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/purchase-lines'); %>
+		<script>
+			(() => {
+				"use strict";
+				const { esc, fmt, dt, fill, post, safe, busy, badge } = gcPur;
+				const SUPPLIERS = <%- JSON.stringify(suppliers.map((s) => ({ id: s.id, name: s.name }))).replace(/</g, '\\u003c') %>;
+				let SETTINGS = <%- JSON.stringify(settings) %>;
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					columns: [
+						{ title: "<%= i18n.__('purchasing.f.number') %>", field: "number", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.purpose') %>", field: "purpose", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('purchasing.f.department') %>", field: "department", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.need_date') %>", field: "need_date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.total') %>", field: "total", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.progress') %>", field: "progress", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.author') %>", field: "author", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const needsTable = new Tabulator("#needs", {
+					layout: "fitColumns",
+					columns: [
+						{ title: "<input class='form-check-input rounded-0' type='checkbox' id='n-all' aria-label='<%= i18n.__('purchasing.all') %>' />", field: "all", formatter: "html", headerSort: false, width: 44, hozAlign: "center", headerHozAlign: "center" },
+						{ title: "<%= i18n.__('purchasing.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('purchasing.f.requisition') %>", field: "requisition", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.need_date') %>", field: "need_date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.warehouse') %>", field: "warehouse", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.left') %>", field: "left", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.f.take') %>", field: "take", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('purchasing.f.price') %>", field: "price", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.f.supplier') %>", field: "supplier", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+					],
+				});
+				const COLOR = { draft: "secondary", approved: "success", closed: "dark", cancelled: "danger" };
+				const PROG = { none: "secondary", part: "warning", full: "success" };
+				let page = 1;
+				async function load() {
+					const d = await post("requisitions/list/", { status: $("f-status").value, q: $("f-q").value.trim(), mine: $("f-mine").checked, page });
+					rowsTable.setData(
+						d.rows.map((r) => ({
+							number: `<a href="/catalog/stock/requisitions/${r.id}/">${esc(r.number)}</a><div class="small text-muted">${esc(r.organization)}</div>`,
+							purpose: esc(r.purpose),
+							department: esc(r.department),
+							need_date: `<div class="text-nowrap${r.late ? " text-danger" : ""}">${dt(r.need_date)}</div>`,
+							total: esc(fmt(r.total, r.currency)),
+							status: badge(<%- JSON.stringify(i18n.__('purchasing.status')) %>[r.status], COLOR[r.status]),
+							progress: ["approved", "closed"].includes(r.status) ? badge(<%- JSON.stringify(i18n.__('purchasing.progress')) %>[r.progress], PROG[r.progress]) : "",
+							author: esc(r.author),
+						}))
+					);
+					$("total").textContent = fill("<%= i18n.__('purchasing.total_rows') %>", { n: d.total });
+					$("prev").disabled = page <= 1;
+					$("next").disabled = page * 50 >= d.total;
+				}
+				$("filter").addEventListener("submit", safe((e) => (e.preventDefault(), (page = 1), load())));
+				$("prev").addEventListener("click", safe(() => (page--, load())));
+				$("next").addEventListener("click", safe(() => (page++, load())));
+
+				let NEEDS = [];
+				const only = Number(new URLSearchParams(location.search).get("requisition")) || null;
+				async function loadNeeds() {
+					NEEDS = (await post("requisitions/needs/", { id_requisition: only })).rows;
+					$("n-count").textContent = NEEDS.length || "";
+					if ($("n-all")) $("n-all").checked = false;
+					needsTable.setData(
+						NEEDS.map((r) => ({
+							_attr: { "data-id": r.id },
+							all: `<input class="form-check-input rounded-0" type="checkbox" data-pick aria-label="${esc(r.name)}"${r.rfq ? " disabled" : ""} />`,
+							name: `${esc(r.name)}${r.note ? `<div class="small text-muted">${esc(r.note)}</div>` : ""}${r.rfq ? `<div class="small"><a href="/catalog/stock/rfq/${r.rfq.id}/">${esc(r.rfq.number)}</a></div>` : ""}`,
+							requisition: `<a href="/catalog/stock/requisitions/${r.id_requisition}/">${esc(r.number)}</a>`,
+							need_date: `<div class="text-nowrap${r.late ? " text-danger" : ""}">${dt(r.need_date)}</div>`,
+							warehouse: esc(r.warehouse || "—"),
+							left: `${esc(fmt(r.left))} ${esc(r.unit)}`,
+							take: `<div style="width: 110px"><input class="form-control form-control-sm rounded-0" data-qty value="${esc(r.left)}" inputmode="decimal" aria-label="<%= i18n.__('purchasing.f.take') %>" /></div>`,
+							price: r.price ? esc(fmt(r.price, r.currency)) : "—",
+							supplier: `<div style="min-width: 180px">${r.id_product ? `<select class="form-select form-select-sm rounded-0" data-sup aria-label="<%= i18n.__('purchasing.f.supplier') %>"><option value="">—</option>${SUPPLIERS.map((s) => `<option value="${s.id}"${s.id === r.id_supplier ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>` : `<span class="small text-muted"><%= i18n.__('purchasing.free_hint') %></span>`}</div>`,
+						}))
+					);
+				}
+				const picked = () => {
+					const l = [...$("needs").querySelectorAll(".tabulator-row")].filter((tr) => tr.querySelector("[data-pick]:checked")).map((tr) => ({ id: Number(tr.dataset.id), qty: tr.querySelector("[data-qty]").value.trim(), id_supplier: Number((tr.querySelector("[data-sup]") || {}).value) || null }));
+					if (!l.length) throw new Error("<%= i18n.__('purchasing.e.nothing') %>");
+					return l;
+				};
+				$("needs").addEventListener("change", (e) => e.target.id === "n-all" && $("needs").querySelectorAll("[data-pick]:not(:disabled)").forEach((x) => (x.checked = e.target.checked)));
+				if ($("n-rfq"))
+					$("n-rfq").addEventListener("click", busy($("n-rfq"), async () => {
+						const r = await post("rfq/from-needs/", { lines: picked().map(({ id, qty }) => ({ id, qty })) });
+						location.href = `/catalog/stock/rfq/${r.id}/`;
+					}));
+				if ($("n-orders"))
+					$("n-orders").addEventListener("click", busy($("n-orders"), async () => {
+						const lines = picked();
+						if (!(await gcDialog.confirm("<%= i18n.__('purchasing.q_orders') %>"))) return;
+						const r = await post("requisitions/orders/", { lines, id_warehouse: Number($("n-wh").value) || null });
+						await loadNeeds();
+						gcDialog.success(fill("<%= i18n.__('purchasing.orders_created') %>", { n: r.orders.length }));
+						if (r.orders.length === 1) location.href = `/catalog/stock/purchase-orders/${r.orders[0]}/`;
+					}));
+				if ($("b-settings")) {
+					$("b-settings").addEventListener("click", () => (($("s-budget").value = SETTINGS.budget_check), bootstrap.Modal.getOrCreateInstance($("m-settings")).show()));
+					$("s-form").addEventListener("submit", safe(async (e) => {
+						e.preventDefault();
+						SETTINGS = (await post("requisitions/settings/", { budget_check: $("s-budget").value })).settings;
+						bootstrap.Modal.getOrCreateInstance($("m-settings")).hide();
+						gcDialog.success("<%= i18n.__('purchasing.saved') %>");
+					}));
+				}
+				if (only) bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#tab-needs"]')).show();
+				safe(async () => (await load(), await loadNeeds()))();
+			})();
+		</script>
+	</body>
+</html>

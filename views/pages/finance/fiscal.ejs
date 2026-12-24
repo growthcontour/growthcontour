@@ -1,0 +1,285 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('fiscal.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('fiscal.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('fiscal.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!providers) { %>
+				<div class="alert alert-info rounded-0"><%= i18n.__('fiscal.no_provider') %> <a href="/modules/" class="alert-link"><%= i18n.__('fiscal.modules') %></a></div>
+				<% } else if (!organization) { %>
+				<div class="alert alert-info rounded-0"><%= i18n.__('fiscal.no_organization') %></div>
+				<% } else { %>
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0"><%= i18n.__('fiscal.registers') %></div>
+					<div id="registers"></div>
+				</div>
+
+				<ul class="nav nav-tabs mb-3" role="tablist">
+					<% ['shifts', 'check', 'rules'].forEach((k) => { %>
+					<li class="nav-item" role="presentation"><button type="button" class="nav-link <%= k === tab ? 'active' : '' %>" data-bs-toggle="tab" data-bs-target="#t-<%= k %>" data-tab="<%= k %>" role="tab"><%= i18n.__('fiscal.tab.' + k) %></button></li>
+					<% }) %>
+				</ul>
+
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center">
+						<span id="panel-title"><%= i18n.__('fiscal.tab.' + tab) %></span>
+						<button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('fiscal.filters') %></button>
+					</div>
+					<div class="collapse show" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<div class="col-12 col-md-4">
+									<label class="form-label small mb-1" for="org"><%= i18n.__('fiscal.f.organization') %></label>
+									<select class="form-select form-select-sm rounded-0" id="org"><% organizations.forEach((o) => { %><option value="<%= o.id %>" <%= Number(o.id) === Number(organization) ? 'selected' : '' %>><%= o.name_short %></option><% }) %></select>
+								</div>
+								<div class="col-6 col-md-2 f-period"><label class="form-label small mb-1" for="from"><%= i18n.__('fiscal.f.from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="from" value="<%= from %>" required /></div>
+								<div class="col-6 col-md-2 f-period"><label class="form-label small mb-1" for="to"><%= i18n.__('fiscal.f.to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="to" value="<%= to %>" required /></div>
+								<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-magnifying-glass me-1"></i><%= i18n.__('fiscal.show') %></button></div>
+								<% if (perm.edit) { %><div class="col-auto f-sync"><button type="button" class="btn btn-sm btn-success rounded-0" id="sync"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('fiscal.sync') %></button></div><% } %>
+							</form>
+						</div>
+					</div>
+					<div class="tab-content">
+						<div class="tab-pane <%= tab === 'shifts' ? 'active' : '' %>" id="t-shifts" role="tabpanel">
+							<div class="form-text m-3"><%= i18n.__('fiscal.shifts_help') %></div>
+							<div id="shifts"></div>
+							<div class="p-3 fw-semibold" id="totals"></div>
+						</div>
+						<div class="tab-pane <%= tab === 'check' ? 'active' : '' %>" id="t-check" role="tabpanel">
+							<div class="form-text m-3"><%= i18n.__('fiscal.check_help', { days: graceDays }) %></div>
+							<div id="check"></div>
+							<div class="p-3" id="checked"></div>
+						</div>
+						<div class="tab-pane <%= tab === 'rules' ? 'active' : '' %>" id="t-rules" role="tabpanel">
+							<div class="form-text m-3"><%= i18n.__('fiscal.rules_help') %></div>
+							<div id="rules"></div>
+							<% if (perm.edit) { %><div class="p-3"><button type="button" class="btn btn-primary rounded-0" id="rules-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('fiscal.save') %></button></div><% } %>
+						</div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<% if (providers && organization) { %>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const LANG = document.documentElement.lang || undefined;
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const num = (v) => (v === null || v === undefined || v === "" ? "—" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+				const time = (v) => (v ? new Date(String(v).replace(" ", "T")).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				const fill = (s, v) => s.replace(/\[(\w+)\]/g, (m, k) => (k in v ? v[k] : m));
+				async function post(url, body) {
+					const r = await fetch("/api/finance/fiscal/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('fiscal.e.server') %>");
+					return d;
+				}
+				const fail = (e) => notyf.error(e.message);
+				const org = () => Number($("org").value);
+				const period = () => ({ id_organization: org(), from: $("from").value, to: $("to").value });
+				const right = { hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace" };
+				// Ненульова різниця — виділяється
+				const diff = (v) => (v === null || v === undefined ? "—" : `<span class="${Number(v) ? "text-danger fw-semibold" : "text-success"}">${num(v)}</span>`);
+
+				const registers = new Tabulator("#registers", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('fiscal.no_registers') %>",
+					columns: [
+						{ title: "<%= i18n.__('fiscal.f.register') %>", field: "name", formatter: "html", headerSort: false, minWidth: 220, widthGrow: 3 },
+						{ title: "<%= i18n.__('fiscal.f.fiscal_number') %>", field: "number", formatter: "html", headerSort: false, minWidth: 140, widthGrow: 1 },
+						{ title: "<%= i18n.__('fiscal.f.shift') %>", field: "shift", formatter: "html", headerSort: false, minWidth: 220, widthGrow: 2 },
+						{ title: "<%= i18n.__('fiscal.f.balance') %>", field: "balance", formatter: "html", headerSort: false, ...right, minWidth: 140, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", minWidth: 130, widthGrow: 1 },
+					],
+				});
+				async function loadRegisters() {
+					const d = await post("registers/", { id_organization: org() });
+					registers.setData(
+						d.rows.map((r) => ({
+							name: `${esc(r.name)} <span class="text-muted small">${esc(r.provider)}</span>${r.test ? ` <span class="badge text-bg-warning rounded-0"><%= i18n.__('fiscal.test') %></span>` : ""}${r.active ? "" : ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('fiscal.inactive') %></span>`}${r.no_organization ? `<div class="small text-danger"><%= i18n.__('fiscal.no_org_set') %></div>` : r.no_account ? `<div class="small text-muted"><%= i18n.__('fiscal.no_account_set') %></div>` : ""}`,
+							number: esc(r.fiscal_number || "—"),
+							shift: r.failed ? `<span class="text-danger"><%= i18n.__('fiscal.no_answer') %></span>` : !r.state ? "—" : `<span class="badge rounded-0 text-bg-${r.state.status === "open" ? "success" : "secondary"}">${r.state.status === "open" ? "<%= i18n.__('fiscal.open') %>" : "<%= i18n.__('fiscal.closed') %>"}</span>${r.state.offline ? ` <span class="badge text-bg-warning rounded-0"><%= i18n.__('fiscal.offline') %></span>` : ""}${r.state.opened_at ? `<div class="small text-muted">№ ${esc(r.state.serial)}, ${esc(new Date(r.state.opened_at).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }))}</div>` : ""}`,
+							balance: r.state && r.state.balance !== null ? num(r.state.balance) : "—",
+							actions: `<a class="btn btn-sm btn-primary rounded-0" href="${esc(r.url)}"><%= i18n.__('fiscal.to_register') %></a>`,
+						}))
+					);
+				}
+
+				const shifts = new Tabulator("#shifts", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('fiscal.shifts_empty') %>",
+					pagination: true,
+					paginationSize: 20,
+					columns: [
+						{ title: "<%= i18n.__('fiscal.f.closed_at') %>", field: "closed_at", headerSort: true, formatter: (c) => esc(time(c.getValue())), minWidth: 130, widthGrow: 1 },
+						{ title: "<%= i18n.__('fiscal.f.register') %>", field: "register", formatter: (c) => `${esc(c.getValue())}<div class="small text-muted">Z № ${esc(c.getData().serial)}${c.getData().test ? ` <span class="badge text-bg-warning rounded-0"><%= i18n.__('fiscal.test') %></span>` : ""}</div>`, minWidth: 170, widthGrow: 2 },
+						{ title: "<%= i18n.__('fiscal.f.sell_cash') %>", field: "sell_cash", formatter: (c) => num(c.getValue()), sorter: "number", ...right, minWidth: 110 },
+						{ title: "<%= i18n.__('fiscal.f.sell_card') %>", field: "sell_card", formatter: (c) => num(c.getValue()), sorter: "number", ...right, minWidth: 110 },
+						{ title: "<%= i18n.__('fiscal.f.returns') %>", field: "returns", formatter: (c) => num(c.getValue()), sorter: "number", ...right, minWidth: 110 },
+						{ title: "<%= i18n.__('fiscal.f.count') %>", field: "sell_count", formatter: (c) => `${c.getValue()} / ${c.getData().return_count}`, headerSort: false, ...right, minWidth: 100 },
+						{ title: "<%= i18n.__('fiscal.f.diff') %>", field: "diff", formatter: (c) => diff(c.getValue()), sorter: "number", ...right, minWidth: 130 },
+						{ title: "<%= i18n.__('fiscal.f.service') %>", field: "service_in", formatter: (c) => `${num(c.getValue())} / ${num(c.getData().service_out)}`, headerSort: false, ...right, minWidth: 150 },
+						{ title: "<%= i18n.__('fiscal.f.balance') %>", field: "balance", formatter: (c) => num(c.getValue()), sorter: "number", ...right, minWidth: 120 },
+						{ title: "<%= i18n.__('fiscal.f.cash_diff') %>", field: "cash_diff", formatter: (c) => diff(c.getValue()), sorter: "number", ...right, minWidth: 130 },
+					],
+				});
+				async function loadShifts() {
+					const d = await post("shifts/", period());
+					shifts.setData(d.rows);
+					$("totals").innerHTML = d.totals.map((t) => `<div>${esc(fill("<%= i18n.__('fiscal.totals') %>", { cash: num(t.sell_cash), card: num(t.sell_card), returns: num(t.returns), net: num(t.net), cur: t.currency }))}</div>`).join("");
+				}
+
+				const check = new Tabulator("#check", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('fiscal.check_empty') %>",
+					pagination: true,
+					paginationSize: 20,
+					columns: [
+						{ title: "<%= i18n.__('fiscal.f.problem') %>", field: "kind", formatter: "html", headerSort: false, minWidth: 260, widthGrow: 4 },
+						{ title: "<%= i18n.__('fiscal.f.order') %>", field: "order", formatter: "html", headerSort: false, minWidth: 130, widthGrow: 1 },
+						{ title: "<%= i18n.__('fiscal.f.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 110, widthGrow: 1 },
+						{ title: "<%= i18n.__('fiscal.f.expected') %>", field: "expected", formatter: "html", headerSort: false, ...right, minWidth: 120, widthGrow: 1 },
+						{ title: "<%= i18n.__('fiscal.f.actual') %>", field: "actual", formatter: "html", headerSort: false, ...right, minWidth: 120, widthGrow: 1 },
+						{ title: "<%= i18n.__('fiscal.f.receipts') %>", field: "receipts", formatter: "html", headerSort: false, minWidth: 140, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", minWidth: 170, widthGrow: 1 },
+					],
+				});
+				async function loadCheck() {
+					const d = await post("check/", period());
+					check.setData(
+						d.rows.map((r) => ({
+							kind: `<span class="badge rounded-0 text-bg-${r.level}">${esc(<%- JSON.stringify(i18n.__('fiscal.kind')).replace(/</g, '\\u003c') %>[r.kind])}</span><div class="small text-muted mt-1">${esc(<%- JSON.stringify(i18n.__('fiscal.khelp')).replace(/</g, '\\u003c') %>[r.kind])}${r.note ? ` ${esc(r.note)}` : ""}</div>`,
+							order: `<a href="/orders/${r.id_order}/">${esc(r.reference)}</a>`,
+							date: r.date ? esc(new Date(r.date + "T00:00:00").toLocaleDateString(LANG)) : "—",
+							expected: r.kind === "wrong_register" || r.kind === "error" ? "—" : num(r.expected),
+							actual: r.kind === "error" ? num(r.expected) : num(r.actual),
+							receipts: r.receipts.map(esc).join("<br>") || "—",
+							actions: r.receipt && PERM.add ? `<button type="button" class="btn btn-sm btn-success rounded-0" data-pay="${r.id_order}" data-provider="${esc(r.receipt.provider)}" data-receipt="${esc(r.receipt.id)}"><%= i18n.__('fiscal.pay') %></button>` : "",
+						}))
+					);
+					$("checked").textContent = d.registers ? fill("<%= i18n.__('fiscal.checked') %>", { n: d.checked, bad: d.rows.length }) + (d.partial ? " <%= i18n.__('fiscal.partial') %>" : "") : "<%= i18n.__('fiscal.no_registers') %>";
+				}
+				$("check").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-pay]");
+					if (!b || !(await gcDialog.confirm("<%= i18n.__('fiscal.pay_q') %>"))) return;
+					b.disabled = true;
+					try {
+						const r = await post("payment/", { id_order: Number(b.dataset.pay), provider: b.dataset.provider, id_receipt: b.dataset.receipt });
+						notyf.success(fill("<%= i18n.__('fiscal.paid') %>", { amount: num(r.amount) }));
+						await loadCheck();
+					} catch (err) {
+						b.disabled = false;
+						fail(err);
+					}
+				});
+
+				const rules = new Tabulator("#rules", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('fiscal.rules_empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('fiscal.f.method') %>", field: "name", formatter: "html", headerSort: false, minWidth: 220, widthGrow: 2 },
+						{ title: "<%= i18n.__('fiscal.f.mode') %>", field: "mode", formatter: "html", headerSort: false, minWidth: 260, widthGrow: 2 },
+					],
+				});
+				function drawRules(d) {
+					rules.setData(
+						d.rows.map((r) => ({
+							name: esc(r.name) + (r.active ? "" : ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('fiscal.inactive') %></span>`),
+							mode: `<select class="form-select form-select-sm rounded-0" data-method="${r.id}" ${PERM.edit ? "" : "disabled"}>${["required", "external", "none"].map((m) => `<option value="${m}" ${m === r.mode ? "selected" : ""}>${esc(<%- JSON.stringify(i18n.__('fiscal.mode')).replace(/</g, '\\u003c') %>[m])}</option>`).join("")}</select>`,
+						}))
+					);
+				}
+				const loadRules = async () => drawRules(await post("rules/", { id_organization: org() }));
+				if ($("rules-save"))
+					$("rules-save").addEventListener("click", async () => {
+						$("rules-save").disabled = true;
+						try {
+							drawRules(await post("rules/save/", { id_organization: org(), rows: [...document.querySelectorAll("#rules [data-method]")].map((x) => ({ id: Number(x.dataset.method), mode: x.value })) }));
+							notyf.success("<%= i18n.__('fiscal.saved') %>");
+						} catch (e) {
+							fail(e);
+						} finally {
+							$("rules-save").disabled = false;
+						}
+					});
+
+				let tab = "<%= tab %>";
+				const load = () => ({ shifts: loadShifts, check: loadCheck, rules: loadRules })[tab]();
+				function panels() {
+					document.querySelectorAll(".f-period").forEach((x) => x.classList.toggle("d-none", tab === "rules"));
+					document.querySelectorAll(".f-sync").forEach((x) => x.classList.toggle("d-none", tab !== "shifts"));
+					history.replaceState(null, "", `?tab=${tab}&org=${org()}`);
+				}
+				document.querySelectorAll("[data-tab]").forEach((b) =>
+					b.addEventListener("shown.bs.tab", () => {
+						tab = b.dataset.tab;
+						$("panel-title").textContent = b.textContent;
+						panels();
+						load().catch(fail);
+					})
+				);
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					panels();
+					load().catch(fail);
+				});
+				$("org").addEventListener("change", () => {
+					panels();
+					loadRegisters().catch(fail);
+					load().catch(fail);
+				});
+				if ($("sync"))
+					$("sync").addEventListener("click", async () => {
+						$("sync").disabled = true;
+						try {
+							const r = await post("sync/", period());
+							notyf.success(fill("<%= i18n.__('fiscal.synced') %>", { n: r.shifts }));
+							await loadShifts();
+						} catch (e) {
+							fail(e);
+						} finally {
+							$("sync").disabled = false;
+						}
+					});
+				panels();
+				loadRegisters().catch(fail);
+				load().catch(fail);
+			})();
+		</script>
+		<% } %>
+	</body>
+</html>

@@ -1,0 +1,536 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('organizations.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.org-img { height: 120px; border: 1px dashed #ced4da; display: flex; align-items: center; justify-content: center; background: #fff; }
+			.org-img img { max-height: 110px; max-width: 100%; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('organizations.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('organizations.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <% if (orgId !== null) { %><a href="/settings/organizations/"><%= i18n.__('organizations.title') %></a><% } else { %><%= i18n.__('organizations.title') %><% } %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<% if (orgId !== null) { %><a href="/settings/organizations/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('organizations.back') %>"><i class="fa-solid fa-angle-left"></i></a><% } %>
+					</div>
+				</div>
+			</div>
+		</div>
+		<% if (orgId === null && perm.add) { %>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<a href="/settings/organizations/new/" class="btn btn-primary rounded-0"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('organizations.add') %></a>
+			</div>
+		</div>
+		<% } %>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (orgId === null) { %>
+				<div class="form-text mt-0 mb-3"><%= i18n.__('organizations.help') %></div>
+				<div class="list-group rounded-0" id="org-list"></div>
+				<% } else { %>
+				<% const ro = orgId ? !perm.edit : !perm.add; %>
+				<form id="org-form" autocomplete="off" novalidate>
+					<fieldset<%= ro ? ' disabled' : '' %>>
+						<ul class="nav nav-tabs mb-3" role="tablist">
+							<li class="nav-item" role="presentation"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-main" type="button" role="tab"><%= i18n.__('organizations.t_main') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-ids" type="button" role="tab"><%= i18n.__('organizations.t_ids') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-acts" type="button" role="tab"><%= i18n.__('organizations.t_activities') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-banks" type="button" role="tab"><%= i18n.__('organizations.t_banks') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-people" type="button" role="tab"><%= i18n.__('organizations.t_people') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-certs" type="button" role="tab"><%= i18n.__('organizations.t_certs') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-group" type="button" role="tab"><%= i18n.__('organizations.t_group') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-images" type="button" role="tab"><%= i18n.__('organizations.t_images') %></button></li>
+						</ul>
+						<div class="tab-content">
+							<!-- Основне -->
+							<div class="tab-pane fade show active" id="t-main" role="tabpanel">
+								<div class="row g-3">
+									<div class="col-md-6"><label class="form-label small" for="f-name_short"><%= i18n.__('organizations.f.name_short') %> *</label><input class="form-control rounded-0" id="f-name_short" maxlength="255" required /></div>
+									<div class="col-md-3"><label class="form-label small" for="f-code"><%= i18n.__('organizations.f.code') %></label><input class="form-control rounded-0" id="f-code" maxlength="32" /><div class="form-text"><%= i18n.__('organizations.h.code') %></div></div>
+									<div class="col-md-3"><label class="form-label small" for="f-status"><%= i18n.__('organizations.f.status') %></label><select class="form-select rounded-0" id="f-status"><% statuses.forEach(function (s) { %><option value="<%= s %>"><%= i18n.__('organizations.status.' + s) %></option><% }) %></select></div>
+									<div class="col-12"><label class="form-label small" for="f-name_full"><%= i18n.__('organizations.f.name_full') %></label><input class="form-control rounded-0" id="f-name_full" maxlength="500" /><div class="form-text"><%= i18n.__('organizations.h.name_full') %></div></div>
+									<div class="col-md-6"><label class="form-label small" for="f-brand_name"><%= i18n.__('organizations.f.brand_name') %></label><input class="form-control rounded-0" id="f-brand_name" maxlength="255" /></div>
+									<div class="col-md-3"><label class="form-label small" for="f-entity_type"><%= i18n.__('organizations.f.entity_type') %></label><select class="form-select rounded-0" id="f-entity_type"><% entityTypes.forEach(function (s) { %><option value="<%= s %>"><%= i18n.__('organizations.type.' + s) %></option><% }) %></select></div>
+									<div class="col-md-3"><label class="form-label small" for="f-legal_form"><%= i18n.__('organizations.f.legal_form') %></label><input class="form-control rounded-0" id="f-legal_form" maxlength="16" list="org-legal-forms" data-lookup="legal_form" /><datalist id="org-legal-forms"></datalist><div class="form-text" id="legal-form-name"></div></div>
+									<div class="col-md-3"><label class="form-label small" for="f-country"><%= i18n.__('organizations.f.country') %></label><input class="form-control rounded-0 text-uppercase" id="f-country" maxlength="2" placeholder="UA" /><div class="form-text"><%= i18n.__('organizations.h.country') %></div></div>
+									<div class="col-md-3"><label class="form-label small" for="f-base_currency"><%= i18n.__('organizations.f.base_currency') %> *</label><input class="form-control rounded-0 text-uppercase" id="f-base_currency" maxlength="3" list="org-currencies" required /><datalist id="org-currencies"><% currencies.forEach(function (c) { %><option value="<%= c %>"></option><% }) %></datalist></div>
+									<div class="col-md-3"><label class="form-label small" for="f-timezone"><%= i18n.__('organizations.f.timezone') %></label><input class="form-control rounded-0" id="f-timezone" maxlength="64" list="org-tz" placeholder="Europe/Kyiv" /><datalist id="org-tz"></datalist></div>
+									<div class="col-md-3"><label class="form-label small" for="f-fiscal_year_start"><%= i18n.__('organizations.f.fiscal_year_start') %></label><select class="form-select rounded-0" id="f-fiscal_year_start"></select></div>
+									<div class="col-md-3 d-flex align-items-end"><div class="form-check form-switch mb-2"><input class="form-check-input rounded-0" type="checkbox" role="switch" id="f-vat_registered" /><label class="form-check-label" for="f-vat_registered"><%= i18n.__('organizations.f.vat_registered') %></label></div></div>
+									<div class="col-md-3"><label class="form-label small" for="f-registration_date"><%= i18n.__('organizations.f.registration_date') %></label><input type="date" class="form-control rounded-0" id="f-registration_date" /></div>
+									<div class="col-md-3"><label class="form-label small" for="f-termination_date"><%= i18n.__('organizations.f.termination_date') %></label><input type="date" class="form-control rounded-0" id="f-termination_date" /></div>
+									<div class="col-md-6 col-xl-3"><label class="form-label small" for="f-address_legal"><%= i18n.__('organizations.f.address_legal') %></label><textarea class="form-control rounded-0" id="f-address_legal" rows="2" maxlength="500"></textarea></div>
+									<div class="col-md-6 col-xl-3"><label class="form-label small" for="f-address_actual"><%= i18n.__('organizations.f.address_actual') %></label><textarea class="form-control rounded-0" id="f-address_actual" rows="2" maxlength="500"></textarea></div>
+									<div class="col-md-6 col-xl-3"><label class="form-label small" for="f-address_postal"><%= i18n.__('organizations.f.address_postal') %></label><textarea class="form-control rounded-0" id="f-address_postal" rows="2" maxlength="500"></textarea></div>
+									<div class="col-md-6 col-xl-3"><label class="form-label small" for="f-address_tax"><%= i18n.__('organizations.f.address_tax') %></label><textarea class="form-control rounded-0" id="f-address_tax" rows="2" maxlength="500"></textarea></div>
+									<div class="col-md-3"><label class="form-label small" for="f-tax_authority_code"><%= i18n.__('organizations.f.tax_authority_code') %></label><input class="form-control rounded-0" id="f-tax_authority_code" maxlength="32" /></div>
+									<div class="col-md-9"><label class="form-label small" for="f-tax_authority_name"><%= i18n.__('organizations.f.tax_authority_name') %></label><input class="form-control rounded-0" id="f-tax_authority_name" maxlength="255" /><div class="form-text"><%= i18n.__('organizations.h.tax_authority') %></div></div>
+									<div class="col-md-4"><label class="form-label small" for="f-phone"><%= i18n.__('organizations.f.phone') %></label><input class="form-control rounded-0" id="f-phone" maxlength="64" /></div>
+									<div class="col-md-4"><label class="form-label small" for="f-email"><%= i18n.__('organizations.f.email') %></label><input type="email" class="form-control rounded-0" id="f-email" maxlength="255" /></div>
+									<div class="col-md-4"><label class="form-label small" for="f-website"><%= i18n.__('organizations.f.website') %></label><input class="form-control rounded-0" id="f-website" maxlength="255" /></div>
+									<div class="col-12"><label class="form-label small" for="f-note"><%= i18n.__('organizations.f.note') %></label><textarea class="form-control rounded-0" id="f-note" rows="2" maxlength="2000"></textarea></div>
+								</div>
+							</div>
+
+							<!-- Ідентифікатори -->
+							<div class="tab-pane fade" id="t-ids" role="tabpanel">
+								<div class="form-text mt-0 mb-2"><%= i18n.__('organizations.h.ids') %></div>
+								<table class="table table-sm align-middle" aria-label="<%= i18n.__('organizations.t_ids') %>">
+									<thead><tr><th><%= i18n.__('organizations.f.id_type') %></th><th><%= i18n.__('organizations.f.id_value') %></th><th></th></tr></thead>
+									<tbody id="ids-body"></tbody>
+								</table>
+								<button type="button" class="btn btn-sm btn-primary rounded-0" id="ids-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('organizations.add_row') %></button>
+							</div>
+
+							<!-- Види діяльності -->
+							<div class="tab-pane fade" id="t-acts" role="tabpanel">
+								<div class="form-text mt-0 mb-2"><%= i18n.__('organizations.h.activities') %></div>
+								<div class="table-responsive">
+									<table class="table table-sm align-middle" aria-label="<%= i18n.__('organizations.t_activities') %>">
+										<thead><tr><th style="width:9rem"><%= i18n.__('organizations.f.act_code') %></th><th><%= i18n.__('organizations.f.act_name') %></th><th class="text-center"><%= i18n.__('organizations.f.act_main') %></th><th><%= i18n.__('organizations.f.date_from') %></th><th><%= i18n.__('organizations.f.date_to') %></th><th></th></tr></thead>
+										<tbody id="acts-body"></tbody>
+									</table>
+								</div>
+								<datalist id="org-activities"></datalist>
+								<button type="button" class="btn btn-sm btn-primary rounded-0" id="acts-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('organizations.add_row') %></button>
+							</div>
+
+							<!-- Банківські рахунки -->
+							<div class="tab-pane fade" id="t-banks" role="tabpanel">
+								<div class="form-text mt-0 mb-2"><%= i18n.__('organizations.h.banks') %></div>
+								<div class="table-responsive">
+									<table class="table table-sm align-middle" aria-label="<%= i18n.__('organizations.t_banks') %>">
+										<thead><tr><th><%= i18n.__('organizations.f.account_number') %></th><th><%= i18n.__('organizations.f.bank_name') %></th><th><%= i18n.__('organizations.f.bank_code') %></th><th><%= i18n.__('organizations.f.currency') %></th><th><%= i18n.__('organizations.f.purpose') %></th><th><%= i18n.__('organizations.f.is_default') %></th><th><%= i18n.__('organizations.f.active') %></th><th></th></tr></thead>
+										<tbody id="banks-body"></tbody>
+									</table>
+								</div>
+								<button type="button" class="btn btn-sm btn-primary rounded-0" id="banks-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('organizations.add_row') %></button>
+							</div>
+
+							<!-- Відповідальні особи (з історією) -->
+							<div class="tab-pane fade" id="t-people" role="tabpanel">
+								<div class="form-text mt-0 mb-2"><%= i18n.__('organizations.h.responsibles') %></div>
+								<div class="table-responsive">
+									<table class="table table-sm align-middle" aria-label="<%= i18n.__('organizations.t_people') %>">
+										<thead><tr><th><%= i18n.__('organizations.f.role') %></th><th><%= i18n.__('organizations.f.user') %></th><th><%= i18n.__('organizations.f.person') %></th><th><%= i18n.__('organizations.f.title') %></th><th><%= i18n.__('organizations.f.basis') %></th><th><%= i18n.__('organizations.f.person_tax_id') %></th><th><%= i18n.__('organizations.f.date_from') %></th><th><%= i18n.__('organizations.f.date_to') %></th><th></th></tr></thead>
+										<tbody id="resp-body"></tbody>
+									</table>
+								</div>
+								<button type="button" class="btn btn-sm btn-primary rounded-0" id="resp-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('organizations.add_row') %></button>
+							</div>
+
+							<!-- Сертифікати КЕП -->
+							<div class="tab-pane fade" id="t-certs" role="tabpanel">
+								<div class="form-text mt-0 mb-2"><%= i18n.__('organizations.h.certs') %></div>
+								<div class="table-responsive">
+									<table class="table table-sm align-middle" aria-label="<%= i18n.__('organizations.t_certs') %>">
+										<thead><tr><th><%= i18n.__('organizations.f.cert_owner') %></th><th><%= i18n.__('organizations.f.cert_purpose') %></th><th><%= i18n.__('organizations.f.cert_serial') %></th><th><%= i18n.__('organizations.f.cert_issuer') %></th><th><%= i18n.__('organizations.f.cert_owner_code') %></th><th><%= i18n.__('organizations.f.cert_valid_from') %></th><th><%= i18n.__('organizations.f.cert_valid_to') %></th><th><%= i18n.__('organizations.f.cert_storage') %></th><th><%= i18n.__('organizations.f.active') %></th><th></th></tr></thead>
+										<tbody id="certs-body"></tbody>
+									</table>
+								</div>
+								<button type="button" class="btn btn-sm btn-primary rounded-0" id="certs-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('organizations.add_row') %></button>
+							</div>
+
+							<!-- Група, інтеграції, облікова політика -->
+							<div class="tab-pane fade" id="t-group" role="tabpanel">
+								<div class="form-text mt-0 mb-2"><%= i18n.__('organizations.h.group') %></div>
+								<div class="row g-3 mb-3">
+									<% ['client', 'supplier'].forEach(function (k) { %>
+									<div class="col-md-6">
+										<label class="form-label small" for="g-<%= k %>-q"><%= i18n.__('organizations.f.group_' + k) %></label>
+										<div class="input-group">
+											<input class="form-control rounded-0" id="g-<%= k %>-q" maxlength="100" placeholder="<%= i18n.__('organizations.search_party') %>" list="g-<%= k %>-list" />
+											<button type="button" class="btn btn-danger rounded-0" data-group-clear="<%= k %>" aria-label="<%= i18n.__('organizations.remove_row') %>"><i class="fa-solid fa-xmark"></i></button>
+										</div>
+										<datalist id="g-<%= k %>-list"></datalist>
+										<div class="form-text" id="g-<%= k %>-current"></div>
+									</div>
+									<% }) %>
+								</div>
+								<h6 class="mb-2"><%= i18n.__('organizations.integrations') %></h6>
+								<ul class="list-group rounded-0 mb-3" id="g-integrations"></ul>
+								<% if (canPolicy && orgId) { %><a class="btn btn-sm btn-primary rounded-0" href="/finance/policy/?org=<%= orgId %>"><i class="fa-solid fa-book me-1"></i><%= i18n.__('organizations.policy_link') %></a><% } %>
+							</div>
+
+							<!-- Зображення для документів -->
+							<div class="tab-pane fade" id="t-images" role="tabpanel">
+								<div class="form-text mt-0 mb-3"><%= i18n.__('organizations.h.images') %></div>
+								<div class="row g-3">
+									<% ['logo', 'signature', 'stamp'].forEach(function (k) { %>
+									<div class="col-md-4">
+										<div class="card rounded-0 h-100">
+											<div class="card-header text-bg-primary rounded-0 py-2 fw-semibold"><%= i18n.__('organizations.img.' + k) %></div>
+											<div class="card-body">
+												<div class="org-img mb-2" data-img-preview="<%= k %>"></div>
+												<label class="visually-hidden" for="img-<%= k %>"><%= i18n.__('organizations.img.' + k) %></label>
+												<input type="file" class="form-control form-control-sm rounded-0" id="img-<%= k %>" accept="image/png,image/jpeg,image/webp" data-img-file="<%= k %>" />
+												<button type="button" class="btn btn-sm btn-danger rounded-0" data-img-clear="<%= k %>"><%= i18n.__('organizations.img.remove') %></button>
+											</div>
+										</div>
+									</div>
+									<% }) %>
+								</div>
+							</div>
+						</div>
+					</fieldset>
+					<div class="d-flex gap-2 mt-3">
+						<% if (!ro) { %><button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('organizations.save') %></button><% } %>
+						<% if (orgId && perm.edit) { %><button type="button" class="btn btn-primary rounded-0 d-none" id="org-default"><i class="fa-solid fa-star me-1"></i><%= i18n.__('organizations.make_default') %></button><% } %>
+						<% if (orgId && perm.delete) { %><button type="button" class="btn btn-danger rounded-0 ms-auto d-none" id="org-delete"><%= i18n.__('organizations.delete') %></button><% } %>
+					</div>
+				</form>
+				<% } %>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const ORG = <%- JSON.stringify(orgId) %>;
+				const T = <%- JSON.stringify({ server: i18n.__('organizations.e.server'), saved: i18n.__('organizations.saved'), empty: i18n.__('organizations.empty'), default: i18n.__('organizations.default'), confirm_delete: i18n.__('organizations.confirm_delete'), confirm_default: i18n.__('organizations.confirm_default'), remove: i18n.__('organizations.remove_row'), none: i18n.__('organizations.img.none'), image_type: i18n.__('organizations.e.image_type'), image_size: i18n.__('organizations.e.image_size', { kb: '400' }), status: Object.fromEntries(statuses.map((s) => [s, i18n.__('organizations.status.' + s)])), type: Object.fromEntries(entityTypes.map((s) => [s, i18n.__('organizations.type.' + s)])), choose: i18n.__('organizations.choose'), c: Object.fromEntries(['id_type', 'id_value', 'account_number', 'bank_name', 'bank_code', 'currency', 'purpose', 'is_default', 'active'].map((k) => [k, i18n.__('organizations.f.' + k)])) }).replace(/</g, '\\u003c') %>;
+				const ID_TYPES = <%- JSON.stringify(identifierTypes).replace(/</g, '\\u003c') %>;
+				const USERS = <%- JSON.stringify(users).replace(/</g, '\\u003c') %>;
+				const ROLES = <%- JSON.stringify(roles) %>;
+				const CERT_PURPOSES = <%- JSON.stringify(certPurposes) %>;
+				const CERT_STORAGES = <%- JSON.stringify(certStorages) %>;
+				const T2 = <%- JSON.stringify({ role: Object.fromEntries(roles.map((r) => [r, i18n.__('organizations.role.' + r)])), purpose: Object.fromEntries(certPurposes.map((r) => [r, i18n.__('organizations.purpose.' + r)])), storage: Object.fromEntries(certStorages.map((r) => [r, i18n.__('organizations.storage.' + r)])), none: i18n.__('organizations.none'), not_set: i18n.__('organizations.not_set'), expires: i18n.__('organizations.cert_expires'), expired: i18n.__('organizations.cert_expired'), no_integrations: i18n.__('organizations.no_integrations'), inactive: i18n.__('organizations.inactive'), c: Object.fromEntries(['act_code', 'act_name', 'act_main', 'date_from', 'date_to', 'role', 'user', 'person', 'title', 'basis', 'person_tax_id', 'cert_owner', 'cert_purpose', 'cert_serial', 'cert_issuer', 'cert_owner_code', 'cert_valid_from', 'cert_valid_to', 'cert_storage'].map((k) => [k, i18n.__('organizations.f.' + k)])) }).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const idsBodyGrid = gcGrid("ids-body");
+				const certsBodyGrid = gcGrid("certs-body");
+				const respBodyGrid = gcGrid("resp-body");
+				const actsBodyGrid = gcGrid("acts-body");
+				const banksBodyGrid = gcGrid("banks-body");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || T.server);
+					return d;
+				}
+
+				/* ─── Список ─── */
+				if (ORG === null) {
+					post("/api/settings/organizations/list/")
+						.then((d) => {
+							$("org-list").innerHTML = d.rows.length
+								? d.rows
+										.map(
+											(o) => `<a class="list-group-item list-group-item-action d-flex flex-wrap align-items-center gap-3" href="/settings/organizations/${o.id}/">
+								<b>${esc(o.name_short)}</b>${Number(o.is_default) ? ` <span class="badge text-bg-primary rounded-0"><i class="fa-solid fa-star me-1"></i>${esc(T.default)}</span>` : ""}
+								${o.status !== "active" ? `<span class="badge text-bg-secondary rounded-0">${esc(T.status[o.status] || o.status)}</span>` : ""}
+								<span class="small text-muted">${esc(T.type[o.entity_type] || o.entity_type)}${o.country ? " · " + esc(o.country) : ""} · ${esc(o.base_currency)}${o.identifier ? " · " + esc(o.identifier) : ""}</span>
+								${o.code ? `<code class="ms-auto">${esc(o.code)}</code>` : ""}</a>`
+										)
+										.join("")
+								: `<div class="list-group-item text-muted">${esc(T.empty)}</div>`;
+						})
+						.catch((e) => gcDialog.alert(e.message));
+					return;
+				}
+
+				/* ─── Картка ─── */
+				const F = ["code", "entity_type", "legal_form", "country", "name_full", "name_short", "brand_name", "status", "base_currency", "timezone", "fiscal_year_start", "registration_date", "termination_date", "address_legal", "address_actual", "address_postal", "address_tax", "tax_authority_code", "tax_authority_name", "phone", "email", "website", "note"];
+				const months = [];
+				for (let m = 1; m <= 12; m++) months.push(`<option value="${m}">${esc(new Date(2000, m - 1, 1).toLocaleString(document.documentElement.lang || undefined, { month: "long" }))}</option>`);
+				$("f-fiscal_year_start").innerHTML = months.join("");
+				try {
+					$("org-tz").innerHTML = (Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []).map((z) => `<option value="${esc(z)}"></option>`).join("");
+				} catch (e) {}
+				const images = {};
+				let org = { identifiers: [], banks: [] };
+
+				const idTypeOptions = (sel) =>
+					`<option value="">${esc(T.choose)}</option>` +
+					ID_TYPES.map((t) => `<option value="${t.id}"${Number(sel) === Number(t.id) ? " selected" : ""}>${esc(t.name)}${t.country ? " (" + esc(t.country) + ")" : ""}</option>`).join("");
+				function idRow(i) {
+					return `<tr><td><select class="form-select form-select-sm rounded-0" data-k="id_identifier_type" aria-label="${esc(T.c.id_type)}">${idTypeOptions(i.id_identifier_type)}</select></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="value" maxlength="64" value="${esc(i.value || "")}" aria-label="${esc(T.c.id_value)}" /></td>
+						<td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-del aria-label="${esc(T.remove)}"><i class="fa-solid fa-xmark"></i></button></td></tr>`;
+				}
+				function bankRow(b) {
+					return `<tr data-id="${Number(b.id) || 0}"><td><input class="form-control form-control-sm rounded-0" data-k="account_number" maxlength="64" value="${esc(b.account_number || "")}" aria-label="${esc(T.c.account_number)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="bank_name" maxlength="255" value="${esc(b.bank_name || "")}" aria-label="${esc(T.c.bank_name)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="bank_code" maxlength="32" value="${esc(b.bank_code || "")}" aria-label="${esc(T.c.bank_code)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0 text-uppercase" data-k="currency" maxlength="3" list="org-currencies" value="${esc(b.currency || $("f-base_currency").value)}" style="width:5rem" aria-label="${esc(T.c.currency)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="purpose" maxlength="255" value="${esc(b.purpose || "")}" aria-label="${esc(T.c.purpose)}" /></td>
+						<td class="text-center"><input class="form-check-input rounded-0" type="checkbox" data-k="is_default"${Number(b.is_default) ? " checked" : ""} aria-label="${esc(T.c.is_default)}" /></td>
+						<td class="text-center"><input class="form-check-input rounded-0" type="checkbox" data-k="active"${b.active === undefined || Number(b.active) ? " checked" : ""} aria-label="${esc(T.c.active)}" /></td>
+						<td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-del aria-label="${esc(T.remove)}"><i class="fa-solid fa-xmark"></i></button></td></tr>`;
+				}
+				const dateIn = (k, v, label) => `<input type="date" class="form-control form-control-sm rounded-0" data-k="${k}" value="${esc(v ? String(v).slice(0, 10) : "")}" aria-label="${esc(label)}" />`;
+				const del = () => `<td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-del aria-label="${esc(T.remove)}"><i class="fa-solid fa-xmark"></i></button></td>`;
+				const userOptions = (sel) => `<option value="">${esc(T2.none)}</option>` + USERS.map((u) => `<option value="${u.id}"${Number(sel) === u.id ? " selected" : ""}>${esc(u.name)}</option>`).join("");
+				function actRow(a) {
+					return `<tr><td><input class="form-control form-control-sm rounded-0" data-k="code" maxlength="32" list="org-activities" data-lookup="activity" value="${esc(a.code || "")}" aria-label="${esc(T2.c.act_code)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="name" maxlength="500" value="${esc(a.name || "")}" aria-label="${esc(T2.c.act_name)}" /></td>
+						<td class="text-center"><input class="form-check-input rounded-0" type="checkbox" data-k="is_main"${a.is_main ? " checked" : ""} aria-label="${esc(T2.c.act_main)}" /></td>
+						<td>${dateIn("date_from", a.date_from, T2.c.date_from)}</td><td>${dateIn("date_to", a.date_to, T2.c.date_to)}</td>${del()}</tr>`;
+				}
+				function respRow(r) {
+					return `<tr data-id="${Number(r.id) || 0}"><td><select class="form-select form-select-sm rounded-0" data-k="role" aria-label="${esc(T2.c.role)}">${ROLES.map((x) => `<option value="${x}"${x === r.role ? " selected" : ""}>${esc(T2.role[x])}</option>`).join("")}</select></td>
+						<td><select class="form-select form-select-sm rounded-0" data-k="id_user" aria-label="${esc(T2.c.user)}">${userOptions(r.id_user)}</select></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="name" maxlength="255" value="${esc(r.name || "")}" aria-label="${esc(T2.c.person)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="title" maxlength="255" value="${esc(r.title || "")}" aria-label="${esc(T2.c.title)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="basis" maxlength="255" value="${esc(r.basis || "")}" aria-label="${esc(T2.c.basis)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="tax_id" maxlength="32" value="${esc(r.tax_id || "")}" aria-label="${esc(T2.c.person_tax_id)}" /></td>
+						<td>${dateIn("date_from", r.date_from, T2.c.date_from)}</td><td>${dateIn("date_to", r.date_to, T2.c.date_to)}</td>${del()}</tr>`;
+				}
+				function certState(c) {
+					if (!c.valid_to) return "";
+					const days = Math.round((Date.parse(String(c.valid_to).slice(0, 10) + "T00:00:00Z") - Date.parse(new Date().toISOString().slice(0, 10) + "T00:00:00Z")) / 86400000);
+					if (days < 0) return `<span class="badge rounded-0 text-bg-danger">${esc(T2.expired)}</span>`;
+					return days <= 30 ? `<span class="badge rounded-0 text-bg-warning">${esc(T2.expires.replace("{{days}}", days))}</span>` : "";
+				}
+				function certRow(c) {
+					return `<tr data-id="${Number(c.id) || 0}"><td><select class="form-select form-select-sm rounded-0 mb-1" data-k="id_user" aria-label="${esc(T2.c.user)}">${userOptions(c.id_user)}</select><input class="form-control form-control-sm rounded-0" data-k="owner_name" maxlength="255" value="${esc(c.owner_name || "")}" aria-label="${esc(T2.c.cert_owner)}" /></td>
+						<td><select class="form-select form-select-sm rounded-0" data-k="purpose" aria-label="${esc(T2.c.cert_purpose)}">${CERT_PURPOSES.map((x) => `<option value="${x}"${x === c.purpose ? " selected" : ""}>${esc(T2.purpose[x])}</option>`).join("")}</select></td>
+						<td><input class="form-control form-control-sm rounded-0 font-monospace" data-k="serial" maxlength="128" value="${esc(c.serial || "")}" aria-label="${esc(T2.c.cert_serial)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="issuer" maxlength="255" value="${esc(c.issuer || "")}" aria-label="${esc(T2.c.cert_issuer)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0" data-k="owner_code" maxlength="32" value="${esc(c.owner_code || "")}" aria-label="${esc(T2.c.cert_owner_code)}" /></td>
+						<td>${dateIn("valid_from", c.valid_from, T2.c.cert_valid_from)}</td><td>${dateIn("valid_to", c.valid_to, T2.c.cert_valid_to)}${certState(c)}</td>
+						<td><select class="form-select form-select-sm rounded-0 mb-1" data-k="storage" aria-label="${esc(T2.c.cert_storage)}">${CERT_STORAGES.map((x) => `<option value="${x}"${x === c.storage ? " selected" : ""}>${esc(T2.storage[x])}</option>`).join("")}</select><input class="form-control form-control-sm rounded-0" data-k="provider" maxlength="64" value="${esc(c.provider || "")}" placeholder="${esc(T2.storage.provider)}" aria-label="${esc(T2.storage.provider)}" /></td>
+						<td class="text-center"><input class="form-check-input rounded-0" type="checkbox" data-k="active"${c.active === undefined || c.active ? " checked" : ""} aria-label="${esc(T.c.active)}" /></td>${del()}</tr>`;
+				}
+				const group = { client: null, supplier: null };
+				function renderGroup() {
+					["client", "supplier"].forEach((k) => {
+						$(`g-${k}-q`).value = "";
+						$(`g-${k}-current`).innerHTML = group[k] ? `<b>${esc(group[k].name)}</b> · #${group[k].id}` : esc(T2.not_set);
+					});
+					const ints = org.integrations || [];
+					$("g-integrations").innerHTML = ints.length
+						? ints.map((i) => `<li class="list-group-item d-flex justify-content-between"><span>${esc(i.name)} <span class="text-muted small">${esc(i.type || "")}</span></span>${i.active ? "" : `<span class="badge rounded-0 text-bg-secondary">${esc(T2.inactive)}</span>`}</li>`).join("")
+						: `<li class="list-group-item text-muted small">${esc(T2.no_integrations)}</li>`;
+				}
+
+				/* ─── Довідники пакета країни (ОПФ, види діяльності) і пошук контрагентів ─── */
+				const timers = {};
+				function debounce(key, fn) {
+					clearTimeout(timers[key]);
+					timers[key] = setTimeout(fn, 300);
+				}
+				const lookupNames = { legal_form: new Map(), activity: new Map() };
+				async function runLookup(kind, q, listId) {
+					const country = $("f-country").value.trim().toUpperCase();
+					if (!/^[A-Z]{2}$/.test(country) || q.length < 1) return;
+					try {
+						const d = await post("/api/settings/organizations/lookup/", { country, kind, q });
+						if (!d.available) return;
+						d.rows.forEach((r) => lookupNames[kind].set(r.code, r.name));
+						$(listId).innerHTML = d.rows.map((r) => `<option value="${esc(r.code)}">${esc(r.name)}</option>`).join("");
+					} catch (e) {}
+				}
+				const partyMap = { client: new Map(), supplier: new Map() };
+				async function runParties(k, q) {
+					if (q.length < 2) return;
+					try {
+						const d = await post("/api/settings/organizations/parties/", { q });
+						const rows = d.rows.filter((r) => r.type === k);
+						partyMap[k] = new Map(rows.map((r) => [`${r.name} · #${r.id}`, r]));
+						$(`g-${k}-list`).innerHTML = rows.map((r) => `<option value="${esc(r.name + " · #" + r.id)}"></option>`).join("");
+					} catch (e) {}
+				}
+
+				function renderImages() {
+					["logo", "signature", "stamp"].forEach((k) => {
+						const v = k in images ? images[k] : org[k] || "";
+						document.querySelector(`[data-img-preview="${k}"]`).innerHTML = v ? `<img src="${esc(v)}" alt="">` : `<span class="text-muted small">${esc(T.none)}</span>`;
+					});
+				}
+				function fill() {
+					F.forEach((f) => {
+						const el = $("f-" + f);
+						if (!el) return;
+						let v = org[f];
+						if (v && (f === "registration_date" || f === "termination_date")) v = String(v).slice(0, 10);
+						el.value = v == null ? "" : v;
+					});
+					$("f-vat_registered").checked = !!Number(org.vat_registered);
+					idsBodyGrid.set((org.identifiers || []).map(idRow).join(""));
+					banksBodyGrid.set((org.banks || []).map(bankRow).join(""));
+					actsBodyGrid.set((org.activities || []).map(actRow).join(""));
+					respBodyGrid.set((org.responsibles || []).map(respRow).join(""));
+					certsBodyGrid.set((org.certificates || []).map(certRow).join(""));
+					group.client = org.client || null;
+					group.supplier = org.supplier || null;
+					renderGroup();
+					$("legal-form-name").textContent = "";
+					if (org.legal_form) runLookup("legal_form", org.legal_form, "org-legal-forms").then(() => ($("legal-form-name").textContent = lookupNames.legal_form.get(org.legal_form) || ""));
+					renderImages();
+					if ($("org-default")) $("org-default").classList.toggle("d-none", !!Number(org.is_default));
+					if ($("org-delete")) $("org-delete").classList.toggle("d-none", !!Number(org.is_default));
+				}
+				function collect() {
+					const b = { id: ORG || 0 };
+					F.forEach((f) => {
+						const el = $("f-" + f);
+						if (el) b[f] = el.value.trim();
+					});
+					b.fiscal_year_start = Number(b.fiscal_year_start) || 1;
+					b.vat_registered = $("f-vat_registered").checked;
+					b.identifiers = [...idsBodyGrid.rows]
+						.map((tr) => ({ id_identifier_type: Number(tr.querySelector('[data-k="id_identifier_type"]').value) || 0, value: tr.querySelector('[data-k="value"]').value.trim() }))
+						.filter((x) => x.id_identifier_type && x.value);
+					b.banks = [...banksBodyGrid.rows]
+						.map((tr) => {
+							const g = (k) => tr.querySelector(`[data-k="${k}"]`);
+							return { id: Number(tr.dataset.id) || 0, account_number: g("account_number").value.trim(), bank_name: g("bank_name").value.trim(), bank_code: g("bank_code").value.trim(), currency: g("currency").value.trim().toUpperCase(), purpose: g("purpose").value.trim(), is_default: g("is_default").checked, active: g("active").checked };
+						})
+						.filter((x) => x.account_number);
+					const rowsOf = (grid, keys) =>
+						grid.rows.map((tr) => {
+							const o = { id: Number(tr.dataset.id) || 0 };
+							keys.forEach((k) => {
+								const el = tr.querySelector(`[data-k="${k}"]`);
+								if (!el) return;
+								o[k] = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" && k === "id_user" ? Number(el.value) || null : el.value.trim();
+							});
+							return o;
+						});
+					b.activities = rowsOf(actsBodyGrid, ["code", "name", "is_main", "date_from", "date_to"]).filter((x) => x.code).map(({ id, ...x }) => x);
+					b.responsibles = rowsOf(respBodyGrid, ["role", "id_user", "name", "title", "basis", "tax_id", "date_from", "date_to"]).filter((x) => x.id_user || x.name);
+					b.certificates = rowsOf(certsBodyGrid, ["id_user", "owner_name", "purpose", "serial", "issuer", "owner_code", "valid_from", "valid_to", "storage", "provider", "active"]).filter((x) => x.serial);
+					b.id_client = group.client ? group.client.id : null;
+					b.id_supplier = group.supplier ? group.supplier.id : null;
+					if (Object.keys(images).length) b.images = { ...images };
+					return b;
+				}
+
+				$("ids-add").addEventListener("click", () => idsBodyGrid.add(idRow({})));
+				$("banks-add").addEventListener("click", () => banksBodyGrid.add(bankRow({})));
+				$("acts-add").addEventListener("click", () => actsBodyGrid.add(actRow({ is_main: !actsBodyGrid.rows.length })));
+				$("resp-add").addEventListener("click", () => respBodyGrid.add(respRow({ role: "director" })));
+				$("certs-add").addEventListener("click", () => certsBodyGrid.add(certRow({ purpose: "sign", storage: "token" })));
+				document.addEventListener("input", (e) => {
+					const lk = e.target.closest("[data-lookup]");
+					if (lk) {
+						const kind = lk.dataset.lookup;
+						const v = lk.value.trim();
+						debounce(kind, () => runLookup(kind, v, kind === "activity" ? "org-activities" : "org-legal-forms"));
+						const name = lookupNames[kind].get(v);
+						if (kind === "legal_form") $("legal-form-name").textContent = name || "";
+						else if (name) {
+							const n = lk.closest(".tabulator-row").querySelector('[data-k="name"]');
+							if (n && !n.value) n.value = name;
+						}
+					}
+					const gq = e.target.closest('[id^="g-"][id$="-q"]');
+					if (gq) {
+						const k = gq.id.split("-")[1];
+						const hit = partyMap[k].get(gq.value);
+						if (hit) {
+							group[k] = { id: hit.id, name: hit.name };
+							renderGroup();
+						} else debounce("party_" + k, () => runParties(k, gq.value.trim()));
+					}
+				});
+				// Користувач у рядку відповідальної особи / сертифіката — ПІБ підставляється, якщо порожнє
+				document.addEventListener("change", (e) => {
+					const u = e.target.closest('[data-k="id_user"]');
+					if (!u || !u.value) return;
+					const tr = u.closest(".tabulator-row");
+					const name = tr.querySelector('[data-k="name"]') || tr.querySelector('[data-k="owner_name"]');
+					const user = USERS.find((x) => x.id === Number(u.value));
+					if (name && !name.value && user) name.value = user.name;
+				});
+				document.addEventListener("click", (e) => {
+					const g = e.target.closest("[data-group-clear]");
+					if (!g) return;
+					group[g.dataset.groupClear] = null;
+					renderGroup();
+				});
+				document.addEventListener("click", (e) => {
+					const d = e.target.closest("[data-del]");
+					if (d) gcGrid.remove(d);
+					const c = e.target.closest("[data-img-clear]");
+					if (c) {
+						images[c.dataset.imgClear] = "";
+						const inp = document.querySelector(`[data-img-file="${c.dataset.imgClear}"]`);
+						if (inp) inp.value = "";
+						renderImages();
+					}
+				});
+				document.addEventListener("change", (e) => {
+					const inp = e.target.closest("[data-img-file]");
+					if (!inp || !inp.files[0]) return;
+					const f = inp.files[0];
+					if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return gcDialog.alert(T.image_type);
+					if (f.size > 400 * 1024) return gcDialog.alert(T.image_size);
+					const r = new FileReader();
+					r.onload = () => {
+						images[inp.dataset.imgFile] = r.result;
+						renderImages();
+					};
+					r.readAsDataURL(f);
+				});
+				$("org-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("org-form").checkValidity()) return $("org-form").reportValidity();
+					try {
+						const r = await post("/api/settings/organizations/save/", collect());
+						notyf.success(T.saved);
+						if (!ORG) location.href = `/settings/organizations/${r.id}/`;
+						else load();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+				if ($("org-default"))
+					$("org-default").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm(T.confirm_default))) return;
+						try {
+							await post("/api/settings/organizations/default/", { id: ORG });
+							load();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+				if ($("org-delete"))
+					$("org-delete").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm(T.confirm_delete, { danger: true }))) return;
+						try {
+							await post("/api/settings/organizations/delete/", { id: ORG });
+							location.href = "/settings/organizations/";
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+
+				async function load() {
+					Object.keys(images).forEach((k) => delete images[k]);
+					if (!ORG) {
+						org = { identifiers: [], banks: [], status: "active", entity_type: "company", fiscal_year_start: 1 };
+						return fill();
+					}
+					try {
+						org = (await post("/api/settings/organizations/get/", { id: ORG })).row;
+						fill();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				}
+				load();
+			})();
+		</script>
+	</body>
+</html>

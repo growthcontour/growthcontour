@@ -1,0 +1,547 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('documents.settings.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.doc-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; tab-size: 2; white-space: pre; }
+			.doc-frame { width: 100%; height: 900px; border: 1px solid #dee2e6; background: #fff; }
+			.vars code { white-space: nowrap; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('documents.settings.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('documents.settings.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('documents.settings.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('documents.settings.help') %> <a href="/settings/organizations/"><%= i18n.__('documents.settings.seller_link') %></a></div>
+			<div class="alert alert-warning rounded-0 py-2 small d-none" id="pdf-off"><%= i18n.__('documents.ui.no_pdf') %></div>
+
+			<ul class="nav nav-tabs mb-3" role="tablist">
+				<li class="nav-item"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-templates" type="button"><%= i18n.__('documents.settings.t_templates') %></button></li>
+				<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-numbering" type="button"><%= i18n.__('documents.settings.t_numbering') %></button></li>
+			</ul>
+
+			<div class="tab-content">
+				<!-- ═══ Шаблони ═══ -->
+				<div class="tab-pane fade show active" id="t-templates">
+					<!-- Список -->
+					<div id="tpl-list-box">
+						<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-3" id="tpl-new"><i class="fa-solid fa-plus"></i> <%= i18n.__('documents.settings.new') %></button><% } %>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('documents.settings.list_help') %></div>
+						<table class="table table-sm table-bordered align-middle">
+							<thead>
+								<tr>
+									<th><%= i18n.__('documents.settings.num_type') %></th>
+									<th><%= i18n.__('documents.settings.name') %></th>
+									<th><%= i18n.__('documents.settings.format') %></th>
+									<th><%= i18n.__('documents.settings.lang') %></th>
+									<th><%= i18n.__('documents.settings.organization') %></th>
+									<th class="text-center"><%= i18n.__('documents.settings.version') %></th>
+									<th class="text-center"><%= i18n.__('documents.settings.active') %></th>
+									<th style="width: 120px"></th>
+								</tr>
+							</thead>
+							<tbody id="tpl-rows"></tbody>
+						</table>
+					</div>
+
+					<!-- Редактор -->
+					<div class="d-none" id="tpl-editor">
+						<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" id="tpl-back"><i class="fa-solid fa-angle-left"></i> <%= i18n.__('documents.settings.to_list') %></button>
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="tpl-save"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('documents.settings.save') %></button><% } %>
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" id="tpl-versions"><i class="fa-solid fa-clock-rotate-left"></i> <%= i18n.__('documents.settings.versions') %></button>
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-secondary rounded-0" id="tpl-standard"><i class="fa-solid fa-rotate-left"></i> <%= i18n.__('documents.settings.load_standard') %></button><% } %>
+							<span class="badge text-bg-secondary rounded-0" id="tpl-state"></span>
+						</div>
+						<div class="row g-3">
+							<div class="col-xl-6">
+								<div class="row g-2 mb-2">
+									<div class="col-md-6"><label class="form-label small mb-1" for="tpl-name"><%= i18n.__('documents.settings.name') %></label><input class="form-control form-control-sm rounded-0" id="tpl-name" maxlength="128" <%= perm.edit ? '' : 'readonly' %> /></div>
+									<div class="col-md-6"><label class="form-label small mb-1" for="tpl-format"><%= i18n.__('documents.settings.format') %></label><select class="form-select form-select-sm rounded-0" id="tpl-format"><% formats.forEach((f) => { %><option value="<%= f %>"><%= i18n.__('documents.formats.' + f) %></option><% }) %></select></div>
+									<div class="col-md"><label class="form-label small mb-1" for="tpl-iso"><%= i18n.__('documents.settings.lang') %></label><select class="form-select form-select-sm rounded-0" id="tpl-iso"></select></div>
+									<div class="col-md"><label class="form-label small mb-1" for="tpl-org"><%= i18n.__('documents.settings.organization') %></label><select class="form-select form-select-sm rounded-0" id="tpl-org"></select></div>
+									<div class="col-md" id="tpl-entity-box"><label class="form-label small mb-1" for="tpl-entity"><%= i18n.__('documents.settings.entity') %></label><select class="form-select form-select-sm rounded-0" id="tpl-entity"><option value=""><%= i18n.__('documents.settings.entity_all') %></option><option value="order"><%= i18n.__('documents.settings.entity_order') %></option><option value="deal"><%= i18n.__('documents.settings.entity_deal') %></option></select></div>
+									<div class="col-12 d-flex flex-wrap gap-3">
+										<div class="form-check mb-0"><input class="form-check-input rounded-0" type="checkbox" id="tpl-active" /><label class="form-check-label small" for="tpl-active"><%= i18n.__('documents.settings.active') %></label></div>
+										<div class="form-check mb-0" id="tpl-default-box"><input class="form-check-input rounded-0" type="checkbox" id="tpl-default" /><label class="form-check-label small" for="tpl-default"><%= i18n.__('documents.settings.is_default') %></label></div>
+									</div>
+								</div>
+								<% if (perm.edit) { %>
+								<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+									<select class="form-select form-select-sm rounded-0 w-auto" id="ins-block" title="<%= i18n.__('documents.settings.insert_block') %>"></select>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0" id="ins-table"><i class="fa-solid fa-table"></i> <%= i18n.__('documents.settings.insert_table') %></button>
+									<select class="form-select form-select-sm rounded-0 w-auto" id="ins-var" title="<%= i18n.__('documents.settings.insert_var') %>"></select>
+								</div>
+								<% } %>
+								<label class="form-label small mb-1" for="tpl-html"><%= i18n.__('documents.settings.html') %></label>
+								<textarea class="form-control rounded-0 doc-code" id="tpl-html" rows="24" spellcheck="false" <%= perm.edit ? '' : 'readonly' %>></textarea>
+								<div class="invalid-feedback d-block" id="tpl-error"></div>
+								<details class="mt-2">
+									<summary class="small"><%= i18n.__('documents.settings.css') %></summary>
+									<textarea class="form-control rounded-0 doc-code mt-1" id="tpl-css" rows="12" spellcheck="false" <%= perm.edit ? '' : 'readonly' %>></textarea>
+								</details>
+							<details class="mt-3 vars">
+								<summary class="small fw-semibold"><%= i18n.__('documents.settings.vars') %></summary>
+								<div class="small mt-2">
+									<p class="mb-2"><%= i18n.__('documents.settings.syntax') %></p>
+									<table class="table table-sm table-bordered small">
+										<tbody>
+											<tr><td><code>{{ doc.title }}</code> <code>{{ doc.number }}</code> <code>{{ doc.date | date }}</code> <code>{{ doc.valid_to | date }}</code></td><td><%= i18n.__('documents.settings.v_doc') %></td></tr>
+											<tr><td><code>{{ doc.total | money }}</code> <code>{{ doc.discount | money }}</code> <code>{{ doc.tax | money }}</code> <code>{{ doc.currency }}</code> <code>{{ doc.count }}</code> <code>{{ doc.goods_qty | qty }}</code> <code>{{ doc.words }}</code></td><td><%= i18n.__('documents.settings.v_sums') %></td></tr>
+											<tr><td><code>{{ seller.name }}</code> <code>{{ seller.short_name }}</code> <code>{{ seller.code }}</code> <code>{{ seller.address }}</code> <code>{{ seller.phone }}</code> <code>{{ seller.email }}</code> <code>{{ seller.iban }}</code> <code>{{ seller.bank }}</code> <code>{{ seller.bank_code }}</code> <code>{{ seller.signer }}</code> <code>{{ seller.director }}</code> <code>{{ seller.director_title }}</code> <code>{{ seller.signer_title }}</code> <code>{{ seller.accountant }}</code> <code>{{ seller.tax_authority }}</code> <code>{{ seller.tax_authority_code }}</code> <code>{{ seller.note | nl2br }}</code> <code>{{ seller.vat_payer }}</code></td><td><%= i18n.__('documents.settings.v_seller') %></td></tr>
+											<tr><td><code>{{ seller.logo }}</code> <code>{{ seller.signature }}</code> <code>{{ seller.stamp }}</code></td><td><%= i18n.__('documents.settings.v_brand') %></td></tr>
+											<tr><td><code>{{ buyer.name }}</code> <code>{{ buyer.phone }}</code> <code>{{ buyer.email }}</code> <code>{{ buyer.address }}</code></td><td><%= i18n.__('documents.settings.v_buyer') %></td></tr>
+											<tr><td><code>{{ order.reference }}</code> <code>{{ order.external_number }}</code> <code>{{ order.payment }}</code> <code>{{ order.delivery }}</code> <code>{{ order.comment }}</code> <code>{{ order.date | date }}</code></td><td><%= i18n.__('documents.settings.v_order') %></td></tr>
+											<tr><td><code>{{# items }} {{ @n }} {{ name }} {{ sku }} {{ qty | qty }} {{ price | money }} {{ total | money }} {{/ items }}</code></td><td><%= i18n.__('documents.settings.v_items') %></td></tr>
+											<tr><td><code>{{# goods }} … {{/ goods }}</code></td><td><%= i18n.__('documents.settings.v_goods') %></td></tr>
+											<tr><td><code>{{ deal.title }}</code> <code>{{ deal.number }}</code> <code>{{ deal.description | nl2br }}</code> <code>{{ buyer.code }}</code> <code>{{ buyer.contact }}</code></td><td><%= i18n.__('documents.settings.v_deal') %></td></tr>
+											<tr><td><code>{{ fields.my_field }}</code> <code>{{ client_fields.my_field }}</code></td><td><%= i18n.__('documents.settings.v_fields') %></td></tr>
+											<tr><td><code>{{ doc.number | barcode }}</code> <code>{{ doc.number | qr }}</code> <code>{{ sku | ean13 }}</code></td><td><%= i18n.__('documents.settings.v_codes') %></td></tr>
+											<tr><td><code>{{ t.total }}</code></td><td><%= i18n.__('documents.settings.v_labels') %></td></tr>
+										</tbody>
+									</table>
+								</div>
+							</details>
+							</div>
+							<div class="col-xl-6">
+								<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+									<div class="input-group input-group-sm" style="width: 230px">
+										<span class="input-group-text rounded-0"><%= i18n.__('documents.settings.order_id') %></span>
+										<input type="number" min="1" class="form-control rounded-0" id="tpl-order" placeholder="<%= i18n.__('documents.settings.order_last') %>" />
+									</div>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0" id="tpl-preview"><i class="fa-solid fa-eye"></i> <%= i18n.__('documents.settings.preview') %></button>
+								</div>
+								<iframe class="doc-frame" id="tpl-frame" sandbox="" title="<%= i18n.__('documents.settings.preview') %>"></iframe>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ═══ Нумерація ═══ -->
+				<div class="tab-pane fade" id="t-numbering">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('documents.settings.num_help') %></div>
+					<div class="table-responsive">
+						<table class="table table-sm table-bordered align-middle">
+							<thead>
+								<tr>
+									<th><%= i18n.__('documents.settings.num_type') %></th>
+									<th style="min-width: 220px"><%= i18n.__('documents.settings.num_pattern') %></th>
+									<th><%= i18n.__('documents.settings.num_reset') %></th>
+									<th style="width: 140px"><%= i18n.__('documents.settings.num_next') %></th>
+									<th><%= i18n.__('documents.settings.num_example') %></th>
+								</tr>
+							</thead>
+							<tbody id="num-rows"></tbody>
+						</table>
+					</div>
+					<div class="form-text mb-2"><%= i18n.__('documents.settings.num_next_help') %></div>
+					<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="num-save"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('documents.settings.save') %></button><% } %>
+				</div>
+
+			</div>
+		</div>
+
+		<!-- Новий шаблон -->
+		<form class="modal fade" id="new-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('documents.settings.new') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<label class="form-label small mb-1" for="new-type"><%= i18n.__('documents.settings.num_type') %></label>
+						<select class="form-select rounded-0 mb-2" id="new-type"><% types.forEach((tp) => { %><option value="<%= tp %>"><%= i18n.__('documents.types.' + tp) %></option><% }) %></select>
+						<label class="form-label small mb-1" for="new-from"><%= i18n.__('documents.settings.new_from') %></label>
+						<select class="form-select rounded-0" id="new-from"></select>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('documents.ui.cancel') %></button><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('documents.settings.create') %></button></div>
+				</div>
+			</div>
+		</form>
+		<!-- Таблиця позицій -->
+		<form class="modal fade" id="table-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('documents.settings.insert_table') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<label class="form-label small mb-1" for="tb-source"><%= i18n.__('documents.settings.tb_source') %></label>
+						<select class="form-select form-select-sm rounded-0 mb-3" id="tb-source"><option value="items"><%= i18n.__('documents.settings.tb_items') %></option><option value="goods"><%= i18n.__('documents.settings.tb_goods') %></option></select>
+						<div class="small mb-1"><%= i18n.__('documents.settings.tb_columns') %></div>
+						<div id="tb-columns"></div>
+						<div class="form-check mt-3"><input class="form-check-input rounded-0" type="checkbox" id="tb-totals" checked /><label class="form-check-label" for="tb-totals"><%= i18n.__('documents.settings.tb_totals') %></label></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('documents.ui.cancel') %></button><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('documents.settings.insert') %></button></div>
+				</div>
+			</div>
+		</form>
+		<!-- Версії -->
+		<div class="modal fade" id="ver-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('documents.settings.versions') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('documents.settings.versions_help') %></div>
+						<table class="table table-sm table-bordered align-middle">
+							<thead><tr><th style="width: 90px"><%= i18n.__('documents.settings.version') %></th><th><%= i18n.__('documents.settings.ver_date') %></th><th><%= i18n.__('documents.settings.ver_user') %></th><th><%= i18n.__('documents.settings.format') %></th><th class="text-end"><%= i18n.__('documents.settings.ver_docs') %></th><th style="width: 130px"></th></tr></thead>
+							<tbody id="ver-rows"></tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				const $ = (id) => document.getElementById(id);
+				const numRowsGrid = gcGrid("num-rows");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const NAMES = { <% types.forEach((t) => { %><%- t %>: <%- JSON.stringify(i18n.__('documents.types.' + t)) %>, <% }) %>};
+				const FORMATS = { <% formats.forEach((f) => { %><%- f %>: <%- JSON.stringify(i18n.__('documents.formats.' + f)) %>, <% }) %>};
+				const BLOCKS = { <% ['head', 'seller', 'bank', 'buyer', 'parties', 'totals', 'words', 'sign', 'barcode', 'qr', 'columns', 'page_break'].forEach((x) => { %><%- x %>: <%- JSON.stringify(i18n.__('documents.blocks.' + x)) %>, <% }) %>};
+				const typeName = (t) => NAMES[t] || t;
+				const EDIT = <%= !!perm.edit %>;
+				let DATA = null;
+				// Відкритий у редакторі шаблон: { id, type, version, … }; id = null — ще не збережений
+				let CUR = null;
+				let dirty = false;
+
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || <%- JSON.stringify(i18n.__('documents.e.server')) %>);
+					return d;
+				}
+
+				/* ─── Список шаблонів ─── */
+				const rowsGrid = gcGrid("tpl-rows");
+				const verGrid = gcGrid("ver-rows");
+				const langName = (iso) => (iso ? (DATA.languages.find((l) => l.iso === iso) || { name: iso }).name : <%- JSON.stringify(i18n.__('documents.settings.any')) %>);
+				const orgName = (id) => (id ? (DATA.organizations.find((o) => o.id === id) || { name: "#" + id }).name : <%- JSON.stringify(i18n.__('documents.settings.any')) %>);
+				const btn = (cls, attr, icon, title) => `<button type="button" class="btn btn-sm btn-${cls} rounded-0 py-0 px-1" ${attr} title="${esc(title)}"><i class="fa-solid ${icon}"></i></button>`;
+				function drawList() {
+					const own = DATA.templates;
+					const rows = Object.keys(NAMES).flatMap((type) => {
+						const mine = own.filter((t) => t.type === type);
+						if (!mine.length) return type === "form" ? [] : [`<tr><td>${esc(typeName(type))}</td><td class="text-muted">${esc(<%- JSON.stringify(i18n.__('documents.settings.standard')) %>)}</td><td>${esc(FORMATS[DATA.standard[type].format])}</td><td class="text-muted">${esc(langName(null))}</td><td class="text-muted">${esc(orgName(null))}</td><td class="text-center">—</td><td class="text-center"><i class="fa-solid fa-check text-success"></i></td><td class="text-end text-nowrap">${btn("primary", `data-standard="${type}"`, EDIT ? "fa-pen" : "fa-eye", <%- JSON.stringify(i18n.__('documents.settings.edit')) %>)}</td></tr>`];
+						return mine.map(
+							(t) => `<tr${t.active ? "" : ' class="text-muted"'}><td>${esc(typeName(type))}</td><td class="fw-semibold">${esc(t.name || typeName(type))}${t.is_default ? ` <i class="fa-solid fa-star text-warning" title="${esc(<%- JSON.stringify(i18n.__('documents.settings.is_default')) %>)}"></i>` : ""}</td><td>${esc(FORMATS[t.format] || t.format)}</td><td>${esc(langName(t.iso))}</td><td>${esc(orgName(t.id_organization))}</td><td class="text-center">${t.version}</td><td class="text-center">${t.active ? '<i class="fa-solid fa-check text-success"></i>' : "—"}</td><td class="text-end text-nowrap">${btn("primary", `data-edit="${t.id}"`, EDIT ? "fa-pen" : "fa-eye", <%- JSON.stringify(i18n.__('documents.settings.edit')) %>)}${EDIT ? " " + btn("danger", `data-del="${t.id}"`, "fa-trash", <%- JSON.stringify(i18n.__('documents.settings.delete')) %>) : ""}</td></tr>`
+						);
+					});
+					rowsGrid.set(rows.join(""));
+				}
+				$("tpl-rows").addEventListener("click", async (e) => {
+					const st = e.target.closest("[data-standard]");
+					if (st) return openEditor({ id: null, type: st.dataset.standard, name: "", active: true, ...DATA.standard[st.dataset.standard] });
+					const ed = e.target.closest("[data-edit]");
+					const del = e.target.closest("[data-del]");
+					try {
+						if (ed) await openSaved(Number(ed.dataset.edit));
+						if (del) {
+							const t = DATA.templates.find((x) => x.id === Number(del.dataset.del));
+							if (!(await gcDialog.confirm(<%- JSON.stringify(i18n.__('documents.settings.delete_q')) %>.replace("%s", t.name || typeName(t.type)), { danger: true }))) return;
+							DATA.templates = (await post("/api/settings/documents/template/delete/", { id: t.id })).templates;
+							drawList();
+							gcDialog.success(<%- JSON.stringify(i18n.__('documents.settings.deleted')) %>);
+						}
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+				async function openSaved(id) {
+					const row = DATA.templates.find((x) => x.id === id);
+					openEditor({ ...row, ...(await post("/api/settings/documents/template/get/", { id })).template, name: row.name || "" });
+				}
+
+				/* ─── Новий шаблон ─── */
+				function fillFrom() {
+					const type = $("new-type").value;
+					$("new-from").innerHTML = `<option value="">${esc(<%- JSON.stringify(i18n.__('documents.settings.standard')) %>)}</option>` + DATA.templates.filter((t) => t.type === type).map((t) => `<option value="${t.id}">${esc(t.name || typeName(t.type))}</option>`).join("");
+				}
+				$("new-type").addEventListener("change", fillFrom);
+				if ($("tpl-new"))
+					$("tpl-new").addEventListener("click", () => {
+						fillFrom();
+						bootstrap.Modal.getOrCreateInstance($("new-modal")).show();
+					});
+				$("new-modal").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const type = $("new-type").value;
+					try {
+						const from = Number($("new-from").value);
+						const src = from ? (await post("/api/settings/documents/template/get/", { id: from })).template : DATA.standard[type];
+						bootstrap.Modal.getInstance($("new-modal")).hide();
+						openEditor({ id: null, type, name: "", active: true, entity: src.entity || null, html: src.html, css: src.css, format: src.format });
+						$("tpl-name").focus();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* ─── Редактор ─── */
+				const options = (list, value) => list.map(([k, n]) => `<option value="${esc(k)}"${String(k) === String(value || "") ? " selected" : ""}>${esc(n)}</option>`).join("");
+				function openEditor(t) {
+					CUR = t;
+					$("tpl-list-box").classList.add("d-none");
+					$("tpl-editor").classList.remove("d-none");
+					$("tpl-name").value = t.name || "";
+					$("tpl-name").placeholder = t.type === "form" ? "" : typeName(t.type);
+					$("tpl-format").value = t.format;
+					const langs = DATA.languages.map((l) => [l.iso, l.name]);
+					if (t.iso && !langs.some(([k]) => k === t.iso)) langs.push([t.iso, t.iso]);
+					$("tpl-iso").innerHTML = options([["", <%- JSON.stringify(i18n.__('documents.settings.any')) %>], ...langs], t.iso);
+					const orgs = DATA.organizations.map((o) => [o.id, o.name]);
+					if (t.id_organization && !orgs.some(([k]) => k === t.id_organization)) orgs.push([t.id_organization, "#" + t.id_organization]);
+					$("tpl-org").innerHTML = options([["", <%- JSON.stringify(i18n.__('documents.settings.any')) %>], ...orgs], t.id_organization);
+					$("tpl-entity").value = t.entity || "";
+					$("tpl-entity-box").classList.toggle("d-none", t.type !== "form");
+					$("tpl-default-box").classList.toggle("d-none", t.type === "form");
+					$("tpl-active").checked = t.active !== false;
+					$("tpl-default").checked = !!t.is_default;
+					setText(t.html, t.css);
+					dirty = false;
+					drawState();
+					drawVars();
+					document.querySelectorAll("#tpl-editor select[id^=tpl-], #tpl-active, #tpl-default").forEach((x) => (x.disabled = !EDIT));
+				}
+				function drawState() {
+					$("tpl-state").textContent = `${typeName(CUR.type)} · ` + (CUR.id ? <%- JSON.stringify(i18n.__('documents.settings.version')) %> + " " + CUR.version : <%- JSON.stringify(i18n.__('documents.settings.not_saved')) %>);
+					$("tpl-versions").disabled = !CUR.id;
+				}
+				function setText(html, css) {
+					$("tpl-html").value = html;
+					$("tpl-css").value = css || "";
+					$("tpl-error").textContent = "";
+					preview();
+				}
+				const values = () => ({ type: CUR.type, name: $("tpl-name").value.trim(), html: $("tpl-html").value, css: $("tpl-css").value, format: $("tpl-format").value, entity: $("tpl-entity").value });
+				let pv = 0;
+				async function preview() {
+					const n = ++pv;
+					try {
+						const d = await post("/api/settings/documents/template/preview/", { ...values(), id_order: Number($("tpl-order").value) || null });
+						if (n !== pv) return;
+						$("tpl-error").textContent = "";
+						$("tpl-frame").srcdoc = d.html;
+					} catch (e) {
+						if (n === pv) $("tpl-error").textContent = e.message;
+					}
+				}
+				$("tpl-preview").addEventListener("click", preview);
+				let timer = null;
+				const touched = () => {
+					dirty = true;
+					clearTimeout(timer);
+					timer = setTimeout(preview, 700);
+				};
+				["tpl-html", "tpl-css", "tpl-name"].forEach((id) => $(id).addEventListener("input", touched));
+				["tpl-format", "tpl-entity", "tpl-iso", "tpl-org", "tpl-active", "tpl-default"].forEach((id) => $(id).addEventListener("change", touched));
+				// Tab у редакторі — відступ, а не перехід до наступного поля
+				["tpl-html", "tpl-css"].forEach((id) =>
+					$(id).addEventListener("keydown", (e) => {
+						if (e.key !== "Tab" || e.target.readOnly) return;
+						e.preventDefault();
+						insertAt(e.target, "\t");
+					})
+				);
+				function insertAt(el, text) {
+					el.focus();
+					el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
+					el.dispatchEvent(new Event("input"));
+				}
+				const leave = async () => !dirty || !EDIT || (await gcDialog.confirm(<%- JSON.stringify(i18n.__('documents.settings.leave_q')) %>, { danger: true }));
+				$("tpl-back").addEventListener("click", async () => {
+					if (!(await leave())) return;
+					dirty = false;
+					CUR = null;
+					$("tpl-editor").classList.add("d-none");
+					$("tpl-list-box").classList.remove("d-none");
+					drawList();
+				});
+				window.addEventListener("beforeunload", (e) => {
+					if (dirty && EDIT) e.preventDefault();
+				});
+				if ($("tpl-save"))
+					$("tpl-save").addEventListener("click", async () => {
+						try {
+							const d = await post("/api/settings/documents/template/save/", { ...values(), id: CUR.id, version: CUR.version || null, iso: $("tpl-iso").value, id_organization: Number($("tpl-org").value) || null, active: $("tpl-active").checked, is_default: $("tpl-default").checked });
+							DATA.templates = d.templates;
+							CUR = { ...DATA.templates.find((x) => x.id === d.id), ...d.template };
+							dirty = false;
+							drawState();
+							$("tpl-error").textContent = "";
+							gcDialog.success(<%- JSON.stringify(i18n.__('documents.settings.saved')) %>);
+						} catch (e) {
+							$("tpl-error").textContent = e.message;
+							gcDialog.alert(e.message);
+						}
+					});
+				if ($("tpl-standard"))
+					$("tpl-standard").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm(<%- JSON.stringify(i18n.__('documents.settings.load_standard_q')) %>, { danger: true }))) return;
+						const st = DATA.standard[CUR.type];
+						$("tpl-format").value = st.format;
+						setText(st.html, st.css);
+						dirty = true;
+					});
+
+				/* ─── Вставка ─── */
+				function drawVars() {
+					if (!$("ins-block")) return;
+					$("ins-block").innerHTML = `<option value="">${esc(<%- JSON.stringify(i18n.__('documents.settings.insert_block')) %>)}</option>` + Object.keys(DATA.blocks).map((k) => `<option value="${k}">${esc(BLOCKS[k] || k)}</option>`).join("");
+					const G = [
+						[<%- JSON.stringify(i18n.__('documents.settings.v_doc')) %>, ["doc.title", "doc.number", "doc.date | date", "doc.valid_to | date"]],
+						[<%- JSON.stringify(i18n.__('documents.settings.v_sums')) %>, ["doc.total | money", "doc.discount | money", "doc.tax | money", "doc.currency", "doc.count", "doc.goods_qty | qty", "doc.words"]],
+						[<%- JSON.stringify(i18n.__('documents.settings.v_seller')) %>, ["seller.name", "seller.short_name", "seller.code", "seller.address", "seller.phone", "seller.email", "seller.iban", "seller.bank", "seller.bank_code", "seller.signer", "seller.signer_title", "seller.director", "seller.accountant", "seller.note | nl2br"]],
+						[<%- JSON.stringify(i18n.__('documents.settings.v_buyer')) %>, ["buyer.name", "buyer.code", "buyer.contact", "buyer.phone", "buyer.email", "buyer.address"]],
+						[<%- JSON.stringify(i18n.__('documents.settings.v_order')) %>, ["order.reference", "order.external_number", "order.date | date", "order.payment", "order.delivery", "order.comment | nl2br"]],
+						[<%- JSON.stringify(i18n.__('documents.settings.entity_deal')) %>, ["deal.title", "deal.number", "deal.description | nl2br", "deal.close_plan | date"]],
+					].map(([n, list]) => [n, list.map((v) => [v, v])]);
+					const cf = (list, path) => list.map((f) => [path + "." + f.code, f.name]);
+					G.push([<%- JSON.stringify(i18n.__('documents.settings.g_order_fields')) %>, cf(DATA.fields.order, "fields")], [<%- JSON.stringify(i18n.__('documents.settings.g_deal_fields')) %>, cf(DATA.fields.deal, "fields")], [<%- JSON.stringify(i18n.__('documents.settings.g_client_fields')) %>, cf(DATA.fields.client, "client_fields")]);
+					$("ins-var").innerHTML = `<option value="">${esc(<%- JSON.stringify(i18n.__('documents.settings.insert_var')) %>)}</option>` + G.filter(([, l]) => l.length).map(([n, l]) => `<optgroup label="${esc(n)}">${l.map(([v, name]) => `<option value="${esc(v)}">${esc(name)}</option>`).join("")}</optgroup>`).join("");
+				}
+				if ($("ins-block")) {
+					$("ins-block").addEventListener("change", (e) => {
+						if (e.target.value) insertAt($("tpl-html"), DATA.blocks[e.target.value] + "\n");
+						e.target.value = "";
+					});
+					$("ins-var").addEventListener("change", (e) => {
+						if (e.target.value) insertAt($("tpl-html"), "{{ " + e.target.value + " }}");
+						e.target.value = "";
+					});
+					// Колонки таблиці позицій: [код, підпис, заголовок, комірка, клас, типово]
+					const COLS = [
+						["n", "№", "№", "{{ @n }}", "c", 1],
+						["name", <%- JSON.stringify(i18n.__('documents.settings.col_name')) %>, "{{ t.item }}", "{{ name }}", "", 1],
+						["sku", <%- JSON.stringify(i18n.__('documents.settings.col_sku')) %>, "{{ t.sku }}", "{{ sku }}", "", 1],
+						["qty", <%- JSON.stringify(i18n.__('documents.settings.col_qty')) %>, "{{ t.qty }}", "{{ qty | qty }}", "r", 1],
+						["price", <%- JSON.stringify(i18n.__('documents.settings.col_price')) %>, "{{ t.price }}, {{ doc.currency }}", "{{ price | money }}", "r", 1],
+						["total", <%- JSON.stringify(i18n.__('documents.settings.col_total')) %>, "{{ t.sum }}, {{ doc.currency }}", "{{ total | money }}", "r", 1],
+						["code", <%- JSON.stringify(i18n.__('documents.settings.col_barcode')) %>, "", "{{ sku | barcode }}", "c", 0],
+						["packed", <%- JSON.stringify(i18n.__('documents.settings.col_packed')) %>, "{{ t.packed }}", '<span class="box"></span>', "c", 0],
+					];
+					$("tb-columns").innerHTML = COLS.map(([k, n, , , , on]) => `<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="tb-${k}" value="${k}"${on ? " checked" : ""}><label class="form-check-label" for="tb-${k}">${esc(n)}</label></div>`).join("");
+					$("ins-table").addEventListener("click", () => bootstrap.Modal.getOrCreateInstance($("table-modal")).show());
+					$("table-modal").addEventListener("submit", (e) => {
+						e.preventDefault();
+						const on = COLS.filter(([k]) => $("tb-" + k).checked);
+						if (!on.length) return gcDialog.alert(<%- JSON.stringify(i18n.__('documents.settings.tb_columns')) %>);
+						const cell = (tag, c, i) => `<${tag}${c[4] ? ` class="${c[4]}"` : ""}>${c[i]}</${tag}>`;
+						const src = $("tb-source").value;
+						const html = `<table>\n<thead><tr>${on.map((c) => cell("th", c, 2)).join("")}</tr></thead>\n<tbody>\n{{# ${src} }}<tr>${on.map((c) => cell("td", c, 3)).join("")}</tr>\n{{/ ${src} }}\n</tbody>\n</table>\n${$("tb-totals").checked ? DATA.blocks.totals + "\n" : ""}`;
+						bootstrap.Modal.getInstance($("table-modal")).hide();
+						insertAt($("tpl-html"), html);
+					});
+				}
+
+				/* ─── Версії ─── */
+				$("tpl-versions").addEventListener("click", async () => {
+					try {
+						const { rows } = await post("/api/settings/documents/template/versions/", { id: CUR.id });
+						verGrid.set(rows.map((v) => `<tr><td>${v.version}${v.version === CUR.version ? ` <span class="badge text-bg-success rounded-0">${esc(<%- JSON.stringify(i18n.__('documents.settings.ver_current')) %>)}</span>` : ""}</td><td>${esc(new Date(String(v.date_add).replace(" ", "T")).toLocaleString(document.documentElement.lang || undefined))}</td><td>${esc(v.user_name || "—")}</td><td>${esc(FORMATS[v.format] || v.format)}</td><td class="text-end">${v.docs}</td><td class="text-end">${btn("primary", `data-ver="${v.version}"`, "fa-file-import", <%- JSON.stringify(i18n.__('documents.settings.ver_open')) %>)}</td></tr>`).join(""));
+						bootstrap.Modal.getOrCreateInstance($("ver-modal")).show();
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				});
+				$("ver-rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-ver]");
+					if (!b || !(await leave())) return;
+					try {
+						const { version } = await post("/api/settings/documents/template/version/", { id: CUR.id, version: Number(b.dataset.ver) });
+						bootstrap.Modal.getInstance($("ver-modal")).hide();
+						$("tpl-format").value = version.format;
+						$("tpl-name").value = version.name || "";
+						setText(version.html, version.css);
+						dirty = version.version !== CUR.version;
+						gcDialog.success(<%- JSON.stringify(i18n.__('documents.settings.ver_loaded')) %>.replace("%s", version.version));
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* ─── Нумерація ─── */
+				const RESETS = { never: <%- JSON.stringify(i18n.__('documents.settings.reset_never')) %>, year: <%- JSON.stringify(i18n.__('documents.settings.reset_year')) %>, month: <%- JSON.stringify(i18n.__('documents.settings.reset_month')) %> };
+				function example(pattern, next) {
+					const d = new Date();
+					const p = (v, k) => String(v).padStart(k, "0");
+					return String(pattern || "")
+						.replace(/\{YYYY\}/g, d.getFullYear())
+						.replace(/\{YY\}/g, p(d.getFullYear() % 100, 2))
+						.replace(/\{MM\}/g, p(d.getMonth() + 1, 2))
+						.replace(/\{DD\}/g, p(d.getDate(), 2))
+						.replace(/\{N(?::(\d{1,2}))?\}/g, (m, k) => p(Number(next) || 1, Math.min(12, Number(k) || 1)))
+						.replace(/\{ORDER\}/g, "1001")
+						.replace(/\{ID\}/g, "1001");
+				}
+				function renderNumbering() {
+					const ro = <%= perm.edit ? 'false' : 'true' %>;
+					numRowsGrid.set(DATA.numbering
+						.map(
+							(r) => `<tr data-num="${esc(r.type)}">
+							<td class="fw-semibold">${esc(typeName(r.type))}</td>
+							<td><input type="text" class="form-control form-control-sm rounded-0" maxlength="64" data-f="pattern" value="${esc(r.pattern)}" ${ro ? "readonly" : ""}></td>
+							<td><select class="form-select form-select-sm rounded-0" data-f="reset" ${ro ? "disabled" : ""}>${Object.keys(RESETS).map((k) => `<option value="${k}"${k === r.reset ? " selected" : ""}>${esc(RESETS[k])}</option>`).join("")}</select></td>
+							<td><input type="number" min="1" class="form-control form-control-sm rounded-0" data-f="next" value="${Number(r.next) || 1}" ${ro ? "readonly" : ""}></td>
+							<td><code data-example>${esc(example(r.pattern, r.next))}</code></td>
+						</tr>`
+						)
+						.join(""));
+				}
+				$("num-rows").addEventListener("input", (e) => {
+					const tr = e.target.closest("[data-num]");
+					if (tr) tr.querySelector("[data-example]").textContent = example(tr.querySelector('[data-f="pattern"]').value, tr.querySelector('[data-f="next"]').value);
+				});
+				if ($("num-save"))
+					$("num-save").addEventListener("click", async () => {
+						const rows = [...document.querySelectorAll("#num-rows [data-num]")].map((tr) => ({
+							type: tr.dataset.num,
+							pattern: tr.querySelector('[data-f="pattern"]').value,
+							reset: tr.querySelector('[data-f="reset"]').value,
+							next: tr.querySelector('[data-f="next"]').value,
+						}));
+						try {
+							const d = await post("/api/settings/documents/numbering/save/", { rows });
+							DATA.numbering = d.numbering;
+							renderNumbering();
+							gcDialog.success(<%- JSON.stringify(i18n.__('documents.settings.saved')) %>);
+						} catch (e) {
+							gcDialog.alert(e.message);
+						}
+					});
+
+				post("/api/settings/documents/data/")
+					.then((d) => {
+						DATA = d;
+						$("pdf-off").classList.toggle("d-none", !!d.pdf);
+						drawList();
+						renderNumbering();
+					})
+					.catch((e) => gcDialog.alert(e.message));
+			})();
+		</script>
+	</body>
+</html>

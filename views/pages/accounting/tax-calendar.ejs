@@ -1,0 +1,323 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('taxcal.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+			#rows .tabulator-row.late .tabulator-cell:first-child { border-left: 3px solid var(--bs-danger); }
+			#rows .tabulator-row.soon .tabulator-cell:first-child { border-left: 3px solid var(--bs-warning); }
+			#rows .tabulator-row.done .tabulator-cell:first-child { border-left: 3px solid var(--bs-success); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('taxcal.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('header.nav.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/taxes/"><%= i18n.__('taxes.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('taxcal.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/taxes/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<% if (organizations.length && perm.edit) { %>
+			<div class="container-fluid mt-3">
+				<div class="d-flex flex-wrap align-items-center gap-2">
+					<button type="button" class="btn btn-primary rounded-0" id="add"><i class="fa-solid fa-plus"></i> <%= i18n.__('taxcal.add') %></button>
+					<button type="button" class="btn btn-secondary rounded-0" id="setup"><i class="fa-solid fa-gear"></i> <%= i18n.__('taxcal.settings') %></button>
+				</div>
+			</div>
+			<% } %>
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!organizations.length) { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('taxcal.no_orgs') %></div>
+				<% } else { %>
+				<div class="form-text mt-0 mb-2"><%= i18n.__('taxcal.help') %></div>
+				<div class="row g-2 align-items-end mb-3">
+					<div class="col-sm-4 col-lg-3"><label class="form-label small mb-1" for="org"><%= i18n.__('taxcal.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select></div>
+					<div class="col-6 col-sm-2 col-lg-1"><label class="form-label small mb-1" for="year"><%= i18n.__('taxcal.f.year') %></label><input class="form-control form-control-sm rounded-0" id="year" type="number" min="2000" max="2100" /></div>
+				</div>
+				<div class="alert alert-info rounded-0 d-none" id="no-pack"><%= i18n.__('taxcal.no_provider') %></div>
+				<div class="card border-primary rounded-0 mb-3 d-none" id="totals-box">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxes.title') %></span></div>
+					<div class="table-responsive">
+						<div id="totals"></div>
+						<div class="form-text m-0 p-2 border-top" id="totals-note"></div>
+					</div>
+				</div>
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxcal.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<div class="row g-2 align-items-end">
+								<div class="col-6 col-sm-3 col-lg-2"><label class="form-label small mb-1" for="f-tax"><%= i18n.__('taxcal.f.tax') %></label><select class="form-select form-select-sm rounded-0" id="f-tax"><option value=""><%= i18n.__('taxcal.all') %></option></select></div>
+								<div class="col-6 col-sm-3 col-lg-2"><label class="form-label small mb-1" for="f-kind"><%= i18n.__('taxcal.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="f-kind"><option value=""><%= i18n.__('taxcal.all') %></option><% kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('taxcal.kind.' + k) %></option><% }) %></select></div>
+								<div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-open" checked /><label class="form-check-label small" for="f-open"><%= i18n.__('taxcal.f.open') %></label></div></div>
+							</div>
+						</div>
+					</div>
+					<div id="rows"></div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<div class="modal fade" id="modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="o-head"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('taxcal.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="small text-muted mb-2" id="o-info"></div>
+						<div class="row g-3">
+							<div class="col-md-8" data-manual><label class="form-label small mb-1" for="o-title"><%= i18n.__('taxcal.f.name') %></label><input class="form-control form-control-sm rounded-0" id="o-title" maxlength="255" /></div>
+							<div class="col-md-4" data-manual><label class="form-label small mb-1" for="o-kind"><%= i18n.__('taxcal.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="o-kind"><% kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('taxcal.kind.' + k) %></option><% }) %></select></div>
+							<div class="col-md-4" data-manual><label class="form-label small mb-1" for="o-due"><%= i18n.__('taxcal.f.date_due') %></label><input class="form-control form-control-sm rounded-0" id="o-due" type="date" /></div>
+							<div class="col-md-4" data-manual><label class="form-label small mb-1" for="o-period"><%= i18n.__('taxcal.f.period') %></label><input class="form-control form-control-sm rounded-0" id="o-period" maxlength="16" /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="o-internal"><%= i18n.__('taxcal.f.internal') %></label><input class="form-control form-control-sm rounded-0" id="o-internal" type="date" /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="o-status"><%= i18n.__('taxcal.f.status') %></label><select class="form-select form-select-sm rounded-0" id="o-status"><option value=""><%= i18n.__('taxcal.auto') %></option><% statuses.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('taxcal.status.' + s) %></option><% }) %></select></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="o-plan"><%= i18n.__('taxcal.f.plan') %></label><input class="form-control form-control-sm rounded-0" id="o-plan" inputmode="decimal" /></div>
+							<div class="col-md-4" data-manual><label class="form-label small mb-1" for="o-fact"><%= i18n.__('taxcal.f.fact') %></label><input class="form-control form-control-sm rounded-0" id="o-fact" inputmode="decimal" /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="o-resp"><%= i18n.__('taxcal.f.responsible') %></label><select class="form-select form-select-sm rounded-0" id="o-resp"><option value=""><%= i18n.__('taxcal.by_settings') %></option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select></div>
+							<div class="col-12"><label class="form-label small mb-1" for="o-note"><%= i18n.__('taxcal.f.note') %></label><input class="form-control form-control-sm rounded-0" id="o-note" maxlength="500" /></div>
+						</div>
+						<div class="form-text" id="o-hint"><%= i18n.__('taxcal.auto_help') %></div>
+						<div id="o-log-box" class="d-none"><h6 class="mt-3"><%= i18n.__('taxcal.log') %></h6><div class="table-responsive"><table class="table table-sm mb-0"><tbody id="o-log"></tbody></table></div></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="o-del"><%= i18n.__('taxcal.delete') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('taxcal.cancel') %></button>
+						<% if (perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('taxcal.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<div class="modal fade" id="set-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="set-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('taxcal.settings') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('taxcal.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-md-4"><label class="form-label small mb-1" for="s-start"><%= i18n.__('taxcal.f.date_start') %></label><input class="form-control form-control-sm rounded-0" id="s-start" type="date" required /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="s-internal"><%= i18n.__('taxcal.f.internal_days') %></label><input class="form-control form-control-sm rounded-0" id="s-internal" type="number" min="0" max="30" required /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="s-remind"><%= i18n.__('taxcal.f.remind_days') %></label><input class="form-control form-control-sm rounded-0" id="s-remind" maxlength="64" required /></div>
+							<div class="col-md-6"><label class="form-label small mb-1" for="s-resp"><%= i18n.__('taxcal.f.responsible') %></label><select class="form-select form-select-sm rounded-0" id="s-resp"><option value=""><%= i18n.__('taxcal.by_org') %></option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select></div>
+							<div class="col-md-6"><label class="form-label small mb-1" for="s-manager"><%= i18n.__('taxcal.f.manager') %></label><select class="form-select form-select-sm rounded-0" id="s-manager"><option value=""><%= i18n.__('taxcal.by_org') %></option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select></div>
+						</div>
+						<div class="form-text"><%= i18n.__('taxcal.settings_help') %></div>
+						<div id="s-opening-box"><h6 class="mt-3"><%= i18n.__('taxcal.opening') %></h6><div class="row g-2" id="s-opening"></div><div class="form-text"><%= i18n.__('taxcal.opening_help') %></div></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('taxcal.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('taxcal.save') %></button></div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(() => {
+				const $ = (id) => document.getElementById(id);
+				if (!$("org")) return;
+				const oLogGrid = gcGrid("o-log");
+				const totalsTable = new Tabulator("#totals", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('taxcal.f.tax') %>", field: "tax", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxcal.f.paid') %>", field: "paid", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxcal.f.debt') %>", field: "debt", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxcal.f.overpaid') %>", field: "overpaid", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxcal.f.penalty') %>", field: "penalty", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('taxcal.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('taxcal.f.date_due') %>", field: "date_due", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxcal.f.internal') %>", field: "internal", formatter: "html", headerSort: false, cssClass: "text-nowrap small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxcal.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('taxcal.f.period') %>", field: "period", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxcal.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxcal.f.plan') %>", field: "plan", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxcal.f.fact') %>", field: "fact", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxcal.f.penalty') %>", field: "penalty", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "small", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxcal.f.responsible') %>", field: "responsible", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const PERM = <%- JSON.stringify(perm) %>;
+				const USERS = new Map(<%- JSON.stringify(users).replace(/</g, '\\u003c') %>.map((u) => [u.id, u.name]));
+				const LANG = document.documentElement.lang || undefined;
+				const nf = new Intl.NumberFormat(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const num = (v) => (v === null || v === "" ? "" : nf.format(Number(v)));
+				const dt = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString(LANG) : "");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (s, v) => String(s).replace(/\{\{(\w+)\}\}/g, (_, k) => (v[k] === undefined ? "" : v[k]));
+				async function post(url, body) {
+					const r = await fetch("/api/finance/tax-calendar/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('taxcal.e.server') %>");
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				const modal = new bootstrap.Modal($("modal"));
+				const setModal = new bootstrap.Modal($("set-modal"));
+				const COLORS = { planned: "secondary", prepared: "info", signed: "info", sent: "primary", accepted: "success", rejected: "danger", part: "warning", paid: "success", not_needed: "light" };
+				let DATA = { rows: [], totals: [], taxes: [], settings: {} };
+				let CUR = null;
+
+				const q = new URLSearchParams(location.search);
+				if (q.get("org") && [...$("org").options].some((o) => o.value === q.get("org"))) $("org").value = q.get("org");
+				$("year").value = /^\d{4}$/.test(q.get("year") || "") ? q.get("year") : new Date().getFullYear();
+
+				async function load() {
+					rowsTable.setData([]);
+					DATA = await post("", { id_organization: Number($("org").value), year: Number($("year").value) });
+					const tax = $("f-tax").value;
+					$("f-tax").innerHTML = `<option value=""><%= i18n.__('taxcal.all') %></option>` + DATA.taxes.map((x) => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join("");
+					$("f-tax").value = DATA.taxes.some((x) => x.code === tax) ? tax : "";
+					$("no-pack").classList.toggle("d-none", DATA.provider);
+					$("totals-box").classList.toggle("d-none", !DATA.totals.length);
+					totalsTable.setData(
+						DATA.totals.map((x) => ({
+							tax: esc(x.name),
+							paid: num(x.paid),
+							debt: `<div class="text-nowrap ${Number(x.debt) > 0 ? "text-danger fw-semibold" : ""}">${num(x.debt)}</div>`,
+							overpaid: `<div class="text-nowrap ${Number(x.overpaid) > 0 ? "text-success" : ""}">${num(x.overpaid)}</div>`,
+							penalty: num(x.penalty),
+						}))
+					);
+					$("totals-note").textContent = fill("<%= i18n.__('taxcal.totals_note') %>", { date: dt(DATA.settings.date_start), currency: DATA.currency });
+					paint();
+				}
+				function paint() {
+					const rows = DATA.rows.filter((r) => (!$("f-tax").value || r.tax === $("f-tax").value) && (!$("f-kind").value || r.kind === $("f-kind").value) && (!$("f-open").checked || r.open));
+					rowsTable.setData(
+						rows.map((r) => {
+							const who = r.id_responsible || DATA.settings.responsible;
+							const pen = Number(r.fine) + Number(r.interest);
+							return {
+								_attr: { class: r.overdue ? "late" : r.soon ? "soon" : r.open ? "" : "done" },
+								date_due: `${dt(r.date_due)}${r.date_original ? ` <i class="fa-solid fa-arrow-right-from-bracket text-muted small" title="${esc(fill("<%= i18n.__('taxcal.moved') %>", { date: dt(r.date_original) }))}"></i>` : ""}`,
+								internal: dt(r.internal),
+								name: `${r.url ? `<a href="${esc(r.url)}">${esc(r.name)}</a>` : esc(r.name)}<div class="small text-muted">${esc(<%- JSON.stringify(i18n.__('taxcal.kind')) %>[r.kind])}${r.note ? ` · ${esc(r.note)}` : ""}</div>`,
+								period: esc(r.period),
+								status: `<span class="badge rounded-0 text-bg-${r.overdue ? "danger" : COLORS[r.status]}">${esc(<%- JSON.stringify(i18n.__('taxcal.status')) %>[r.status])}</span>${r.overdue ? ` <span class="small text-danger"><%= i18n.__('taxcal.overdue') %></span>` : ""}${r.status_manual ? ` <i class="fa-solid fa-user-pen small text-muted" title="<%= i18n.__('taxcal.manual') %>"></i>` : ""}`,
+								plan: `${num(r.amount_plan)}${r.kind === "pay" && r.amount_plan !== null && !r.amount_final ? ` <span class="small text-muted" title="<%= i18n.__('taxcal.estimate_help') %>">≈</span>` : ""}`,
+								fact: Number(r.amount_fact) ? num(r.amount_fact) + (r.date_fact ? `<div class="small text-muted">${dt(r.date_fact)}</div>` : "") : "",
+								penalty: pen ? `<span title="${esc(fill("<%= i18n.__('taxcal.penalty_parts') %>", { fine: num(r.fine), interest: num(r.interest) }))}">${num(pen)}</span>` : "",
+								responsible: esc(USERS.get(who) || ""),
+								actions: `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-open="${r.id}" title="<%= i18n.__('taxcal.open') %>"><i class="fa-solid fa-pen"></i></button>`,
+							};
+						})
+					);
+				}
+				for (const id of ["f-tax", "f-kind", "f-open"]) $(id).addEventListener("change", paint);
+				for (const id of ["org", "year"]) $(id).addEventListener("change", () => load().catch(fail));
+
+				async function open(r) {
+					CUR = r;
+					const manual = !r || r.source === "manual";
+					document.querySelectorAll("[data-manual]").forEach((el) => el.classList.toggle("d-none", !manual));
+					$("o-title").required = $("o-due").required = manual;
+					$("o-head").textContent = r ? r.name : "<%= i18n.__('taxcal.add') %>";
+					$("o-info").textContent = r && !manual ? [<%- JSON.stringify(i18n.__('taxcal.kind')) %>[r.kind], r.period, dt(r.date_due)].filter(Boolean).join(" · ") : "";
+					$("o-title").value = r && manual ? r.title : "";
+					$("o-kind").value = r ? r.kind : "pay";
+					$("o-due").value = r ? r.date_due : "";
+					$("o-period").value = r ? r.period : "";
+					$("o-internal").value = r && r.internal_set ? r.internal : "";
+					$("o-status").value = r && r.status_manual ? r.status : "";
+					$("o-plan").value = r && r.amount_manual && r.amount_plan !== null ? r.amount_plan : "";
+					$("o-plan").placeholder = r && r.amount_plan !== null ? num(r.amount_plan) : "";
+					$("o-fact").value = r && Number(r.amount_fact) ? r.amount_fact : "";
+					$("o-resp").value = r && r.id_responsible ? r.id_responsible : "";
+					$("o-note").value = r ? r.note : "";
+					$("o-hint").classList.toggle("d-none", manual);
+					$("o-del").classList.toggle("d-none", !(r && manual && PERM.delete));
+					$("o-log-box").classList.add("d-none");
+					modal.show();
+					if (!r) return;
+					const log = (await post("log/", { id: r.id })).rows;
+					if (CUR !== r || !log.length) return;
+					const val = (f, v) => (v === null ? "—" : f === "status" ? <%- JSON.stringify(i18n.__('taxcal.status')) %>[v] || v : f.startsWith("date") ? dt(v) : f === "amount" ? num(v) : f === "responsible" ? USERS.get(Number(v)) || v : v);
+					oLogGrid.set(log.map((l) => `<tr><td class="small text-nowrap">${esc(new Date(l.date).toLocaleString(LANG))}</td><td class="small">${esc(<%- JSON.stringify(i18n.__('taxcal.field')) %>[l.field] || l.field)}</td><td class="small">${esc(val(l.field, l.value_old))} → ${esc(val(l.field, l.value_new))}</td><td class="small text-muted">${esc(l.user || "<%= i18n.__('taxcal.system') %>")}</td></tr>`).join(""));
+					$("o-log-box").classList.remove("d-none");
+				}
+				$("rows").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-open]");
+					if (b) open(DATA.rows.find((r) => r.id === Number(b.dataset.open))).catch(fail);
+				});
+				if ($("add")) $("add").addEventListener("click", () => open(null).catch(fail));
+				$("form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const body = { id: CUR ? CUR.id : null, id_organization: Number($("org").value), date_internal: $("o-internal").value, status: $("o-status").value, amount_plan: $("o-plan").value, id_responsible: Number($("o-resp").value) || null, note: $("o-note").value };
+					if (!CUR || CUR.source === "manual") Object.assign(body, { title: $("o-title").value, kind: $("o-kind").value, date_due: $("o-due").value, period: $("o-period").value, amount_fact: $("o-fact").value });
+					try {
+						await post("save/", body);
+						modal.hide();
+						await load();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("o-del").addEventListener("click", async () => {
+					if (!(await gcDialog.confirm("<%= i18n.__('taxcal.delete_q') %>", { danger: true }))) return;
+					post("delete/", { id: CUR.id }).then(() => (modal.hide(), load())).catch(fail);
+				});
+
+				if ($("setup"))
+					$("setup").addEventListener("click", () => {
+						const s = DATA.settings;
+						$("s-start").value = s.date_start || "";
+						$("s-internal").value = s.internal_days;
+						$("s-remind").value = s.remind_days || "";
+						$("s-resp").value = s.id_responsible || "";
+						$("s-manager").value = s.id_manager || "";
+						$("s-opening-box").classList.toggle("d-none", !DATA.taxes.length);
+						$("s-opening").innerHTML = DATA.taxes.map((x) => `<div class="col-6 col-md-4"><label class="form-label small mb-1" for="so-${esc(x.code)}">${esc(x.name)}</label><input class="form-control form-control-sm rounded-0" id="so-${esc(x.code)}" data-tax="${esc(x.code)}" inputmode="decimal" value="${esc((s.opening && s.opening[x.code]) || "")}" /></div>`).join("");
+						setModal.show();
+					});
+				$("set-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post("settings/", {
+							id_organization: Number($("org").value), date_start: $("s-start").value, internal_days: Number($("s-internal").value), remind_days: $("s-remind").value,
+							id_responsible: Number($("s-resp").value) || null, id_manager: Number($("s-manager").value) || null,
+							opening: [...document.querySelectorAll("[data-tax]")].filter((x) => x.value.trim()).map((x) => ({ tax: x.dataset.tax, amount: x.value.trim() })),
+						});
+						setModal.hide();
+						await load();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

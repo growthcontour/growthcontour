@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "Kontrola integralności",
+		"help": "Sprawdza, czy księga zgadza się sama ze sobą, z dokumentami, magazynem, pieniędzmi i rozrachunkami. Sprawdzenie niczego nie zmienia w księgowości. Wszystkie księgi są sprawdzane automatycznie co noc.",
+		"no_ledgers": "Brak ksiąg z planem kont. Utwórz księgę na stronie",
+		"f": {
+			"ledger": "Księga",
+			"from": "Dokumenty od",
+			"to": "Dokumenty do",
+			"what": "Co znaleziono",
+			"object": "Obiekt",
+			"date": "Data",
+			"expected": "Powinno być",
+			"actual": "W księdze",
+			"diff": "Różnica"
+		},
+		"start": "Sprawdź",
+		"range_help": "Okres ogranicza tylko porównanie dokumentów z zapisami. Pozostałe sprawdzenia obejmują całą księgę. Puste daty: poprzedni i bieżący miesiąc.",
+		"history": "Poprzednie sprawdzenia",
+		"empty": "Księgi jeszcze nie sprawdzano",
+		"running": "Trwa sprawdzanie: {{step}}. Możesz zamknąć stronę, wynik zostanie zapisany.",
+		"all_ok": "Nie znaleziono rozbieżności",
+		"found": "Sprawdzenia z błędami: {{errors}}, z ostrzeżeniami: {{warnings}}",
+		"auto": "Automatycznie",
+		"partial": "Sprawdzono dokumentów: {{checked}} z {{total}}. Aby sprawdzić resztę, wybierz krótszy okres.",
+		"docs_checked": "Sprawdzono dokumentów: {{n}}.",
+		"ops_checked": "Sprawdzono operacji: {{n}}.",
+		"shown": "Pokazano {{n}} z {{total}}",
+		"server": "Nie udało się załadować danych",
+		"check": {
+			"chain": "Łańcuch operacji",
+			"numbers": "Numery operacji",
+			"structure": "Zawartość operacji",
+			"balances": "Sumy miesięczne",
+			"reversals": "Storna",
+			"duplicates": "Podwójne księgowanie",
+			"closed": "Zamknięte okresy",
+			"dimensions": "Analityka kont",
+			"queue": "Kolejki przetwarzania",
+			"documents": "Dokumenty i zapisy",
+			"money": "Kasy i rachunki bankowe",
+			"settlements": "Rozrachunki",
+			"stock": "Zapasy",
+			"assets": "Środki trwałe i wartości niematerialne"
+		},
+		"chelp": {
+			"chain": "Każda operacja zawiera kod kontrolny poprzedniej. Przerwanie oznacza, że dane zmieniono w bazie z pominięciem systemu.",
+			"numbers": "Numery operacji w roku nadawane są kolejno. Luka oznacza usuniętą operację lub numer zmieniony ręcznie w ustawieniach numeracji.",
+			"structure": "Operacje mają zapisy, kwoty i daty się zgadzają, konta należą do planu księgi.",
+			"balances": "Sumy miesięczne używane w raportach są równe sumie zapisów.",
+			"reversals": "Każde storno jest powiązane ze swoją operacją i równe jej z przeciwnym znakiem.",
+			"duplicates": "Dokument ma tylko jedno ważne zaksięgowanie w księdze.",
+			"closed": "W zamkniętych okresach nie ma operacji zaksięgowanych po zamknięciu.",
+			"dimensions": "Wymagana analityka jest wypełniona, a jej wartości istnieją w słownikach.",
+			"queue": "Dokumenty i produkty, których system nie mógł przetworzyć.",
+			"documents": "Dokumenty okresu są zaksięgowane dokładnie z obecnymi danymi.",
+			"money": "Salda kas i rachunków są równe kontom pieniężnym w księdze. Częsta przyczyna różnicy: brak bilansu otwarcia lub zapis ręczny.",
+			"settlements": "Salda klientów i dostawców w rozrachunkach są równe kontom rozrachunkowym w księdze.",
+			"stock": "Wartość towarów w magazynach jest równa kontom zapasów. Różnice zaokrągleń księgowane są przy zamknięciu miesiąca.",
+			"assets": "Wartość środków na kartach jest równa kontom środków w księdze."
+		},
+		"status": {
+			"ok": "W porządku",
+			"warning": "Ostrzeżenie",
+			"error": "Błąd",
+			"failed": "Nie wykonano",
+			"skipped": "Pominięto"
+		},
+		"reason": {
+			"no_numbers": "W tym okresie nie nadano jeszcze numerów.",
+			"no_accounts": "Brak kont do sprawdzenia.",
+			"no_assets": "Brak środków trwałych."
+		},
+		"run": {
+			"running": "Trwa",
+			"done": "Gotowe",
+			"failed": "Przerwano"
+		},
+		"fix": {
+			"balances": "Przelicz sumy",
+			"documents": "Zaksięguj dokumenty ponownie",
+			"queue": "Powtórz przetwarzanie"
+		},
+		"fixq": {
+			"balances": "Przeliczyć sumy księgi z zapisów? Same zapisy się nie zmienią.",
+			"documents": "Zaksięgować ponownie znalezione dokumenty? Stare zapisy zostaną wystornowane, a nowe utworzone z bieżących danych. Dokumenty zamkniętych okresów zostaną zaksięgowane z otwartą datą.",
+			"queue": "Powtórzyć przetwarzanie wszystkich dokumentów i produktów z błędami?"
+		},
+		"fixed": {
+			"balances": "Sumy przeliczono. Uruchom sprawdzenie ponownie.",
+			"documents": "Dokumenty w kolejce: {{n}}. Zostaną przetworzone w ciągu kilku minut.",
+			"queue": "W kolejce: {{n}}. Przetwarzanie potrwa kilka minut."
+		},
+		"kind": {
+			"broken": "Łańcuch przerwany na operacji",
+			"number": "Numer nadano, operacji brak",
+			"no_entries": "Operacja bez zapisów",
+			"total": "Kwota operacji różni się od sumy zapisów",
+			"head": "Data lub księga zapisów inna niż w operacji",
+			"account": "Konta nie ma w planie księgi",
+			"orphan": "Zapisy bez zaksięgowanej operacji",
+			"month": "Suma konta za miesiąc",
+			"month_dims": "Analityka lub ilość w sumie miesięcznej",
+			"reversal_none": "Operacja oznaczona jako stornowana, brak storna",
+			"reversal_sum": "Kwota storna różni się od operacji",
+			"reversal_link": "Storno nie jest powiązane z operacją",
+			"duplicate": "Dokument zaksięgowany wielokrotnie",
+			"after_close": "Zaksięgowano po zamknięciu okresu",
+			"dim_empty": "Nie wypełniono wymaganej analityki",
+			"dim_lost": "Wartości analityki nie ma w słowniku",
+			"queue": "Dokument nieprzetworzony",
+			"valuation": "Koszt nieobliczony",
+			"doc_missing": "Dokument niezaksięgowany",
+			"doc_changed": "Dokument zmieniony po zaksięgowaniu",
+			"doc_rules": "Reguły zmienione po zaksięgowaniu",
+			"doc_extra": "Zaksięgowanie bez dokumentu",
+			"doc_no_rules": "Brak reguły księgowania",
+			"doc_failed": "Nie udało się sprawdzić dokumentu",
+			"money": "Saldo się różni",
+			"money_none": "Zapisy bez kasy lub rachunku",
+			"party_client": "Klient",
+			"party_supplier": "Dostawca",
+			"party_none": "Zapisy bez kontrahenta",
+			"stock_unposted": "Ruch magazynowy bez zapisu",
+			"stock_manual": "Zapis bez ruchu magazynowego",
+			"stock_different": "Kwota zapisu różni się od magazynu",
+			"asset": "Wartość na koncie"
+		},
+		"e": {
+			"ledger": "Nie znaleziono księgi lub jest wyłączona",
+			"forbidden": "Brak dostępu do tej księgi",
+			"chart": "Księga nie ma planu kont",
+			"range": "Sprawdź daty: najwyżej rok, nie później niż dziś",
+			"running": "Sprawdzanie tej księgi już trwa",
+			"fix": "Ta poprawka jest niedostępna",
+			"server": "Błąd serwera"
+		},
+		"n_title": "{{org}}: kontrola integralności znalazła nowe błędy ({{n}})"
+	}
+}

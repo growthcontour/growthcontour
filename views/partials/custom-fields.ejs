@@ -1,0 +1,29 @@
+<%# Блок "Додаткові поля" запису (controllers/fields). Параметри: cfEntity, cfId — запис; cfEdit — чи можна змінювати;
+    cfApi — "/api/<розділ>/<id>/fields/", якщо в розділу власні маршрути полів (зі своєю історією), або '' — спільні %>
+<div class="card rounded-0 mb-3 d-none" id="cf-card">
+	<div class="card-header text-bg-primary rounded-0 fw-semibold py-2 d-flex align-items-center"><%= i18n.__('fields.section') %>
+		<% if (cfEdit) { %><button type="button" class="btn btn-sm btn-secondary rounded-0 py-0 ms-auto" data-cf-edit><i class="fa-solid fa-pen"></i> <%= i18n.__('fields.edit') %></button><% } %>
+	</div>
+	<div class="card-body py-2" data-cf-body></div>
+</div>
+<script src="/assets/js/custom-fields-rules.js"></script>
+<script src="/assets/js/custom-fields-card.js"></script>
+<script>
+	// Таблиці й сповіщення підключаються внизу сторінки, тому — після її побудови
+	document.addEventListener("DOMContentLoaded", function () {
+		gcFieldCard(document.getElementById("cf-card"), {
+			entity: <%- JSON.stringify(cfEntity) %>,
+			id: <%- Number(cfId) || 0 %>,
+			api: <%- JSON.stringify(cfApi || '/api/fields/record/') %>,
+			body: <%- JSON.stringify(cfApi ? {} : { entity: cfEntity, id: Number(cfId) || 0 }) %>,
+			empty: function () {
+				const b = document.getElementById("cf-empty");
+				if (b) b.classList.remove("d-none");
+			},
+			L: {
+				<% ['server:fields.e.server', 'yes:fields.yes', 'no:fields.no', 'map:fields.card.map', 'remove:fields.card.remove', 'currency:fields.card.currency', 'search:fields.card.search', 'lat:fields.card.lat', 'lon:fields.card.lon', 'row_add:fields.card.row_add', 'link_pick:fields.card.link_pick', 'uploaded:fields.card.uploaded', 'unchanged:fields.card.unchanged', 'saved:fields.saved', 'save:fields.save', 'cancel:fields.cancel'].forEach(function (x) { x = x.split(':'); %><%- x[0] %>: <%- JSON.stringify(i18n.__(x[1])) %>,
+				<% }) %>
+			},
+		});
+	});
+</script>

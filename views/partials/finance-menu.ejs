@@ -1,0 +1,26 @@
+<%# Підрозділи фінансів: меню "Фінанси" (header.ejs) і головна сторінка /finance/. page: true — картки на сторінці; on(url) — активний пункт меню %>
+<%
+	// Блоки меню: [назва, [[адреса, назва, право], …]]; порожні блоки не показуються
+	const blocks = [
+		['header.nav.fin_money', [['/finance/money/', 'finance.money.title', 'finance.money'], ['/finance/accounts/', 'finance.accounts.title', 'finance.accounts'], ['/finance/bank/', 'bank.title', 'finance.bank'], ['/finance/payments/', 'payments.title', 'finance.payments'], ['/finance/imprest/', 'imprest.title', 'finance.imprest'], ['/finance/fiscal/', 'fiscal.title', 'finance.fiscal'], ['/finance/payroll/', 'hr.payroll.title', 'hr.payroll']]],
+		['header.nav.fin_settlements', [['/finance/settlements/', 'settlements.title', 'finance.settlements'], ['/finance/bills/', 'purchasing.bill.title', 'finance.bills'], ['/finance/contracts/', 'contracts.title', 'finance.contracts'], ['/finance/edo/', 'edo.title', 'finance.edo']]],
+		['header.nav.fin_planning', [['/finance/calendar/', 'calendar.title', 'finance.calendar'], ['/finance/budgets/', 'budgets.title', 'finance.budgets'], ['/finance/pl/', 'pl.title', 'finance.pl']]],
+		['header.nav.fin_accounting', [['/finance/journal/', 'journal.title', 'accounting.journal'], ['/finance/inventory/', 'inventory.title', 'accounting.inventory'], ['/finance/assets/', 'fa.title', 'accounting.assets'], ['/finance/costs/', 'costs.title', 'accounting.closing'], ['/finance/closing/', 'closing.title', 'accounting.closing'], ['/finance/integrity/', 'integrity.title', 'accounting.journal']]],
+		['header.nav.fin_reports', [['/finance/reports/', 'areports.title', 'accounting.reports'], ['/finance/statements/', 'statements.title', 'accounting.statements'], ['/finance/taxes/', 'taxes.title', 'accounting.taxes'], ['/finance/tax-calendar/', 'taxcal.title', 'accounting.taxes']]],
+		['header.nav.fin_start', [['/finance/start/', 'start.title', 'settings.organizations|accounting.periods'], ['/finance/opening/', 'opening.title', 'accounting.journal'], ['/finance/import/', 'accimport.title', 'accounting.journal']]],
+		['header.nav.settings', [['/finance/charts/', 'charts.title', 'accounting.charts'], ['/finance/rules/', 'rules.title', 'accounting.rules'], ['/finance/item-groups/', 'itemgroups.title', 'accounting.charts'], ['/finance/policy/', 'policies.title', 'accounting.policy'], ['/finance/periods/', 'periods.title', 'accounting.periods'], ['/finance/params/', 'regparams.title', 'accounting.params'], ['/finance/regulatory/', 'regulatory.title', 'accounting.params'], ['/finance/packs/', 'packs.title', 'accounting.packs']]],
+		...(typeof financeLinks !== 'undefined' ? financeLinks : []).map((x) => [x.name, x.links]),
+	].map(([name, list]) => [name, list.filter(([, , page]) => !page || page.split('|').some((x) => can(x)))]).filter(([, list]) => list.length);
+%>
+<% blocks.forEach(([name, list]) => { %>
+<div class="<%= page ? 'col-sm-6 col-xl-3' : 'col-lg-3' %>">
+	<div class="navbar-block<%= page ? ' bg-white border p-3 h-100' : '' %>">
+		<span><%= i18n.__(name) %></span>
+		<ul class="list-unstyled navbar-list">
+			<% if (!page && name === 'header.nav.fin_money') { %><li><a<% if (on('/finance/')) { %> class="active"<% } %> href="/finance/"><%= i18n.__('finance.main') %></a></li><% } %>
+			<% list.forEach(([href, title]) => { %><li><a<% if (!page && on(href)) { %> class="active"<% } %> href="<%= href %>"><%= i18n.__(title) %></a></li>
+			<% }) %>
+		</ul>
+	</div>
+</div>
+<% }) %>

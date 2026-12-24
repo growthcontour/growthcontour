@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "完整性检查",
+		"help": "检查账簿与其自身、单据、仓库、资金和往来是否一致。检查不会更改会计数据。所有账簿每晚自动检查。",
+		"no_ledgers": "没有带会计科目表的账簿。请在以下页面创建账簿",
+		"f": {
+			"ledger": "账簿",
+			"from": "单据起始日期",
+			"to": "单据截止日期",
+			"what": "发现的问题",
+			"object": "对象",
+			"date": "日期",
+			"expected": "应为",
+			"actual": "账簿中",
+			"diff": "差额"
+		},
+		"start": "检查",
+		"range_help": "期间仅限制单据与分录的核对。其他检查覆盖整个账簿。日期为空时：上月和本月。",
+		"history": "以往检查",
+		"empty": "该账簿尚未检查",
+		"running": "正在检查：{{step}}。可以关闭页面，结果会保存。",
+		"all_ok": "未发现差异",
+		"found": "有错误的项目：{{errors}}，有警告的项目：{{warnings}}",
+		"auto": "自动",
+		"partial": "已检查单据：{{checked}} / {{total}}。要检查其余单据，请选择较短的期间。",
+		"docs_checked": "已检查单据：{{n}}。",
+		"ops_checked": "已检查分录：{{n}}。",
+		"shown": "显示 {{n}} / {{total}}",
+		"server": "无法加载数据",
+		"check": {
+			"chain": "分录链",
+			"numbers": "分录编号",
+			"structure": "分录内容",
+			"balances": "月度汇总",
+			"reversals": "冲销",
+			"duplicates": "重复过账",
+			"closed": "已结账期间",
+			"dimensions": "科目辅助核算",
+			"queue": "处理队列",
+			"documents": "单据与分录",
+			"money": "现金和银行账户",
+			"settlements": "往来结算",
+			"stock": "存货",
+			"assets": "固定资产和无形资产"
+		},
+		"chelp": {
+			"chain": "每笔分录都包含上一笔的校验码。断开表示数据绕过系统在数据库中被更改。",
+			"numbers": "年度分录编号连续。缺号表示分录被删除，或在编号设置中手工更改了编号。",
+			"structure": "分录有明细行，金额和日期一致，科目属于账簿的科目表。",
+			"balances": "报表使用的月度汇总等于分录之和。",
+			"reversals": "每笔冲销都关联原分录，金额相等、符号相反。",
+			"duplicates": "一张单据在账簿中只有一次有效过账。",
+			"closed": "已结账期间没有结账后过账的分录。",
+			"dimensions": "必填辅助核算已填写，且其值存在于目录中。",
+			"queue": "系统无法处理的单据和商品。",
+			"documents": "期间内的单据按其当前数据准确过账。",
+			"money": "现金和银行余额等于账簿中的资金科目。差额的常见原因：缺少期初余额或存在手工分录。",
+			"settlements": "客户和供应商余额等于账簿中的往来科目。",
+			"stock": "仓库商品价值等于存货科目。尾差在月度结账时过账。",
+			"assets": "资产卡片上的价值等于账簿中的资产科目。"
+		},
+		"status": {
+			"ok": "正常",
+			"warning": "警告",
+			"error": "错误",
+			"failed": "未执行",
+			"skipped": "已跳过"
+		},
+		"reason": {
+			"no_numbers": "该期间尚未发放编号。",
+			"no_accounts": "没有需要检查的科目。",
+			"no_assets": "没有资产。"
+		},
+		"run": {
+			"running": "进行中",
+			"done": "完成",
+			"failed": "已中断"
+		},
+		"fix": {
+			"balances": "重新计算汇总",
+			"documents": "重新过账单据",
+			"queue": "重试处理"
+		},
+		"fixq": {
+			"balances": "根据分录重新计算账簿汇总？分录本身不会改变。",
+			"documents": "重新过账找到的单据？旧分录将被冲销，并按当前数据创建新分录。已结账期间的单据将以未结账日期过账。",
+			"queue": "重试处理所有出错的单据和商品？"
+		},
+		"fixed": {
+			"balances": "汇总已重新计算。请再次运行检查。",
+			"documents": "已加入队列的单据：{{n}}。将在几分钟内处理。",
+			"queue": "已加入队列：{{n}}。处理需要几分钟。"
+		},
+		"kind": {
+			"broken": "链在此分录处断开",
+			"number": "编号已发放，但没有分录",
+			"no_entries": "没有明细行的分录",
+			"total": "分录金额与明细之和不符",
+			"head": "明细的日期或账簿与分录不符",
+			"account": "科目不在账簿的科目表中",
+			"orphan": "没有已过账分录的明细",
+			"month": "科目的月度汇总",
+			"month_dims": "月度汇总的辅助核算或数量",
+			"reversal_none": "分录标记为已冲销，但没有冲销分录",
+			"reversal_sum": "冲销金额与分录不符",
+			"reversal_link": "冲销未关联到分录",
+			"duplicate": "单据多次过账",
+			"after_close": "期间结账后过账",
+			"dim_empty": "必填辅助核算为空",
+			"dim_lost": "辅助核算值不在目录中",
+			"queue": "单据未处理",
+			"valuation": "成本未计算",
+			"doc_missing": "单据未过账",
+			"doc_changed": "过账后单据已更改",
+			"doc_rules": "过账后规则已更改",
+			"doc_extra": "没有单据的过账",
+			"doc_no_rules": "没有过账规则",
+			"doc_failed": "无法检查单据",
+			"money": "余额不符",
+			"money_none": "没有现金或银行账户的分录",
+			"party_client": "客户",
+			"party_supplier": "供应商",
+			"party_none": "没有往来单位的分录",
+			"stock_unposted": "没有分录的库存变动",
+			"stock_manual": "没有库存变动的分录",
+			"stock_different": "分录金额与仓库不符",
+			"asset": "科目上的价值"
+		},
+		"e": {
+			"ledger": "账簿未找到或已停用",
+			"forbidden": "无权访问该账簿",
+			"chart": "账簿没有会计科目表",
+			"range": "请检查日期：最长一年，不晚于今天",
+			"running": "该账簿的检查正在进行",
+			"fix": "此修正不可用",
+			"server": "服务器错误"
+		},
+		"n_title": "{{org}}：完整性检查发现新错误（{{n}}）"
+	}
+}

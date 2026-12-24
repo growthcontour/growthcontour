@@ -1,0 +1,395 @@
+[
+	{
+		"code": "ua_micro_balance",
+		"kind": "balance",
+		"standard": "UA-NPSBO",
+		"chart": "ua_291",
+		"names": {
+			"en": "Micro enterprise balance sheet (form 1-ms)",
+			"de": "Micro enterprise balance sheet (form 1-ms)",
+			"es": "Micro enterprise balance sheet (form 1-ms)",
+			"fr": "Micro enterprise balance sheet (form 1-ms)",
+			"it": "Micro enterprise balance sheet (form 1-ms)",
+			"pl": "Micro enterprise balance sheet (form 1-ms)",
+			"nl": "Micro enterprise balance sheet (form 1-ms)",
+			"pt": "Micro enterprise balance sheet (form 1-ms)",
+			"ja": "Micro enterprise balance sheet (form 1-ms)",
+			"ko": "Micro enterprise balance sheet (form 1-ms)",
+			"zh": "Micro enterprise balance sheet (form 1-ms)",
+			"uk": "Баланс мікропідприємства (форма № 1-мс)"
+		},
+		"rows": [
+			{
+				"code": "A",
+				"names": {
+					"uk": "Актив",
+					"en": "Assets"
+				},
+				"level": 0,
+				"header": true
+			},
+			{
+				"code": "1010",
+				"names": {
+					"uk": "Основні засоби",
+					"en": "Property, plant and equipment"
+				},
+				"formula": "row(\"1011\")-row(\"1012\")",
+				"level": 1
+			},
+			{
+				"code": "1011",
+				"names": {
+					"uk": "первісна вартість",
+					"en": "cost"
+				},
+				"formula": "cb(\"10,11,12\")",
+				"level": 2
+			},
+			{
+				"code": "1012",
+				"names": {
+					"uk": "знос",
+					"en": "depreciation"
+				},
+				"formula": "-cb(\"131,132,133,135\")",
+				"level": 2
+			},
+			{
+				"code": "1090",
+				"names": {
+					"uk": "Інші необоротні активи",
+					"en": "Other non-current assets"
+				},
+				"formula": "cb(\"14,15,16,18,19,134\")",
+				"level": 1
+			},
+			{
+				"code": "1095",
+				"names": {
+					"uk": "Усього за розділом I",
+					"en": "Total non-current assets"
+				},
+				"formula": "row(\"1010\")+row(\"1090\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "1100",
+				"names": {
+					"uk": "Запаси",
+					"en": "Inventories"
+				},
+				"formula": "cb(\"20,21,22,23,24,25,26,27,28\")",
+				"level": 1
+			},
+			{
+				"code": "1155",
+				"names": {
+					"uk": "Поточна дебіторська заборгованість",
+					"en": "Current receivables"
+				},
+				"formula": "cbd(\"36,37,63,65,66,67,68\")+cb(\"34,38\")+cbd(\"64,-643,-644\")",
+				"level": 1
+			},
+			{
+				"code": "1165",
+				"names": {
+					"uk": "Гроші та їх еквіваленти",
+					"en": "Cash and cash equivalents"
+				},
+				"formula": "cb(\"30,31,33,351\")",
+				"level": 1
+			},
+			{
+				"code": "1190",
+				"names": {
+					"uk": "Інші оборотні активи",
+					"en": "Other current assets"
+				},
+				"formula": "cb(\"35,39,-351\")+cbd(\"643,644\")",
+				"level": 1
+			},
+			{
+				"code": "1195",
+				"names": {
+					"uk": "Усього за розділом II",
+					"en": "Total current assets"
+				},
+				"formula": "row(\"1100\")+row(\"1155\")+row(\"1165\")+row(\"1190\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "1300",
+				"names": {
+					"uk": "Баланс",
+					"en": "Total assets"
+				},
+				"formula": "row(\"1095\")+row(\"1195\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "PA",
+				"names": {
+					"uk": "Пасив",
+					"en": "Equity and liabilities"
+				},
+				"level": 0,
+				"header": true
+			},
+			{
+				"code": "1400",
+				"names": {
+					"uk": "Капітал",
+					"en": "Capital"
+				},
+				"formula": "-cb(\"40,41,42,43\")",
+				"level": 1
+			},
+			{
+				"code": "1420",
+				"names": {
+					"uk": "Нерозподілений прибуток (непокритий збиток)",
+					"en": "Retained earnings"
+				},
+				"formula": "-cb(\"44,7,8,9\")",
+				"level": 1
+			},
+			{
+				"code": "1425",
+				"names": {
+					"uk": "Неоплачений капітал (віднімається)",
+					"en": "Unpaid capital (deducted)"
+				},
+				"formula": "cb(\"45,46\")",
+				"level": 1
+			},
+			{
+				"code": "1495",
+				"names": {
+					"uk": "Усього за розділом I",
+					"en": "Total equity"
+				},
+				"formula": "row(\"1400\")+row(\"1420\")-row(\"1425\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "1595",
+				"names": {
+					"uk": "II. Довгострокові зобов'язання, цільове фінансування та забезпечення",
+					"en": "Non-current liabilities, targeted financing and provisions"
+				},
+				"formula": "-cb(\"47,48,50,51,52,53,54,55\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "1600",
+				"names": {
+					"uk": "Короткострокові кредити банків",
+					"en": "Current bank loans"
+				},
+				"formula": "-cb(\"60,61\")",
+				"level": 1
+			},
+			{
+				"code": "1615",
+				"names": {
+					"uk": "Поточна кредиторська заборгованість за: товари, роботи, послуги",
+					"en": "Payables: goods, works, services"
+				},
+				"formula": "cbc(\"63\")-cb(\"62\")",
+				"level": 1
+			},
+			{
+				"code": "1620",
+				"names": {
+					"uk": "розрахунками з бюджетом",
+					"en": "budget"
+				},
+				"formula": "cbc(\"64,-643,-644\")",
+				"level": 1
+			},
+			{
+				"code": "1625",
+				"names": {
+					"uk": "розрахунками зі страхування",
+					"en": "insurance"
+				},
+				"formula": "cbc(\"65\")",
+				"level": 1
+			},
+			{
+				"code": "1630",
+				"names": {
+					"uk": "розрахунками з оплати праці",
+					"en": "payroll"
+				},
+				"formula": "cbc(\"66\")",
+				"level": 1
+			},
+			{
+				"code": "1690",
+				"names": {
+					"uk": "Інші поточні зобов'язання",
+					"en": "Other current liabilities"
+				},
+				"formula": "cbc(\"36,37,67,68,643,644\")-cb(\"69\")",
+				"level": 1
+			},
+			{
+				"code": "1695",
+				"names": {
+					"uk": "Усього за розділом III",
+					"en": "Total current liabilities"
+				},
+				"formula": "row(\"1600\")+row(\"1615\")+row(\"1620\")+row(\"1625\")+row(\"1630\")+row(\"1690\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "1900",
+				"names": {
+					"uk": "Баланс",
+					"en": "Total"
+				},
+				"formula": "row(\"1495\")+row(\"1595\")+row(\"1695\")",
+				"level": 0,
+				"bold": true
+			}
+		],
+		"checks": [
+			{
+				"code": "bal",
+				"names": {
+					"uk": "Актив = Пасив",
+					"en": "Assets = Equity and liabilities"
+				},
+				"formula": "row(\"1300\")-row(\"1900\")"
+			}
+		],
+		"rounding": {
+			"row": "1420",
+			"check": "bal"
+		}
+	},
+	{
+		"code": "ua_micro_pl",
+		"kind": "pl",
+		"standard": "UA-NPSBO",
+		"chart": "ua_291",
+		"names": {
+			"en": "Micro enterprise income statement (form 2-ms)",
+			"de": "Micro enterprise income statement (form 2-ms)",
+			"es": "Micro enterprise income statement (form 2-ms)",
+			"fr": "Micro enterprise income statement (form 2-ms)",
+			"it": "Micro enterprise income statement (form 2-ms)",
+			"pl": "Micro enterprise income statement (form 2-ms)",
+			"nl": "Micro enterprise income statement (form 2-ms)",
+			"pt": "Micro enterprise income statement (form 2-ms)",
+			"ja": "Micro enterprise income statement (form 2-ms)",
+			"ko": "Micro enterprise income statement (form 2-ms)",
+			"zh": "Micro enterprise income statement (form 2-ms)",
+			"uk": "Звіт про фінансові результати мікропідприємства (форма № 2-мс)"
+		},
+		"rows": [
+			{
+				"code": "2000",
+				"names": {
+					"uk": "Чистий дохід від реалізації продукції (товарів, робіт, послуг)",
+					"en": "Net sales revenue"
+				},
+				"formula": "-net(\"70\")",
+				"level": 1
+			},
+			{
+				"code": "2160",
+				"names": {
+					"uk": "Інші доходи",
+					"en": "Other income"
+				},
+				"formula": "-net(\"71,72,73,74\")",
+				"level": 1
+			},
+			{
+				"code": "2280",
+				"names": {
+					"uk": "Разом доходи (2000 + 2160)",
+					"en": "Total income"
+				},
+				"formula": "row(\"2000\")+row(\"2160\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "2050",
+				"names": {
+					"uk": "Собівартість реалізованої продукції (товарів, робіт, послуг)",
+					"en": "Cost of sales"
+				},
+				"formula": "net(\"90\")",
+				"level": 1
+			},
+			{
+				"code": "2165",
+				"names": {
+					"uk": "Інші витрати",
+					"en": "Other expenses"
+				},
+				"formula": "net(\"8,91,92,93,94,95,96,97\")",
+				"level": 1
+			},
+			{
+				"code": "2285",
+				"names": {
+					"uk": "Разом витрати (2050 + 2165)",
+					"en": "Total expenses"
+				},
+				"formula": "row(\"2050\")+row(\"2165\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "2290",
+				"names": {
+					"uk": "Фінансовий результат до оподаткування (2280 − 2285)",
+					"en": "Profit before tax"
+				},
+				"formula": "row(\"2280\")-row(\"2285\")",
+				"level": 0,
+				"bold": true
+			},
+			{
+				"code": "2300",
+				"names": {
+					"uk": "Податок на прибуток",
+					"en": "Income tax"
+				},
+				"formula": "net(\"98\")",
+				"level": 1
+			},
+			{
+				"code": "2310",
+				"names": {
+					"uk": "Витрати (доходи), які зменшують (збільшують) фінансовий результат після оподаткування",
+					"en": "Expenses (income) after tax"
+				},
+				"level": 1
+			},
+			{
+				"code": "2350",
+				"names": {
+					"uk": "Чистий прибуток (збиток) (2290 − 2300 − 2310)",
+					"en": "Net profit (loss)"
+				},
+				"formula": "row(\"2290\")-row(\"2300\")-row(\"2310\")",
+				"level": 0,
+				"bold": true
+			}
+		],
+		"checks": []
+	}
+]

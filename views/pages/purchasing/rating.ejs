@@ -1,0 +1,111 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('purchasing.rating.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span id="page-title"><%= i18n.__('purchasing.rating.title') %></span>
+						<div><ul class="list-inline mb-0"><li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li><li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('purchasing.rating.title') %></li></ul></div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2"><a href="/catalog/stock/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('purchasing.back') %>"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3"><div class="d-flex flex-wrap align-items-center gap-2" id="toolbar"><% if (perm.edit) { %><button type="button" class="btn btn-secondary rounded-0" id="b-settings"><i class="fa-solid fa-gear me-1"></i><%= i18n.__('purchasing.rating.weights') %></button><% } %></div></div>
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div>
+					<div class="form-text mt-0 mb-2"><%= i18n.__('purchasing.rating.help') %></div>
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('purchasing.rating.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+						<div class="collapse" id="filter-panel">
+							<div class="card-body border-bottom bg-light table-filter">
+								<form class="row g-2 align-items-end" id="filter">
+									<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="f-from"><%= i18n.__('purchasing.rating.from') %></label><input class="form-control form-control-sm rounded-0" id="f-from" type="date" /></div>
+									<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="f-to"><%= i18n.__('purchasing.rating.to') %></label><input class="form-control form-control-sm rounded-0" id="f-to" type="date" /></div>
+									<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('purchasing.show') %></button></div>
+								</form>
+							</div>
+						</div>
+						<div id="rows"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+		<div class="modal fade" id="m-settings" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ">
+				<form class="modal-content rounded-0" id="s-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-settings-title"><%= i18n.__('purchasing.rating.weights') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><div class="row g-2"><div class="col-6"><label class="form-label small mb-1" for="w-time"><%= i18n.__('purchasing.rating.time') %></label><input class="form-control form-control-sm rounded-0" id="w-time" type="number" min="0" max="100" /></div><div class="col-6"><label class="form-label small mb-1" for="w-quality"><%= i18n.__('purchasing.rating.quality') %></label><input class="form-control form-control-sm rounded-0" id="w-quality" type="number" min="0" max="100" /></div><div class="col-6"><label class="form-label small mb-1" for="w-price"><%= i18n.__('purchasing.rating.price') %></label><input class="form-control form-control-sm rounded-0" id="w-price" type="number" min="0" max="100" /></div><div class="col-6"><label class="form-label small mb-1" for="w-complete"><%= i18n.__('purchasing.rating.complete') %></label><input class="form-control form-control-sm rounded-0" id="w-complete" type="number" min="0" max="100" /></div></div><div class="form-text"><%= i18n.__('purchasing.rating.weights_help') %></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button> <button type="submit" class="btn btn-primary rounded-0" id="s-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/purchase-lines'); %>
+		<script>
+			(() => {
+				"use strict";
+				const { esc, fmt, fill, post, safe } = gcPur;
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('purchasing.f.supplier') %>", field: "supplier", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('purchasing.rating.score') %>", field: "score", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.rating.orders') %>", field: "orders", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.rating.time') %>", field: "time", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.rating.quality') %>", field: "quality", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.rating.price') %>", field: "price", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.rating.complete') %>", field: "complete", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('purchasing.rating.late') %>", field: "late", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const KEYS = ["time", "quality", "price", "complete"];
+				let weights = {};
+				const cls = (v) => (v === null ? "text-muted" : v >= 90 ? "text-success" : v >= 70 ? "text-warning-emphasis" : "text-danger");
+				const cell = (v) => `<span class="font-monospace ${cls(v)}">${v === null ? "—" : esc(fmt(v))}</span>`;
+				async function load() {
+					const d = await post("rating/list/", { from: $("f-from").value, to: $("f-to").value });
+					$("f-from").value = d.from;
+					$("f-to").value = d.to;
+					weights = d.weights;
+					rowsTable.setData(
+						d.rows.map((r) => ({
+							supplier: esc(r.supplier),
+							score: `<b>${cell(r.score)}</b>`,
+							orders: r.orders,
+							time: cell(r.time),
+							quality: cell(r.quality),
+							price: cell(r.price),
+							complete: cell(r.complete),
+							late: r.late_orders ? esc(fill("<%= i18n.__('purchasing.rating.late_cell') %>", { n: r.late_orders, d: fmt(r.late_avg) })) : "—",
+						}))
+					);
+				}
+				$("filter").addEventListener("submit", safe((e) => (e.preventDefault(), load())));
+				if ($("b-settings")) $("b-settings").addEventListener("click", () => (KEYS.forEach((k) => ($("w-" + k).value = weights[k])), bootstrap.Modal.getOrCreateInstance($("m-settings")).show()));
+				$("s-form").addEventListener("submit", safe(async (e) => {
+					e.preventDefault();
+					await post("rating/settings/", { weights: Object.fromEntries(KEYS.map((k) => [k, Number($("w-" + k).value) || 0])) });
+					bootstrap.Modal.getOrCreateInstance($("m-settings")).hide();
+					await load();
+				}));
+				safe(load)();
+			})();
+		</script>
+	</body>
+</html>

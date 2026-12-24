@@ -1,0 +1,406 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('areports.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.rep th, .rep td { white-space: nowrap; }
+			.rep td.num { text-align: right; font-family: var(--bs-font-monospace); }
+			.rep tr.group td { font-weight: 600; }
+			.rep tr.total td { font-weight: 700; background: var(--bs-light); }
+			.rep a.acc { text-decoration: none; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('areports.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('areports.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0" id="csv-btn"><i class="fa-solid fa-file-csv me-1"></i>CSV</button>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!ledgers.length) { %><div class="alert alert-warning rounded-0"><%- i18n.__('journal.no_ledgers') %></div><% } %>
+				<form class="row g-2 align-items-end mb-3" id="filter">
+					<div class="col-sm-6 col-lg-3">
+						<label class="form-label small mb-1" for="f-ledger"><%= i18n.__('areports.f.ledger') %></label>
+						<select class="form-select form-select-sm rounded-0" id="f-ledger">
+							<% ledgers.forEach((l) => { const o = organizations.find((x) => x.id === l.id_organization); %><option value="<%= l.id %>"><%= (o ? o.name_short + ' · ' : '') + l.name %> (<%= l.currency %>)</option><% }) %>
+						</select>
+					</div>
+					<div class="col-6 col-sm-3 col-lg-2"><label class="form-label small mb-1" for="f-from"><%= i18n.__('areports.f.from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="f-from" /></div>
+					<div class="col-6 col-sm-3 col-lg-2"><label class="form-label small mb-1" for="f-to"><%= i18n.__('areports.f.to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="f-to" /></div>
+					<div class="col-6 col-sm-3 col-lg-1 d-none" data-for="card analysis dims"><label class="form-label small mb-1" for="f-account"><%= i18n.__('areports.f.account') %></label><input type="text" class="form-control form-control-sm rounded-0 font-monospace" id="f-account" maxlength="16" /></div>
+					<div class="col-6 col-sm-3 col-lg-2 d-none" data-for="dims"><label class="form-label small mb-1" for="f-slot"><%= i18n.__('areports.f.dimension') %></label><select class="form-select form-select-sm rounded-0" id="f-slot"></select></div>
+					<div class="col-6 col-sm-3 col-lg-1" data-for="tb"><label class="form-label small mb-1" for="f-level"><%= i18n.__('areports.f.level') %></label>
+						<select class="form-select form-select-sm rounded-0" id="f-level"><option value="0"><%= i18n.__('areports.all_levels') %></option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+					</div>
+					<div class="col-6 col-sm-3 col-lg-2 d-none" data-for="docs"><label class="form-label small mb-1" for="f-optype"><%= i18n.__('areports.f.op_type') %></label><select class="form-select form-select-sm rounded-0" id="f-optype"><option value=""><%= i18n.__('areports.all_types') %></option></select></div>
+					<div class="col-sm-6 col-lg-3 d-none" data-for="statement"><label class="form-label small mb-1" for="f-preset"><%= i18n.__('areports.f.preset') %></label><select class="form-select form-select-sm rounded-0" id="f-preset"></select></div>
+					<div class="col-6 col-sm-3 col-lg-2 d-none" data-for="statement"><label class="form-label small mb-1" for="f-group1"><%= i18n.__('areports.f.group1') %></label><select class="form-select form-select-sm rounded-0" id="f-group1"></select></div>
+					<div class="col-6 col-sm-3 col-lg-2 d-none" data-for="statement"><label class="form-label small mb-1" for="f-group2"><%= i18n.__('areports.f.group2') %></label><select class="form-select form-select-sm rounded-0" id="f-group2"></select></div>
+					<div class="col-6 col-sm-3 col-lg-2 d-none" data-for="statement registration ledger"><label class="form-label small mb-1" for="f-accounts"><%= i18n.__('areports.f.accounts') %></label><input type="text" class="form-control form-control-sm rounded-0 font-monospace" id="f-accounts" maxlength="255" placeholder="<%= i18n.__('areports.all_accounts') %>" /></div>
+					<div class="col-auto d-none" data-for="statement"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-currency" /><label class="form-check-label small" for="f-currency"><%= i18n.__('areports.f.currency') %></label></div></div>
+					<div class="col-12 d-none" data-for="card statement registration">
+						<div class="d-flex flex-wrap gap-2 align-items-center">
+							<span class="small"><%= i18n.__('areports.f.filters') %>:</span>
+							<span id="fl-list" class="d-flex flex-wrap gap-1"></span>
+							<select class="form-select form-select-sm rounded-0 w-auto" id="fl-type" aria-label="<%= i18n.__('areports.f.dimension') %>"></select>
+							<input type="text" class="form-control form-control-sm rounded-0" style="width: 16rem" id="fl-value" list="fl-options" autocomplete="off" aria-label="<%= i18n.__('areports.f.value') %>" placeholder="<%= i18n.__('areports.f.value') %>" />
+							<datalist id="fl-options"></datalist>
+						</div>
+					</div>
+					<div class="col-auto" data-for="tb dims statement"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-zero" /><label class="form-check-label small" for="f-zero"><%= i18n.__('areports.f.zero') %></label></div></div>
+					<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('areports.show') %></button></div>
+				</form>
+
+				<ul class="nav nav-tabs" role="tablist" id="tabs">
+					<% ['tb', 'card', 'analysis', 'dims', 'statement', 'registration', 'ledger', 'result', 'docs'].forEach((t, i) => { %>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0<% if (!i) { %> active<% } %>" data-tab="<%= t %>" type="button" role="tab"><%= i18n.__('areports.tab.' + t) %></button></li>
+					<% }) %>
+				</ul>
+				<div class="bg-white border border-top-0 p-2">
+					<div class="small text-muted mb-2" id="r-title"></div>
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('areports.title') %></span></div>
+						<div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0 rep" id="r-table"></table></div>
+					</div>
+					<div class="small text-warning mt-2 d-none" id="r-trunc"><%= i18n.__('areports.truncated') %></div>
+				</div>
+				<div class="form-text" id="r-help"><%= i18n.__('areports.help') %></div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const DIM_NAMES = <%- JSON.stringify(dimNames).replace(/</g, '\\u003c') %>;
+				const CAN_JOURNAL = <%- JSON.stringify(canJournal) %>;
+				const $ = (id) => document.getElementById(id);
+				const rTableGrid = gcGrid("r-table");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const dfmt = (d) => (d ? new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+				const fmt = (v) => {
+					if (v === null || v === undefined || v === "" || !Number(v)) return "";
+					const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+				};
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('areports.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const t0 = new Date().toISOString().slice(0, 10);
+				$("f-from").value = t0.slice(0, 8) + "01";
+				$("f-to").value = t0;
+				let TAB = "tb";
+				let DATA = null;
+				let CSV = [];
+				const base = () => ({ id_ledger: Number($("f-ledger").value), from: $("f-from").value, to: $("f-to").value });
+				function syncFilters() {
+					document.querySelectorAll("[data-for]").forEach((el) => el.classList.toggle("d-none", !el.dataset.for.split(" ").includes(TAB)));
+					document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === TAB));
+				}
+				const head6 = `<thead><tr><th rowspan="2"></th><th rowspan="2"></th><th colspan="2" class="text-center"><%= i18n.__('areports.opening') %></th><th colspan="2" class="text-center"><%= i18n.__('areports.turnover') %></th><th colspan="2" class="text-center"><%= i18n.__('areports.closing') %></th></tr>
+					<tr>${["<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>"].map((x) => `<th class="text-end">${esc(x)}</th>`).join("")}</tr></thead>`;
+				const nums = (r) => ["open_dt", "open_ct", "turn_dt", "turn_ct", "close_dt", "close_ct"].map((k) => `<td class="num">${esc(fmt(r[k]))}</td>`).join("");
+
+				/* ═══ Виміри: набори відомостей, фільтри ═══ */
+				let META = { presets: [], dims: [] };
+				let FILTERS = [];
+				const dimName = (c) => DIM_NAMES[c] || c;
+				async function loadMeta() {
+					if (!Number($("f-ledger").value)) return;
+					META = await post("/api/finance/reports/presets/", { id_ledger: Number($("f-ledger").value) });
+					const opts = META.dims.map((c) => `<option value="${esc(c)}">${esc(dimName(c))}</option>`).join("");
+					$("f-preset").innerHTML = META.presets.map((p, n) => `<option value="${n}">${esc(p.name || <%- JSON.stringify(i18n.__('areports.preset')) %>[p.code] || p.code)}</option>`).join("") + `<option value=""><%= i18n.__('areports.preset_own') %></option>`;
+					$("f-group1").innerHTML = $("f-group2").innerHTML = `<option value=""><%= i18n.__('areports.none') %></option>` + opts;
+					$("fl-type").innerHTML = opts;
+					FILTERS = [];
+					renderFilters();
+					applyPreset();
+				}
+				function applyPreset() {
+					const p = $("f-preset").value === "" ? null : META.presets[Number($("f-preset").value)];
+					if (!p) return;
+					$("f-group1").value = p.group[0] || "";
+					$("f-group2").value = p.group[1] || "";
+					$("f-accounts").value = p.accounts;
+					$("f-currency").checked = p.currency;
+				}
+				function renderFilters() {
+					$("fl-list").innerHTML = FILTERS.map((x, n) => `<span class="badge rounded-0 text-bg-light border">${esc(dimName(x.type))}: ${esc(x.name)} <button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-fl="${n}" aria-label="<%= i18n.__('areports.remove') %>"><i class="fa-solid fa-xmark"></i></button></span>`).join("");
+				}
+				const filters = () => FILTERS.map((x) => ({ type: x.type, id: x.id }));
+				let flTimer = null;
+				let flRows = [];
+				$("fl-value").addEventListener("input", () => {
+					const v = $("fl-value").value;
+					const hit = flRows.find((r) => `${r.name} (#${r.id})` === v);
+					if (hit) {
+						FILTERS = FILTERS.filter((x) => x.type !== $("fl-type").value).concat({ type: $("fl-type").value, id: hit.id, name: hit.name }).slice(-5);
+						$("fl-value").value = "";
+						$("fl-options").innerHTML = "";
+						flRows = [];
+						renderFilters();
+						return load().catch(fail);
+					}
+					clearTimeout(flTimer);
+					flTimer = setTimeout(async () => {
+						if (!$("fl-type").value) return;
+						try {
+							flRows = (await post("/api/finance/reports/dims/search/", { type: $("fl-type").value, q: v.trim() })).rows;
+							$("fl-options").innerHTML = flRows.map((r) => `<option value="${esc(`${r.name} (#${r.id})`)}"></option>`).join("");
+						} catch (err) {
+							fail(err);
+						}
+					}, 300);
+				});
+				$("fl-list").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-fl]");
+					if (!b) return;
+					FILTERS.splice(Number(b.dataset.fl), 1);
+					renderFilters();
+					load().catch(fail);
+				});
+				$("f-preset").addEventListener("change", () => (applyPreset(), load().catch(fail)));
+				for (const id of ["f-group1", "f-group2", "f-accounts"]) $(id).addEventListener("change", () => ($("f-preset").value = ""));
+
+				async function loadRegisters() {
+					const title = () => ($("r-title").textContent = `${DATA.ledger.name} · ${dfmt(DATA.from)} – ${dfmt(DATA.to)} · ${DATA.ledger.currency}`);
+					const jr = (id, number) => (CAN_JOURNAL ? `<a href="/finance/journal/?id=${id}">${esc(number)}</a>` : esc(number));
+					const accounts = $("f-accounts").value.trim();
+					if (TAB === "statement") {
+						DATA = await post("/api/finance/reports/statement/", { ...base(), group: [$("f-group1").value, $("f-group2").value].filter(Boolean), accounts, currency: $("f-currency").checked, zero: $("f-zero").checked, filters: filters() });
+						title();
+						const g = DATA.group;
+						const extra = (DATA.has_qty ? 1 : 0) + (DATA.currency ? 1 : 0);
+						const move = (q, unit) => (q ? `${esc(fmt(q.open) || "0")} + ${esc(fmt(q.dt) || "0")} − ${esc(fmt(q.ct) || "0")} = ${esc(fmt(q.close) || "0")}${unit ? " " + esc(unit) : ""}` : "");
+						rTableGrid.set(`<thead><tr>${g.map((c) => `<th rowspan="2">${esc(dimName(c))}</th>`).join("")}<th rowspan="2"><%= i18n.__('areports.f.account') %></th><th colspan="2" class="text-center"><%= i18n.__('areports.opening') %></th><th colspan="2" class="text-center"><%= i18n.__('areports.turnover') %></th><th colspan="2" class="text-center"><%= i18n.__('areports.closing') %></th>${DATA.has_qty ? `<th rowspan="2" class="text-end"><%= i18n.__('areports.f.qty') %></th>` : ""}${DATA.currency ? `<th rowspan="2" class="text-end"><%= i18n.__('areports.f.in_currency') %></th>` : ""}</tr><tr>${["<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>"].map((x) => `<th class="text-end">${esc(x)}</th>`).join("")}</tr></thead><tbody>` +
+							(DATA.rows.length
+								? DATA.rows
+										.map(
+											(r) => `<tr>${r.values.map((v) => `<td class="text-wrap">${v.id ? esc(v.name) : `<span class="text-muted"><%= i18n.__('areports.unassigned') %></span>`}</td>`).join("")}<td class="font-monospace" title="${esc(r.account_name)}"><a href="#" class="acc" data-card="${esc(r.account)}" data-dims="${esc(JSON.stringify(r.values.filter((v) => v.id)))}">${esc(r.account)}</a></td>${nums(r)}${DATA.has_qty ? `<td class="num small">${move(r.qty)}</td>` : ""}${DATA.currency ? `<td class="num small">${r.cur ? move(r.cur, r.cur.currency) : ""}</td>` : ""}</tr>`
+										)
+										.join("")
+								: `<tr><td colspan="${g.length + 7 + extra}" class="text-muted"><%= i18n.__('areports.empty') %></td></tr>`) +
+							`<tr class="total"><td colspan="${g.length + 1}"><%= i18n.__('areports.total') %></td>${nums(DATA.total)}${"<td></td>".repeat(extra)}</tr></tbody>`);
+						$("r-trunc").classList.toggle("d-none", !DATA.truncated);
+						CSV = [[...g.map(dimName), "<%= i18n.__('areports.f.account') %>", `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.f.qty') %>"}: ${"<%= i18n.__('areports.closing') %>"}`, "<%= i18n.__('areports.f.in_currency') %>"], ...DATA.rows.map((r) => [...r.values.map((v) => v.name || "<%= i18n.__('areports.unassigned') %>"), r.account, r.open_dt, r.open_ct, r.turn_dt, r.turn_ct, r.close_dt, r.close_ct, r.qty ? r.qty.close : "", r.cur ? `${r.cur.close} ${r.cur.currency}` : ""])];
+					} else if (TAB === "registration") {
+						DATA = await post("/api/finance/reports/registration/", { ...base(), accounts, filters: filters() });
+						title();
+						rTableGrid.set(`<thead><tr><th><%= i18n.__('areports.f.date') %></th><th><%= i18n.__('areports.f.number') %></th><th><%= i18n.__('areports.f.source') %></th><th><%= i18n.__('areports.f.description') %></th><th><%= i18n.__('areports.dt') %></th><th><%= i18n.__('areports.ct') %></th><th class="text-end"><%= i18n.__('areports.f.amount') %></th></tr></thead><tbody>` +
+							(DATA.rows.length
+								? DATA.rows
+										.map((r) => `<tr><td>${esc(dfmt(r.date))}</td><td class="small font-monospace">${jr(r.id_journal, r.number)}</td><td class="small font-monospace">${esc(r.source)}</td><td class="small text-wrap">${esc(r.description)}</td><td class="font-monospace" title="${esc(r.dt.name)}">${esc(r.dt.code)}</td><td class="font-monospace" title="${esc(r.ct.name)}">${esc(r.ct.code)}</td><td class="num">${esc(fmt(r.amount))}${r.currency ? `<div class="small text-muted">${esc(fmt(r.amount_cur))} ${esc(r.currency)}</div>` : ""}</td></tr>`)
+										.join("")
+								: `<tr><td colspan="7" class="text-muted"><%= i18n.__('areports.empty') %></td></tr>`) +
+							`<tr class="total"><td colspan="6"><%= i18n.__('areports.total') %> (${DATA.count})</td><td class="num">${esc(fmt(DATA.total))}</td></tr></tbody>`);
+						$("r-trunc").classList.toggle("d-none", !DATA.truncated);
+						CSV = [["<%= i18n.__('areports.f.date') %>", "<%= i18n.__('areports.f.number') %>", "<%= i18n.__('areports.f.source') %>", "<%= i18n.__('areports.f.description') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>", "<%= i18n.__('areports.f.amount') %>"], ...DATA.rows.map((r) => [r.date, r.number, r.source, r.description, r.dt.code, r.ct.code, r.amount])];
+					} else {
+						DATA = await post("/api/finance/reports/ledger/", { ...base(), accounts });
+						title();
+						const mf = (m) => new Date(m + "-01T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", month: "long", year: "numeric" });
+						const wide = Math.max(1, ...DATA.accounts.map((a) => a.corr.length));
+						rTableGrid.set(DATA.accounts.length
+							? DATA.accounts
+									.map(
+										(a) => `<tbody><tr class="group"><td colspan="${wide + 7}"><a href="#" class="acc" data-acc="${esc(a.code)}">${esc(a.code)}</a> ${esc(a.name)}</td></tr>
+								<tr><th><%= i18n.__('areports.f.month') %></th><th class="text-end"><%= i18n.__('areports.opening') %> <%= i18n.__('areports.dt') %></th><th class="text-end"><%= i18n.__('areports.opening') %> <%= i18n.__('areports.ct') %></th>${a.corr.map((c) => `<th class="text-end"><%= i18n.__('areports.corr_dt') %> ${esc(c)}</th>`).join("")}${"<th></th>".repeat(wide - a.corr.length)}<th class="text-end"><%= i18n.__('areports.turnover') %> <%= i18n.__('areports.dt') %></th><th class="text-end"><%= i18n.__('areports.turnover') %> <%= i18n.__('areports.ct') %></th><th class="text-end"><%= i18n.__('areports.closing') %> <%= i18n.__('areports.dt') %></th><th class="text-end"><%= i18n.__('areports.closing') %> <%= i18n.__('areports.ct') %></th></tr>
+								${a.months.map((m) => `<tr><td>${esc(mf(m.month))}</td><td class="num">${esc(fmt(m.open_dt))}</td><td class="num">${esc(fmt(m.open_ct))}</td>${m.by.map((v) => `<td class="num">${esc(fmt(v))}</td>`).join("")}${"<td></td>".repeat(wide - a.corr.length)}<td class="num">${esc(fmt(m.dt))}</td><td class="num">${esc(fmt(m.ct))}</td><td class="num">${esc(fmt(m.close_dt))}</td><td class="num">${esc(fmt(m.close_ct))}</td></tr>`).join("")}</tbody>`
+									)
+									.join("")
+							: `<tbody><tr><td class="text-muted"><%= i18n.__('areports.empty') %></td></tr></tbody>`);
+						CSV = [["<%= i18n.__('areports.f.account') %>", "<%= i18n.__('areports.f.name') %>", "<%= i18n.__('areports.f.month') %>", `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.ct') %>"}`, "<%= i18n.__('areports.corr_dt') %>", `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.ct') %>"}`], ...DATA.accounts.flatMap((a) => a.months.map((m) => [a.code, a.name, m.month, m.open_dt, m.open_ct, a.corr.map((c, n) => `${c}: ${m.by[n]}`).join(", "), m.dt, m.ct, m.close_dt, m.close_ct]))];
+					}
+				}
+
+				async function load() {
+					syncFilters();
+					$("r-trunc").classList.add("d-none");
+					if (!Number($("f-ledger").value)) return;
+					if (["statement", "registration", "ledger"].includes(TAB)) return loadRegisters();
+					if (TAB === "result") {
+						DATA = await post("/api/finance/reports/result/", base());
+						$("r-title").textContent = `${DATA.ledger.name} · ${dfmt(DATA.from)} – ${dfmt(DATA.to)} · ${DATA.ledger.currency}`;
+						const grp = (type, label, sum) =>
+							`<tr class="group"><td colspan="2">${esc(label)}</td><td class="num">${esc(fmt(sum) || "0")}</td></tr>` +
+							DATA.rows.filter((r) => r.type === type).map((r) => `<tr><td class="font-monospace"><a href="#" class="acc" data-acc="${esc(r.code)}">${esc(r.code)}</a></td><td>${esc(r.name)}</td><td class="num">${esc(fmt(r.amount))}</td></tr>`).join("");
+						rTableGrid.set(`<thead><tr><th><%= i18n.__('areports.f.account') %></th><th><%= i18n.__('areports.f.name') %></th><th class="text-end"><%= i18n.__('areports.f.amount') %></th></tr></thead><tbody>${grp("income", "<%= i18n.__('areports.income') %>", DATA.income)}${grp("expense", "<%= i18n.__('areports.expense') %>", DATA.expense)}<tr class="total"><td colspan="2"><%= i18n.__('areports.result') %></td><td class="num">${esc(fmt(DATA.result) || "0")}</td></tr></tbody>`);
+						CSV = [["<%= i18n.__('areports.f.account') %>", "<%= i18n.__('areports.f.name') %>", "<%= i18n.__('areports.f.amount') %>"], ...DATA.rows.map((r) => [r.code, r.name, r.type === "expense" ? "-" + r.amount : r.amount]), ["<%= i18n.__('areports.result') %>", "", DATA.result]];
+						return;
+					}
+					if (TAB === "docs") {
+						DATA = await post("/api/finance/reports/docs/", { ...base(), op_type: $("f-optype").value });
+						const cur = $("f-optype").value;
+						$("f-optype").innerHTML = `<option value=""><%= i18n.__('areports.all_types') %></option>` + DATA.op_types.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+						$("f-optype").value = DATA.op_types.includes(cur) ? cur : "";
+						$("r-title").textContent = `${DATA.ledger.name} · ${dfmt(DATA.from)} – ${dfmt(DATA.to)} · ${DATA.ledger.currency}`;
+						rTableGrid.set(`<thead><tr><th><%= i18n.__('areports.f.date') %></th><th><%= i18n.__('areports.f.op_type') %></th><th><%= i18n.__('areports.f.source') %></th><th><%= i18n.__('areports.f.description') %></th><th><%= i18n.__('areports.f.number') %></th><th class="text-end"><%= i18n.__('areports.f.entries') %></th><th class="text-end"><%= i18n.__('areports.f.amount') %></th></tr></thead><tbody>` +
+							(DATA.rows.length
+								? DATA.rows.map((r) => `<tr><td>${esc(dfmt(r.date))}</td><td class="small">${esc(r.op_type)}</td><td class="small font-monospace">${esc(r.source_type)}${r.source_id ? " #" + esc(r.source_id) : ""}</td><td class="small text-wrap">${esc(r.description)}</td><td class="small font-monospace">${CAN_JOURNAL ? `<a href="/finance/journal/?id=${r.id_journal}">${esc(r.numbers)}</a>` : esc(r.numbers)}</td><td class="num">${r.count}</td><td class="num">${esc(fmt(r.total))}</td></tr>`).join("")
+								: `<tr><td colspan="7" class="text-muted"><%= i18n.__('areports.empty') %></td></tr>`) +
+							`<tr class="total"><td colspan="6"><%= i18n.__('areports.total') %></td><td class="num">${esc(fmt(DATA.total))}</td></tr></tbody>`);
+						$("r-trunc").classList.toggle("d-none", !DATA.truncated);
+						CSV = [["<%= i18n.__('areports.f.date') %>", "<%= i18n.__('areports.f.op_type') %>", "<%= i18n.__('areports.f.source') %>", "<%= i18n.__('areports.f.description') %>", "<%= i18n.__('areports.f.number') %>", "<%= i18n.__('areports.f.entries') %>", "<%= i18n.__('areports.f.amount') %>"], ...DATA.rows.map((r) => [r.date, r.op_type, `${r.source_type} ${r.source_id}`, r.description, r.numbers, r.count, r.total])];
+						return;
+					}
+					if (TAB !== "tb" && !$("f-account").value.trim()) {
+						rTableGrid.set(`<tbody><tr><td class="text-muted"><%= i18n.__('areports.need_account') %></td></tr></tbody>`);
+						$("r-title").textContent = "";
+						return;
+					}
+					if (TAB === "tb") {
+						DATA = await post("/api/finance/reports/tb/", { ...base(), level: Number($("f-level").value) || 0, zero: $("f-zero").checked });
+						$("r-title").textContent = `${DATA.ledger.name} · ${dfmt(DATA.from)} – ${dfmt(DATA.to)} · ${DATA.ledger.currency}`;
+						rTableGrid.set(head6.replace("<th rowspan=\"2\"></th><th rowspan=\"2\"></th>", `<th rowspan="2"><%= i18n.__('areports.f.account') %></th><th rowspan="2"><%= i18n.__('areports.f.name') %></th>`) +
+							`<tbody>${
+								DATA.rows.length
+									? DATA.rows
+											.map((r) => `<tr class="${r.group ? "group" : ""}"><td class="font-monospace"><span class="d-inline-block" style="width:${r.depth * 1}rem"></span><a href="#" class="acc" data-acc="${esc(r.code)}">${esc(r.code)}</a></td><td>${esc(r.name)}</td>${nums(r)}</tr>`)
+											.join("")
+									: `<tr><td colspan="8" class="text-muted"><%= i18n.__('areports.empty') %></td></tr>`
+							}<tr class="total"><td colspan="2"><%= i18n.__('areports.total') %></td>${nums(DATA.total)}</tr></tbody>`);
+						CSV = [["<%= i18n.__('areports.f.account') %>", "<%= i18n.__('areports.f.name') %>", `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.ct') %>"}`], ...DATA.rows.map((r) => [r.code, r.name, r.open_dt, r.open_ct, r.turn_dt, r.turn_ct, r.close_dt, r.close_ct])];
+					} else if (TAB === "card") {
+						DATA = await post("/api/finance/reports/card/", { ...base(), account: $("f-account").value.trim(), filters: filters() });
+						$("r-title").textContent = `${DATA.account.code} ${DATA.account.name} · ${dfmt(DATA.from)} – ${dfmt(DATA.to)} · ${DATA.ledger.currency}`;
+						const bal = (b) => `<td class="num">${esc(fmt(b.dt))}</td><td class="num">${esc(fmt(b.ct))}</td>`;
+						rTableGrid.set(`<thead><tr><th><%= i18n.__('areports.f.date') %></th><th><%= i18n.__('areports.f.number') %></th><th><%= i18n.__('areports.f.description') %></th><th><%= i18n.__('areports.f.corr') %></th><th class="text-end"><%= i18n.__('areports.dt') %></th><th class="text-end"><%= i18n.__('areports.ct') %></th><th class="text-end"><%= i18n.__('areports.f.balance') %></th></tr></thead><tbody>
+							<tr class="total"><td colspan="4"><%= i18n.__('areports.opening') %></td>${bal(DATA.opening)}<td></td></tr>` +
+							DATA.rows
+								.map(
+									(r) => `<tr><td>${esc(dfmt(r.date))}</td><td class="font-monospace small">${CAN_JOURNAL ? `<a href="/finance/journal/?id=${r.id_journal}">${esc(r.number)}</a>` : esc(r.number)}</td>
+							<td class="small text-wrap">${esc(r.description)}</td><td class="font-monospace" title="${esc(r.corr_name)}">${esc(r.corr)}</td><td class="num">${esc(fmt(r.dt))}</td><td class="num">${esc(fmt(r.ct))}</td><td class="num">${esc(fmt(r.balance) || "0")}</td></tr>`
+								)
+								.join("") +
+							`<tr class="total"><td colspan="4"><%= i18n.__('areports.turnover') %></td>${bal(DATA.turnover)}<td></td></tr><tr class="total"><td colspan="4"><%= i18n.__('areports.closing') %></td>${bal(DATA.closing)}<td></td></tr></tbody>`);
+						$("r-trunc").classList.toggle("d-none", !DATA.truncated);
+						CSV = [["<%= i18n.__('areports.f.date') %>", "<%= i18n.__('areports.f.number') %>", "<%= i18n.__('areports.f.description') %>", "<%= i18n.__('areports.f.corr') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>", "<%= i18n.__('areports.f.balance') %>"], ...DATA.rows.map((r) => [r.date, r.number, r.description, r.corr, r.dt, r.ct, r.balance])];
+					} else if (TAB === "analysis") {
+						DATA = await post("/api/finance/reports/analysis/", { ...base(), account: $("f-account").value.trim() });
+						$("r-title").textContent = `${DATA.account.code} ${DATA.account.name} · ${dfmt(DATA.from)} – ${dfmt(DATA.to)} · ${DATA.ledger.currency}`;
+						const bal = (b) => `<td class="num">${esc(fmt(b.dt))}</td><td class="num">${esc(fmt(b.ct))}</td>`;
+						rTableGrid.set(`<thead><tr><th><%= i18n.__('areports.f.corr') %></th><th><%= i18n.__('areports.f.name') %></th><th class="text-end"><%= i18n.__('areports.dt') %></th><th class="text-end"><%= i18n.__('areports.ct') %></th></tr></thead><tbody>
+							<tr class="total"><td colspan="2"><%= i18n.__('areports.opening') %></td>${bal(DATA.opening)}</tr>` +
+							DATA.rows.map((r) => `<tr><td class="font-monospace"><a href="#" class="acc" data-acc="${esc(r.code)}">${esc(r.code)}</a></td><td>${esc(r.name)}</td><td class="num">${esc(fmt(r.dt))}</td><td class="num">${esc(fmt(r.ct))}</td></tr>`).join("") +
+							`<tr class="total"><td colspan="2"><%= i18n.__('areports.turnover') %></td>${bal(DATA.turnover)}</tr><tr class="total"><td colspan="2"><%= i18n.__('areports.closing') %></td>${bal(DATA.closing)}</tr></tbody>`);
+						CSV = [["<%= i18n.__('areports.f.corr') %>", "<%= i18n.__('areports.f.name') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>"], ...DATA.rows.map((r) => [r.code, r.name, r.dt, r.ct])];
+					} else {
+						DATA = await post("/api/finance/reports/dims/", { ...base(), account: $("f-account").value.trim(), slot: Number($("f-slot").value) || 0, zero: $("f-zero").checked });
+						const cur = $("f-slot").value;
+						$("f-slot").innerHTML = DATA.dims.map((d) => `<option value="${d.slot}">${esc(d.name || DIM_NAMES[d.code] || d.code)}</option>`).join("");
+						$("f-slot").value = cur && DATA.dims.some((d) => String(d.slot) === cur) ? cur : String(DATA.slot);
+						$("r-title").textContent = `${DATA.account.code} ${DATA.account.name} · ${DIM_NAMES[DATA.dim_code] || DATA.dim_code} · ${dfmt(DATA.from)} – ${dfmt(DATA.to)} · ${DATA.ledger.currency}`;
+						rTableGrid.set(head6.replace("<th rowspan=\"2\"></th><th rowspan=\"2\"></th>", `<th rowspan="2" colspan="2"><%= i18n.__('areports.f.value') %></th>`) +
+							`<tbody>${
+								DATA.rows.length
+									? DATA.rows.map((r) => `<tr><td colspan="2">${r.id ? `<a href="#" class="acc" data-dim="${r.id}">${esc(r.name)}</a>` : `<span class="text-muted"><%= i18n.__('areports.unassigned') %></span>`}</td>${nums(r)}</tr>`).join("")
+									: `<tr><td colspan="8" class="text-muted"><%= i18n.__('areports.empty') %></td></tr>`
+							}<tr class="total"><td colspan="2"><%= i18n.__('areports.total') %></td>${nums(DATA.total)}</tr></tbody>`);
+						CSV = [["<%= i18n.__('areports.f.value') %>", `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.opening') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.turnover') %>"} ${"<%= i18n.__('areports.ct') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.dt') %>"}`, `${"<%= i18n.__('areports.closing') %>"} ${"<%= i18n.__('areports.ct') %>"}`], ...DATA.rows.map((r) => [r.name || "<%= i18n.__('areports.unassigned') %>", r.open_dt, r.open_ct, r.turn_dt, r.turn_ct, r.close_dt, r.close_ct])];
+					}
+				}
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					load().catch(fail);
+				});
+				$("tabs").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-tab]");
+					if (!b) return;
+					TAB = b.dataset.tab;
+					load().catch(fail);
+				});
+				$("f-ledger").addEventListener("change", () => loadMeta().then(load).catch(fail));
+				$("f-slot").addEventListener("change", () => load().catch(fail));
+				$("f-optype").addEventListener("change", () => load().catch(fail));
+				// Розшифровка: рахунок → картка; значення виміру → картка з фільтром
+				$("r-table").addEventListener("click", async (e) => {
+					const a = e.target.closest("a.acc");
+					if (!a) return;
+					e.preventDefault();
+					if (a.dataset.card) {
+						// Рядок відомості → картка рахунку з фільтром за його вимірами
+						FILTERS = FILTERS.filter((x) => !JSON.parse(a.dataset.dims).some((v) => v.type === x.type)).concat(JSON.parse(a.dataset.dims));
+						renderFilters();
+						$("f-account").value = a.dataset.card;
+						TAB = "card";
+						load().catch(fail);
+					} else if (a.dataset.acc) {
+						$("f-account").value = a.dataset.acc;
+						TAB = "card";
+						load().catch(fail);
+					} else if (a.dataset.dim && DATA) {
+						try {
+							TAB = "card";
+							syncFilters();
+							const r = await post("/api/finance/reports/card/", { ...base(), account: DATA.account.code, slot: DATA.slot, dim: Number(a.dataset.dim) });
+							DATA = r;
+							$("f-account").value = r.account.code;
+							$("r-title").textContent = `${r.account.code} ${r.account.name} · ${a.textContent} · ${dfmt(r.from)} – ${dfmt(r.to)}`;
+							const bal = (b) => `<td class="num">${esc(fmt(b.dt))}</td><td class="num">${esc(fmt(b.ct))}</td>`;
+							rTableGrid.set(`<thead><tr><th><%= i18n.__('areports.f.date') %></th><th><%= i18n.__('areports.f.number') %></th><th><%= i18n.__('areports.f.description') %></th><th><%= i18n.__('areports.f.corr') %></th><th class="text-end"><%= i18n.__('areports.dt') %></th><th class="text-end"><%= i18n.__('areports.ct') %></th><th class="text-end"><%= i18n.__('areports.f.balance') %></th></tr></thead><tbody>
+								<tr class="total"><td colspan="4"><%= i18n.__('areports.opening') %></td>${bal(r.opening)}<td></td></tr>` +
+								r.rows.map((x) => `<tr><td>${esc(dfmt(x.date))}</td><td class="font-monospace small">${CAN_JOURNAL ? `<a href="/finance/journal/?id=${x.id_journal}">${esc(x.number)}</a>` : esc(x.number)}</td><td class="small text-wrap">${esc(x.description)}</td><td class="font-monospace">${esc(x.corr)}</td><td class="num">${esc(fmt(x.dt))}</td><td class="num">${esc(fmt(x.ct))}</td><td class="num">${esc(fmt(x.balance) || "0")}</td></tr>`).join("") +
+								`<tr class="total"><td colspan="4"><%= i18n.__('areports.closing') %></td>${bal(r.closing)}<td></td></tr></tbody>`);
+							CSV = [["<%= i18n.__('areports.f.date') %>", "<%= i18n.__('areports.f.number') %>", "<%= i18n.__('areports.f.description') %>", "<%= i18n.__('areports.f.corr') %>", "<%= i18n.__('areports.dt') %>", "<%= i18n.__('areports.ct') %>", "<%= i18n.__('areports.f.balance') %>"], ...r.rows.map((x) => [x.date, x.number, x.description, x.corr, x.dt, x.ct, x.balance])];
+						} catch (err) {
+							fail(err);
+						}
+					}
+				});
+				$("csv-btn").addEventListener("click", () => {
+					if (!CSV.length) return;
+					const q = (s) => `"${String(s == null ? "" : s).replace(/"/g, '""')}"`;
+					const blob = new Blob(["﻿" + CSV.map((r) => r.map(q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+					const a = document.createElement("a");
+					a.href = URL.createObjectURL(blob);
+					a.download = `${TAB}_${$("f-from").value}_${$("f-to").value}.csv`;
+					document.body.appendChild(a);
+					a.click();
+					setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 1000);
+				});
+				// Перехід із фонового звіту: ?ledger=&account=&from=&to= — одразу картка рахунку
+				const q = new URLSearchParams(location.search);
+				if (q.get("ledger") && [...$("f-ledger").options].some((o) => o.value === q.get("ledger"))) $("f-ledger").value = q.get("ledger");
+				for (const k of ["from", "to"]) if (/^\d{4}-\d{2}-\d{2}$/.test(q.get(k) || "")) $("f-" + k).value = q.get(k);
+				if (q.get("account")) {
+					$("f-account").value = q.get("account").slice(0, 16);
+					TAB = "card";
+				}
+				loadMeta().then(load).catch(fail);
+			})();
+		</script>
+	</body>
+</html>

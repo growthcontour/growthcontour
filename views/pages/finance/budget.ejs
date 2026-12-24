@@ -1,0 +1,413 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__(id ? 'budgets.one' : 'budgets.summary') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#t .tabulator-col, #t .tabulator-cell { white-space: nowrap; }
+			#t input { width: 6.5rem; text-align: right; }
+			#t input.q { width: 5rem; background: var(--bs-light); }
+			#t .tabulator-row.head .tabulator-cell, #t .tabulator-row.head .tabulator-cell:first-child { background: var(--bs-light); font-weight: 600; }
+			#t .tabulator-row.metric .tabulator-cell, #t .tabulator-row.metric .tabulator-cell:first-child { background: rgba(var(--bs-primary-rgb), 0.06); font-weight: 600; }
+			#t .tabulator-row.metric.pct .tabulator-cell { font-weight: 400; font-size: 0.8rem; }
+			#t .tabulator-cell:has(> .closed) { background: rgba(var(--bs-dark-rgb), 0.03); }
+			#t .tabulator-row.sub .tabulator-cell:first-child { padding-left: 1.25rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span id="h-title"><%= i18n.__(id ? 'budgets.one' : 'budgets.summary') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/budgets/"><%= i18n.__('budgets.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__(id ? 'budgets.one' : 'budgets.summary') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/budgets/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<% if (id) { %>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0 d-none" id="a-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('budgets.save') %></button>
+				<button type="button" class="btn btn-success rounded-0 d-none" id="a-approve"><i class="fa-solid fa-check me-1"></i><%= i18n.__('budgets.approve') %></button>
+				<button type="button" class="btn btn-primary rounded-0 d-none" id="a-version"><i class="fa-solid fa-code-branch me-1"></i><%= i18n.__('budgets.new_version') %></button>
+				<button type="button" class="btn btn-danger rounded-0 d-none" id="a-remove"><i class="fa-regular fa-trash-can me-1"></i><%= i18n.__('budgets.remove') %></button>
+			</div>
+		</div>
+		<% } %>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div id="approval"></div>
+				<% if (id) { %>
+				<div class="bg-white border p-3 mb-3">
+					<div class="d-flex flex-wrap gap-3 small mb-2" id="info"></div>
+					<div class="row g-2">
+						<div class="col-md-4"><label class="form-label small mb-1" for="b-name"><%= i18n.__('budgets.f.name') %></label><input class="form-control form-control-sm rounded-0" id="b-name" maxlength="191" disabled /></div>
+						<div class="col-md-3 d-none" id="w-opening"><label class="form-label small mb-1" for="b-opening"><%= i18n.__('budgets.f.opening') %></label><input class="form-control form-control-sm rounded-0 text-end" id="b-opening" inputmode="decimal" disabled /></div>
+						<div class="col-md-5"><label class="form-label small mb-1" for="b-note"><%= i18n.__('budgets.f.note') %></label><input class="form-control form-control-sm rounded-0" id="b-note" maxlength="1000" disabled /></div>
+					</div>
+				</div>
+				<% } %>
+				<form class="row g-2 align-items-end mb-3" id="filter">
+					<% if (!id) { %>
+					<div class="col-6 col-lg-2"><label class="form-label small mb-1" for="s-kind"><%= i18n.__('budgets.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="s-kind"><% kinds.forEach((k) => { %><option value="<%= k.key %>"><%= i18n.__('budgets.kind.' + k.key) %></option><% }) %></select></div>
+					<div class="col-6 col-lg-2 d-none" id="w-dim"><label class="form-label small mb-1" for="s-dim"><%= i18n.__('budgets.f.dim') %></label><select class="form-select form-select-sm rounded-0" id="s-dim"></select></div>
+					<div class="col-6 col-lg-1"><label class="form-label small mb-1" for="s-year"><%= i18n.__('budgets.f.year') %></label><input type="number" class="form-control form-control-sm rounded-0" id="s-year" min="2000" max="2100" value="<%= year %>" /></div>
+					<div class="col-6 col-lg-1"><label class="form-label small mb-1" for="s-currency"><%= i18n.__('budgets.f.currency') %></label><select class="form-select form-select-sm rounded-0" id="s-currency"><% currencies.forEach((c) => { %><option><%= c %></option><% }) %></select></div>
+					<div class="col-6 col-lg-2"><label class="form-label small mb-1" for="s-scenario"><%= i18n.__('budgets.f.scenario') %></label><select class="form-select form-select-sm rounded-0" id="s-scenario"><% scenarios.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('budgets.scenario.' + s) %></option><% }) %></select></div>
+					<% if (organizations.length > 1) { %><div class="col-12 col-lg-3"><label class="form-label small mb-1" for="s-orgs"><%= i18n.__('budgets.f.organizations') %></label><select class="form-select form-select-sm rounded-0" id="s-orgs" multiple size="3"><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select></div><% } %>
+					<% } %>
+					<div class="col-6 col-lg-2"><label class="form-label small mb-1" for="f-view"><%= i18n.__('budgets.f.view') %></label><select class="form-select form-select-sm rounded-0" id="f-view"><% ['plan', 'pf', 'expected'].concat(id ? ['compare'] : []).forEach((v) => { %><option value="<%= v %>"<% if (v === 'pf') { %> selected<% } %>><%= i18n.__('budgets.view.' + v) %></option><% }) %></select></div>
+					<% if (id) { %><div class="col-12 col-lg-4 d-none" id="w-compare"><label class="form-label small mb-1" for="f-compare"><%= i18n.__('budgets.f.compare') %></label><select class="form-select form-select-sm rounded-0" id="f-compare"></select></div><% } %>
+					<% if (organizations.length > 1) { %><div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-external" /><label class="form-check-label small" for="f-external"><%= i18n.__('budgets.external') %></label></div></div><% } %>
+				</form>
+				<div class="form-text mt-0 mb-2 d-none" id="edit-help"><%= i18n.__('budgets.edit_help') %></div>
+				<div class="alert alert-warning rounded-0 py-2 small d-none" id="warn"></div>
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__(id ? 'budgets.one' : 'budgets.summary') %></span></div>
+					<div class="table-responsive">
+						<table class="table table-sm align-middle mb-0" id="t"><thead id="t-head"></thead><tbody id="t-body"><tr><td class="text-muted"><%= i18n.__('budgets.loading') %></td></tr></tbody></table>
+					</div>
+				</div>
+				<div class="row g-2 mt-2 d-none" id="add-row">
+					<div class="col-sm-6 col-lg-4"><input class="form-control form-control-sm rounded-0" id="ar-q" list="ar-list" placeholder="<%= i18n.__('budgets.add_row_hint') %>" aria-label="<%= i18n.__('budgets.add_row') %>" autocomplete="off" /><datalist id="ar-list"></datalist></div>
+					<div class="col-auto"><button type="button" class="btn btn-sm btn-success rounded-0" id="ar-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('budgets.add_row') %></button></div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/approval'); %>
+		<script>
+			(function () {
+				"use strict";
+				const ID = <%- JSON.stringify(id) %>;
+				const PERM = <%- JSON.stringify(perm) %>;
+				const KINDS = <%- JSON.stringify(kinds) %>;
+				const $ = (id) => document.getElementById(id);
+				const tBodyGrid = gcGrid("t-body", { frozen: true });
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString(LANG, { month: "short", timeZone: "UTC" }));
+				const num = (v) => { const s = String(v == null ? "" : v).replace(/[\s\u00a0]/g, "").replace(",", "."); return s === "" ? 0 : Number(s); };
+				const sum = (a) => a.reduce((s, v) => s + Number(v || 0), 0);
+				async function post(url, body) {
+					const r = await fetch("/api/finance/budgets/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('budgets.e.server') %>");
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				let B = null, DATA = null, COMPARE = [], DIRTY = false, EXTRA = [], first = true;
+				const editing = () => !!B && B.status === "draft" && PERM.edit && !B.locked && $("f-view").value === "plan";
+				const fmt = (v, dp = 0) => (v === null || v === undefined ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 0, maximumFractionDigits: dp }));
+
+				/* ─── Клітинки ─── */
+				/** Дві суми в клітинці: верхня головна, нижня — для порівняння; good — більше краще */
+				function two(a, b, good, cls = "") {
+					const [x, y] = [Number(a), Number(b)];
+					if (!x && !y) return `<td class="text-end ${cls}"></td>`;
+					const pct = y ? Math.round((x / y) * 100) : null;
+					const bad = good ? x < y : x > y;
+					return `<td class="text-end ${cls}">${esc(fmt(x))}<div class="small ${y ? (bad ? "text-danger" : "text-success") : "text-muted"}">${esc(fmt(y))}${pct !== null && pct < 100000 ? ` · ${pct}%` : ""}</div></td>`;
+				}
+				const one = (v, cls = "") => `<td class="text-end ${cls}">${Number(v) ? esc(fmt(v)) : ""}</td>`;
+				const closed = (i) => (i < DATA.closed ? "closed" : "");
+				function cells(r, g, view) {
+					const count = g.mode === "count";
+					const [plan, fact, other] = count ? [r.plan_q, r.fact_q, r.other_q] : [r.plan, r.fact, r.other];
+					const n = Array.from({ length: 12 }, (_, i) => i);
+					if (view === "plan") return n.map((i) => one(plan[i])).join("") + one(count ? "" : sum(plan));
+					if (view === "expected") return n.map((i) => one(count ? "" : r.expected[i], closed(i))).join("") + (count ? "<td></td>" : two(sum(r.expected), sum(plan), g.good));
+					const b = view === "compare" ? other || Array(12).fill(0) : null;
+					// План-факт: факт, під ним план; порівняння: цей бюджет, під ним інший
+					return n.map((i) => (b ? two(plan[i], b[i], g.good) : i > DATA.closed ? two(0, plan[i], g.good, "text-muted") : two(fact[i], plan[i], g.good, closed(i)))).join("") + (count ? "<td></td>" : b ? two(sum(plan), sum(b), g.good) : two(sum(fact), sum(plan), g.good));
+				}
+				function inputs(r, g) {
+					const box = (kind, i, v) => `<input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0 d-inline-block ${kind}" data-c="${kind}" data-m="${i}" value="${Number(v) ? esc(String(v)) : ""}" ${kind === "q" ? `placeholder="<%= i18n.__('budgets.qty') %>" title="<%= i18n.__('budgets.qty') %>"` : ""} />`;
+					const clean = (v) => String(v).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+					return (
+						Array.from({ length: 12 }, (_, i) => `<td class="text-end">${g.mode !== "count" ? box("a", i, clean(r.plan[i])) : ""}${g.mode ? `<div class="mt-1">${box("q", i, clean(r.plan_q[i]))}</div>` : ""}</td>`).join("") +
+						`<td class="text-end">${g.mode !== "count" ? `<input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0 fw-bold d-inline-block" data-total title="<%= i18n.__('budgets.total_help') %>" value="${sum(r.plan) ? esc(clean(sum(r.plan).toFixed(DATA.dp))) : ""}" />` : ""}</td>`
+					);
+				}
+				function render() {
+					const view = $("f-view").value;
+					const edit = editing();
+					tBodyGrid.head(`<tr><th>${esc(DATA.currency)}</th>${months.map((m, i) => `<th class="text-end ${closed(i)}">${esc(m)}</th>`).join("")}<th class="text-end"><%= i18n.__('budgets.total') %></th></tr>`);
+					let h = "";
+					for (const g of DATA.groups) {
+						const rows = [...g.rows, ...EXTRA.filter((x) => x.section === g.section && !g.rows.some((r) => r.ref === x.ref))];
+						if (!g.single) h += `<tr class="head" data-head="${g.section}"><td>${esc(<%- JSON.stringify(i18n.__('budgets.section')) %>[g.section])}</td>${cells(g.total, g, edit ? "plan" : view)}</tr>`;
+						for (const r of rows) {
+							const empty = !sum(r.plan) && !sum(r.fact) && !(r.other && sum(r.other)) && !(g.mode && (sum(r.plan_q) || sum(r.fact_q)));
+							if (!edit && empty && !g.single) continue;
+							h += `<tr class="${g.single ? "head" : "sub"}" data-s="${g.section}" data-r="${esc(r.ref)}"><td title="${esc(r.name)}">${esc(r.name)}</td>${edit ? inputs(r, g) : cells(r, g, view)}</tr>`;
+						}
+					}
+					for (const m of DATA.metrics) {
+						const top = view === "plan" ? m.plan : view === "expected" ? m.expected : view === "compare" ? m.plan : m.fact;
+						const low = view === "plan" ? null : view === "compare" ? m.other : m.plan;
+						const cell = (a, b, future) => {
+							const f = (v) => (v === null || v === undefined ? "" : m.pct ? `${fmt(v, 1)}%` : fmt(v));
+							const show = future ? "" : f(a);
+							return `<td class="text-end ${!m.pct && Number(a) < 0 && !future ? "text-danger" : ""}">${esc(show)}${low ? `<div class="small text-muted fw-normal">${esc(f(b))}</div>` : ""}</td>`;
+						};
+						h += `<tr class="metric${m.pct ? " pct" : ""}" data-metric="${m.key}"><td>${esc(<%- JSON.stringify(i18n.__('budgets.metric')) %>[m.key])}</td>${top.v.map((v, i) => cell(v, low && low.v[i], view === "pf" && i > DATA.closed)).join("")}${cell(top.total, low && low.total, false)}</tr>`;
+					}
+					tBodyGrid.set(h || `<tr><td colspan="14" class="text-muted"><%= i18n.__('budgets.empty') %></td></tr>`);
+					$("edit-help").classList.toggle("d-none", !edit);
+					$("add-row").classList.toggle("d-none", !(edit && !["cashflow", "pl"].includes(DATA.kind) && DATA.dim !== "asset_kind"));
+					const w = [];
+					if (DATA.warn.no_rate) w.push(tpl("<%= i18n.__('budgets.warn_rate') %>", { n: DATA.warn.no_rate }));
+					if (DATA.warn.no_cost) w.push(tpl("<%= i18n.__('budgets.warn_cost') %>", { n: DATA.warn.no_cost }));
+					if (DATA.gap.length) w.push(tpl("<%= i18n.__('budgets.warn_gap') %>", { months: DATA.gap.map((x) => months[x - 1]).join(", ") }));
+					if (DATA.missing && DATA.missing.length) w.push(`${"<%= i18n.__('budgets.missing') %>"} ${DATA.missing.join(", ")}`);
+					$("warn").innerHTML = w.map(esc).join("<br>");
+					$("warn").classList.toggle("d-none", !w.length);
+				}
+
+				/* ─── Введення: підсумки рядка, вставка з Excel ─── */
+				const rowInputs = (tr, kind) => [...tr.querySelectorAll(`[data-c="${kind}"]`)];
+				const show = (v) => (v ? String(Number(v.toFixed(DATA.dp))) : "");
+				function recalc(tr) {
+					const t = tr.querySelector("[data-total]");
+					const vals = rowInputs(tr, "a").map((x) => num(x.value));
+					if (t && document.activeElement !== t) t.value = vals.some(Number.isNaN) ? "" : show(sum(vals));
+					const head = $("t-body").querySelector(`.tabulator-row[data-head="${tr.dataset.s}"]`);
+					if (!head) return;
+					const g = DATA.groups.find((x) => x.section === tr.dataset.s);
+					const kind = g.mode === "count" ? "q" : "a";
+					const tot = Array(12).fill(0);
+					$("t-body").querySelectorAll(`.tabulator-row[data-s="${tr.dataset.s}"]`).forEach((x) => rowInputs(x, kind).forEach((c, i) => (tot[i] += num(c.value) || 0)));
+					[...head.querySelectorAll(".tabulator-cell")].slice(1).forEach((td, i) => (td.textContent = i < 12 ? (tot[i] ? fmt(tot[i]) : "") : g.mode === "count" ? "" : fmt(sum(tot))));
+				}
+				function changed(tr) {
+					DIRTY = true;
+					recalc(tr);
+				}
+				$("t-body").addEventListener("input", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-s]");
+					if (!tr) return;
+					e.target.classList.toggle("is-invalid", !(num(e.target.value) >= 0));
+					if (e.target.dataset.c) changed(tr);
+				});
+				// Річна сума розподіляється за місяцями: пропорційно вже введеним, а якщо їх немає — порівну; копійки — в останній місяць
+				$("t-body").addEventListener("change", (e) => {
+					if (e.target.dataset.total === undefined) return;
+					const tr = e.target.closest(".tabulator-row");
+					const total = num(e.target.value);
+					if (!(total >= 0)) return;
+					const box = rowInputs(tr, "a");
+					const cur = box.map((x) => num(x.value) || 0);
+					const s = sum(cur);
+					const k = 10 ** DATA.dp;
+					const parts = cur.map((v) => Math.round((s ? (total * v) / s : total / 12) * k) / k);
+					const last = s ? cur.reduce((a, v, i) => (v ? i : a), 11) : 11;
+					parts[last] = Math.round((parts[last] + total - sum(parts)) * k) / k;
+					box.forEach((x, i) => (x.value = parts[i] ? show(parts[i]) : ""));
+					changed(tr);
+				});
+				$("t-body").addEventListener("paste", (e) => {
+					const kind = e.target.dataset.c;
+					const text = (e.clipboardData || window.clipboardData).getData("text");
+					if (!kind || !/[\t\n]/.test(text.trim())) return;
+					e.preventDefault();
+					const trs = [...$("t-body").querySelectorAll(".tabulator-row[data-s]")].filter((x) => rowInputs(x, kind).length);
+					const [r0, c0] = [trs.indexOf(e.target.closest(".tabulator-row")), Number(e.target.dataset.m)];
+					text.replace(/\r/g, "").replace(/\n$/, "").split("\n").forEach((line, r) => {
+						const tr = trs[r0 + r];
+						if (!tr) return;
+						line.split("\t").forEach((v, c) => {
+							const x = rowInputs(tr, kind)[c0 + c];
+							if (!x) return;
+							const n = num(v);
+							x.value = Number.isNaN(n) ? v.trim() : n ? String(n) : "";
+							x.classList.toggle("is-invalid", !(n >= 0));
+						});
+						changed(tr);
+					});
+				});
+				// Enter і стрілки — перехід між рядками того самого місяця
+				$("t-body").addEventListener("keydown", (e) => {
+					if (!["Enter", "ArrowDown", "ArrowUp"].includes(e.key) || !e.target.dataset.c) return;
+					const list = [...$("t-body").querySelectorAll(`[data-c="${e.target.dataset.c}"][data-m="${e.target.dataset.m}"]`)];
+					const next = list[list.indexOf(e.target) + (e.key === "ArrowUp" ? -1 : 1)];
+					e.preventDefault();
+					if (next) (next.focus(), next.select());
+				});
+				const collect = () => [...$("t-body").querySelectorAll(".tabulator-row[data-s]")].map((tr) => {
+					const a = rowInputs(tr, "a").map((x) => x.value.trim());
+					const q = rowInputs(tr, "q").map((x) => x.value.trim());
+					return { section: tr.dataset.s, ref: tr.dataset.r, a: a.length ? a : Array(12).fill(null), q: q.length ? q : Array(12).fill(null) };
+				}).filter((l) => l.a.concat(l.q).some((v) => v));
+
+				/* ─── Завантаження ─── */
+				async function leave() {
+					return !DIRTY || (await gcDialog.confirm("<%= i18n.__('budgets.unsaved') %>"));
+				}
+				async function load() {
+					DIRTY = false;
+					const view = $("f-view").value;
+					const external = $("f-external") ? $("f-external").checked : false;
+					if (!ID) {
+						const orgs = $("s-orgs") ? [...$("s-orgs").selectedOptions].map((o) => Number(o.value)) : [];
+						const d = await post("summary/", { kind: $("s-kind").value, dim: $("s-dim").value || null, year: Number($("s-year").value) || 0, currency: $("s-currency").value, scenario: $("s-scenario").value, organizations: orgs.length ? orgs : null, external });
+						DATA = { ...d.table, missing: d.missing };
+						return render();
+					}
+					const d = await post("get/", { id: ID, compare: view === "compare" ? Number($("f-compare").value) || null : null, external });
+					B = d.budget;
+					DATA = d.table;
+					COMPARE = d.compare;
+					// Чернетку відкривають, щоб заповнити; затверджений — щоб побачити виконання
+					if (first && B.status === "draft") $("f-view").value = "plan";
+					first = false;
+					head();
+					render();
+				}
+				function head() {
+					const COLOR = { draft: "warning", approved: "success", archived: "secondary" };
+					const item = (k, v) => (v ? `<div><span class="text-muted">${esc(k)}:</span> ${esc(v)}</div>` : "");
+					$("h-title").textContent = B.name;
+					$("info").innerHTML = `<div><span class="badge rounded-0 text-bg-${COLOR[B.status]}">${esc(<%- JSON.stringify(i18n.__('budgets.status')) %>[B.status])}</span></div>` + item("<%= i18n.__('budgets.f.kind') %>", <%- JSON.stringify(i18n.__('budgets.kind')) %>[B.kind] + (B.dim ? ` · ${<%- JSON.stringify(i18n.__('budgets.dim')) %>[B.dim]}` : "")) + item("<%= i18n.__('budgets.f.organization') %>", B.organization) + item("<%= i18n.__('budgets.f.department') %>", B.department) + item("<%= i18n.__('budgets.f.project') %>", B.project) + item("<%= i18n.__('budgets.f.year') %>", B.year) + item("<%= i18n.__('budgets.f.scenario') %>", <%- JSON.stringify(i18n.__('budgets.scenario')) %>[B.scenario]) + item("<%= i18n.__('budgets.f.version') %>", B.version_no) + item("<%= i18n.__('budgets.f.author') %>", B.author) + item("<%= i18n.__('budgets.f.approver') %>", B.approver);
+					$("b-name").value = B.name;
+					$("b-note").value = B.note;
+					$("w-opening").classList.toggle("d-none", B.kind !== "cashflow");
+					$("b-opening").value = B.opening === null ? "" : B.opening;
+					$("b-opening").placeholder = `${"<%= i18n.__('budgets.opening_auto') %>"}: ${DATA.opening_fact}`;
+					const draft = B.status === "draft" && PERM.edit;
+					["b-name", "b-note", "b-opening"].forEach((x) => ($(x).disabled = !draft || B.locked));
+					$("a-save").classList.toggle("d-none", !draft || !!B.locked);
+					$("a-approve").classList.toggle("d-none", !draft || !!B.locked);
+					$("a-version").classList.toggle("d-none", B.status === "draft" || !PERM.add);
+					$("a-remove").classList.toggle("d-none", B.status === "approved" || !PERM.delete || !!B.locked);
+					$("w-compare").classList.toggle("d-none", $("f-view").value !== "compare");
+					const cur = $("f-compare").value;
+					$("f-compare").innerHTML = `<option value=""><%= i18n.__('budgets.choose') %></option>` + COMPARE.map((c) => `<option value="${c.id}"${String(c.id) === cur ? " selected" : ""}>${esc([c.name, c.year, <%- JSON.stringify(i18n.__('budgets.scenario')) %>[c.scenario], "v" + c.version_no, <%- JSON.stringify(i18n.__('budgets.status')) %>[c.status]].join(" · "))}</option>`).join("");
+				}
+				/** Документ на погодженні не змінюють: поля закриваються */
+				async function approval() {
+					if (!ID) return;
+					await gcApproval.show($("approval"), "budget", ID, refresh);
+					const s = await gcApproval.post("/api/approvals/state/", { doc_type: "budget", id: ID }).catch(() => null);
+					B.locked = !!(s && s.approval && s.approval.status === "pending");
+					B.routed = !!(s && s.required);
+					head();
+					// Є маршрут — затверджує він; після погодження кнопка з'являється знову
+					$("a-approve").classList.toggle("d-none", B.status !== "draft" || !PERM.edit || B.locked || (B.routed && !(s && s.approved)));
+					render();
+				}
+				async function refresh() {
+					await load();
+					await approval();
+				}
+				async function save() {
+					if ($("t-body").querySelector(".is-invalid")) throw new Error("<%= i18n.__('budgets.e.amount') %>");
+					const r = await post("save/", { id: ID, version: B.version, name: $("b-name").value.trim(), note: $("b-note").value.trim() || null, opening: $("b-opening").value.trim() || null, lines: editing() ? collect() : [...DATA.groups].flatMap((g) => g.rows.filter((x) => x.planned).map((x) => ({ section: g.section, ref: x.ref, a: x.plan, q: x.plan_q || Array(12).fill(null) }))) });
+					B.version = r.version;
+					EXTRA = [];
+					await refresh();
+				}
+				const guard = (fn) => async (e) => {
+					const b = e.currentTarget;
+					b.disabled = true;
+					try {
+						await fn();
+					} catch (err) {
+						fail(err);
+					} finally {
+						b.disabled = false;
+					}
+				};
+				if (ID) {
+					$("a-save").addEventListener("click", guard(async () => (await save(), gcDialog.success("<%= i18n.__('budgets.saved') %>"))));
+					$("a-approve").addEventListener("click", guard(async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('budgets.q_approve') %>"))) return;
+						if (DIRTY) await save();
+						await post("approve/", { id: ID });
+						$("f-view").value = "pf";
+						await refresh();
+					}));
+					$("a-version").addEventListener("click", guard(async () => (location.href = `/finance/budgets/${(await post("version/", { id: ID })).id}/`)));
+					$("a-remove").addEventListener("click", guard(async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('budgets.q_remove') %>"))) return;
+						await post("remove/", { id: ID });
+						DIRTY = false;
+						location.href = "/finance/budgets/";
+					}));
+					["b-name", "b-note", "b-opening"].forEach((x) => $(x).addEventListener("input", () => (DIRTY = true)));
+					$("f-compare").addEventListener("change", () => load().catch(fail));
+
+					/* Новий рядок: пошук у довіднику */
+					let found = [], timer = null;
+					const search = async () => {
+						found = (await post("refs/", { kind: B.kind, dim: B.dim || null, q: $("ar-q").value.trim() || null })).rows;
+						$("ar-list").innerHTML = found.map((r) => `<option value="${esc(r.name)}"></option>`).join("");
+					};
+					$("ar-q").addEventListener("focus", () => search().catch(fail));
+					$("ar-q").addEventListener("input", () => (clearTimeout(timer), (timer = setTimeout(() => search().catch(fail), 250))));
+					$("ar-add").addEventListener("click", guard(async () => {
+						const name = $("ar-q").value.trim();
+						if (!found.some((r) => r.name === name)) await search();
+						const hit = found.find((r) => r.name === name);
+						if (!hit) throw new Error("<%= i18n.__('budgets.e.not_in_list') %>");
+						const lines = collect();
+						const zero = Array(12).fill(0);
+						for (const g of DATA.groups) {
+							if (!g.rows.some((r) => r.ref === hit.ref) && !EXTRA.some((r) => r.section === g.section && r.ref === hit.ref)) EXTRA.push({ section: g.section, ref: hit.ref, name: hit.name, plan: zero, fact: zero, other: null, expected: zero, plan_q: zero, fact_q: zero });
+							// Введене до додавання рядка не губиться
+							for (const r of [...g.rows, ...EXTRA.filter((x) => x.section === g.section)]) {
+								const l = lines.find((x) => x.section === g.section && x.ref === r.ref);
+								r.plan = l && g.mode !== "count" ? l.a.map((v) => String(num(v) || 0)) : zero;
+								if (g.mode) r.plan_q = l ? l.q.map((v) => num(v) || 0) : zero;
+							}
+						}
+						render();
+						$("t-body").querySelectorAll(".tabulator-row[data-s]").forEach(recalc);
+						DIRTY = true;
+						$("ar-q").value = "";
+					}));
+				} else {
+					const dims = () => {
+						const k = KINDS.find((x) => x.key === $("s-kind").value);
+						$("w-dim").classList.toggle("d-none", !k || !k.dims.length);
+						$("s-dim").innerHTML = k ? k.dims.map((d) => `<option value="${d}">${esc(<%- JSON.stringify(i18n.__('budgets.dim')) %>[d])}</option>`).join("") : "";
+					};
+					$("s-kind").addEventListener("change", dims);
+					dims();
+					["s-kind", "s-dim", "s-year", "s-currency", "s-scenario", "s-orgs"].forEach((x) => $(x) && $(x).addEventListener("change", () => load().catch(fail)));
+				}
+				let view = $("f-view").value;
+				$("f-view").addEventListener("change", async () => {
+					if (!(await leave())) return void ($("f-view").value = view);
+					EXTRA = [];
+					view = $("f-view").value;
+					load().catch(fail);
+				});
+				if ($("f-external")) $("f-external").addEventListener("change", async () => (await leave()) && load().catch(fail));
+				$("filter").addEventListener("submit", (e) => e.preventDefault());
+				window.addEventListener("beforeunload", (e) => DIRTY && e.preventDefault());
+				(ID ? refresh() : KINDS.length ? load() : Promise.resolve()).then(() => (view = $("f-view").value)).catch(fail);
+			})();
+		</script>
+	</body>
+</html>

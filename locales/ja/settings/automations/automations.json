@@ -1,0 +1,685 @@
+{
+	"automations": {
+		"title": "オートメーション",
+		"help": "「いつ → もし → 実行」のフロー：トリガーでオートメーションが開始し、条件で「はい」または「いいえ」の分岐に進み、一時停止で次のステップを遅らせ、アクションは順に実行されます。各実行はログに記録されます。",
+		"breadcrumb": {
+			"home": "ホーム",
+			"current": "オートメーション"
+		},
+		"list": "オートメーション",
+		"add": "追加",
+		"all_entities": "すべてのセクション",
+		"name": "オートメーション名",
+		"entity_label": "セクション",
+		"active": "有効",
+		"save": "保存",
+		"saved": "保存しました",
+		"delete": "オートメーションを削除",
+		"delete_text": "オートメーションとそのログが削除されます。遅延中の実行は停止します。",
+		"cancel": "キャンセル",
+		"confirm": "はい",
+		"entity_change": "セクションを変更しますか？",
+		"entity_change_text": "フローにはこのセクションのステップが含まれています。変更すると最初からやり直しになります。",
+		"canvas_hint": "キャンバス上のボタンでステップを追加し、出力から入力へ矢印でつなぎます。条件には 2 つの出力があります：緑 — はい、赤 — いいえ。ステップや矢印を削除するには選択して Delete を押します。",
+		"vars": "テキスト用の変数（クリックでコピー）：",
+		"copied": "コピーしました",
+		"runs": "実行ログ",
+		"runs_empty": "実行はまだありません",
+		"runs_count": "実行数：",
+		"waiting_count": "待機中：",
+		"empty": "オートメーションはまだありません",
+		"event": "イベント",
+		"any": "任意",
+		"yes": "はい",
+		"no": "いいえ",
+		"stop": "停止",
+		"entity": {
+			"orders": "注文",
+			"leads": "リード",
+			"conversations": "会話",
+			"carts": "カート",
+			"clients": "顧客",
+			"deals": "商談",
+			"tasks": "タスク",
+			"money": "資金の動き",
+			"accounts": "口座と現金",
+			"stock": "商品在庫",
+			"stock_documents": "在庫文書",
+			"settlements": "取引先残高",
+			"tax_calendar": "税務カレンダー",
+			"journal": "仕訳帳",
+			"approvals": "承認",
+			"payment_orders": "支払指図",
+			"purchase_requisitions": "購買依頼",
+			"purchase_bills": "仕入先請求書",
+			"contracts": "契約",
+			"budgets": "予算"
+		},
+		"ev": {
+			"orders": {
+				"new": "新規注文",
+				"status": "ステータスが変更された",
+				"paid": "支払済み",
+				"ttn": "配送ラベル作成済み",
+				"delivered": "配達済み",
+				"returned": "返品",
+				"idle": "N 日間変更なし",
+				"repeat": "リピート販売：N 日間新しい購入なし",
+				"nps_detractor": "NPS スコアが低い（0–6）"
+			},
+			"leads": {
+				"created": "新規リード",
+				"stage_enter": "リードがステージに到達",
+				"status_change": "ステータスが変更された",
+				"idle": "N 日間変更なし"
+			},
+			"conversations": {
+				"created": "新しい会話",
+				"message_in": "受信メッセージ",
+				"assigned": "会話が割り当てられた",
+				"status": "ステータスが変更された",
+				"idle": "N 分間応答なし",
+				"rated": "顧客が会話を評価した"
+			},
+			"carts": {
+				"idle": "N 時間アクティビティなし",
+				"recovered": "カートが回復した"
+			},
+			"clients": {
+				"created": "新規顧客",
+				"idle": "N 日間アクティビティなし"
+			},
+			"deals": {
+				"created": "新しい商談",
+				"stage_change": "商談がステージへ移動",
+				"won": "商談成立",
+				"lost": "商談失注",
+				"idle": "N 日間変更なし",
+				"document_viewed": "顧客が案件の書類を開いた",
+				"document_signed": "顧客が案件の書類に署名した",
+				"document_declined": "顧客が案件の書類を拒否した"
+			},
+			"tasks": {
+				"created": "新しいタスク",
+				"assigned": "担当者が設定された",
+				"status_change": "列が変更された",
+				"done": "タスク完了",
+				"overdue": "タスク期限切れ"
+			},
+			"acc": {
+				"received": "入金が記帳された",
+				"paid": "出金が記帳された",
+				"voided": "取引が取り消された",
+				"below": "残高が金額を下回った",
+				"above": "残高が金額を上回った",
+				"due_soon": "期限が近づいている",
+				"overdue": "期限を過ぎた",
+				"low": "在庫が発注点に達した",
+				"out": "商品が在庫切れになった",
+				"status": "状態が変わった",
+				"posted": "仕訳が転記された",
+				"reversed": "仕訳が取り消された",
+				"submitted": "承認に提出された",
+				"approved": "承認された",
+				"rejected": "却下された",
+				"step_overdue": "決定の期限を過ぎた",
+				"created": "作成された"
+			}
+		},
+		"f": {
+			"orders": {
+				"status": "ステータス",
+				"integration": "サイト",
+				"manager": "担当者",
+				"total": "金額",
+				"currency": "通貨（コード）",
+				"payment": "支払方法",
+				"delivery": "配送方法",
+				"source_channel": "チャネル",
+				"is_paid": "支払済み",
+				"has_manager": "担当者あり",
+				"first_order": "顧客の初回注文",
+				"risk": "顧客リスク"
+			},
+			"leads": {
+				"stage": "ステージ",
+				"status": "ステータス",
+				"pipeline": "パイプライン",
+				"source": "流入元",
+				"capture": "取得方法",
+				"manager": "担当者",
+				"has_manager": "担当者あり",
+				"priority": "優先度",
+				"temperature": "温度感",
+				"qualification": "クオリフィケーション",
+				"value": "金額",
+				"phone": "電話",
+				"email": "メール",
+				"score": "スコアリングポイント",
+				"has_response": "返信済み",
+				"has_email": "メールあり"
+			},
+			"common": {
+				"weekday": "曜日",
+				"time": "時間帯"
+			},
+			"conversations": {
+				"channel": "チャネル",
+				"channel_type": "チャネルタイプ",
+				"status": "ステータス",
+				"manager": "担当者",
+				"has_manager": "担当者あり",
+				"answered": "担当者が返信済み",
+				"messages_count": "メッセージ数",
+				"priority": "優先度",
+				"last_text": "最後のメッセージのテキスト",
+				"contact_name": "連絡先の名前",
+				"contact_phone": "連絡先の電話",
+				"contact_email": "連絡先のメール",
+				"has_client": "顧客に紐付け済み",
+				"rating": "顧客の評価（1–5）",
+				"sla_breached": "SLA 違反"
+			},
+			"carts": {
+				"status": "ステータス",
+				"integration": "サイト",
+				"total": "金額",
+				"items_count": "商品数",
+				"currency": "通貨（コード）",
+				"has_phone": "電話あり",
+				"has_email": "メールあり",
+				"has_client": "既知の顧客",
+				"utm_source": "UTM source",
+				"utm_campaign": "UTM campaign"
+			},
+			"clients": {
+				"kind": "タイプ",
+				"status": "ステータス",
+				"lifecycle": "ステージ",
+				"manager": "担当者",
+				"has_manager": "担当者あり",
+				"source": "流入元（コード）",
+				"country": "国（コード）",
+				"score": "ポイント",
+				"orders_count": "注文数",
+				"orders_total": "注文合計（基本通貨）"
+			},
+			"deals": {
+				"stage": "ステージ",
+				"pipeline": "パイプライン",
+				"deal_type": "商談タイプ",
+				"source": "流入元",
+				"manager": "担当者",
+				"has_manager": "担当者あり",
+				"has_client": "顧客に紐付け",
+				"amount": "金額",
+				"probability": "確度（%）",
+				"currency": "通貨",
+				"title": "タイトル",
+				"days_in_stage": "ステージ滞在日数"
+			},
+			"tasks": {
+				"project": "プロジェクト",
+				"type": "種類",
+				"priority": "優先度",
+				"kind": "列の種類",
+				"assignee": "担当者",
+				"has_assignee": "担当者あり",
+				"department": "部署",
+				"estimate": "見積（時間）",
+				"story_points": "ストーリーポイント",
+				"overdue": "期限切れ",
+				"title": "タイトル",
+				"tags": "タグ"
+			},
+			"acc": {
+				"organization": "組織",
+				"account": "口座または現金",
+				"account_type": "口座の種類",
+				"cashflow_item": "資金項目",
+				"has_item": "項目が指定済み",
+				"amount_base": "基準通貨の金額",
+				"currency": "通貨（コード）",
+				"party": "取引先",
+				"has_party": "取引先が指定済み",
+				"has_contract": "契約あり",
+				"description": "説明",
+				"balance": "残高",
+				"side": "債務の方向",
+				"days_overdue": "超過日数",
+				"party_balance": "取引先の債務総額、基準通貨",
+				"doc_kind": "文書の種類",
+				"has_email": "メールあり",
+				"warehouse": "倉庫",
+				"available": "利用可能",
+				"on_hand": "実在庫",
+				"incoming": "入荷予定",
+				"reorder_point": "発注点",
+				"category": "カテゴリ",
+				"brand": "ブランド",
+				"sku": "品番",
+				"title": "名称",
+				"obligation_kind": "義務の種類",
+				"status": "状態",
+				"amount_left": "未納額",
+				"days_left": "期限までの日数",
+				"has_responsible": "担当者あり",
+				"source": "仕訳の元",
+				"backdated_days": "仕訳日と転記日の差（日）",
+				"is_manual": "手動仕訳",
+				"doc_type": "文書タイプ",
+				"route": "承認ルート",
+				"has_order": "発注書あり"
+			}
+		},
+		"n": {
+			"trigger": "いつ",
+			"if": "もし",
+			"wait": "一時停止",
+			"a_notify": "通知",
+			"a_task": "タスク",
+			"a_webhook": "Webhook",
+			"orders_status": "ステータスを変更",
+			"orders_manager": "担当者を割り当て",
+			"orders_message": "顧客へのメッセージ",
+			"orders_note": "注文のメモ",
+			"leads_task": "リードのタスク",
+			"leads_manager": "担当者",
+			"leads_stage": "ステージを変更",
+			"leads_status": "ステータスを変更",
+			"leads_priority": "優先度",
+			"leads_temperature": "温度感",
+			"leads_qualification": "クオリフィケーション",
+			"leads_source": "流入元",
+			"leads_tag_add": "タグを追加",
+			"leads_tag_remove": "タグを削除",
+			"leads_comment": "履歴にコメント",
+			"cc_assign": "会話を割り当て",
+			"cc_status": "会話のステータス",
+			"cc_reply": "顧客に返信",
+			"cc_priority": "会話の優先度",
+			"clients_manager": "顧客の担当者",
+			"clients_lifecycle": "顧客のステージ",
+			"clients_status": "顧客のステータス",
+			"orders_document": "書類を発行",
+			"deals_task": "商談タスク",
+			"deals_manager": "担当者",
+			"deals_stage": "ステージ変更",
+			"deals_probability": "確度",
+			"deals_note": "履歴にメモ",
+			"deals_project": "プロジェクト作成",
+			"tasks_assign": "担当者",
+			"tasks_priority": "優先度",
+			"tasks_move": "列へ移動",
+			"tasks_comment": "コメント",
+			"leads_email": "顧客へのメール",
+			"settlements_email": "顧客に債務のメールを送る",
+			"stock_requisition": "購買依頼",
+			"tax_responsible": "担当者を割り当てる",
+			"doc_approval": "承認に提出する",
+			"bill_payment": "請求書の支払指図",
+			"contract_responsible": "契約の担当者"
+		},
+		"p": {
+			"event": "イベント",
+			"field": "フィールド",
+			"op": "演算子",
+			"value": "値",
+			"mode": "モード",
+			"amount": "期間",
+			"unit": "単位",
+			"time": "時刻",
+			"to": "宛先",
+			"user": "ユーザー",
+			"group": "グループ",
+			"text": "テキスト",
+			"title": "タスク名",
+			"due_hours": "期限、開始からの時間数",
+			"url": "アドレス（https://…）",
+			"secret": "署名用シークレット（任意）",
+			"status": "ステータス",
+			"template": "テンプレート",
+			"days": "変更のない日数",
+			"repeat_days": "注文後の日数",
+			"skus": "指定した品番を含む注文のみ（カンマ区切り。空欄 — すべての注文）",
+			"assign": "割り当て方法",
+			"only_empty": "担当者がいない場合のみ",
+			"stage": "ステージ",
+			"priority": "優先度",
+			"temperature": "温度感",
+			"qualification": "クオリフィケーション",
+			"source": "流入元",
+			"tag": "タグ",
+			"minutes": "応答なしの分数",
+			"hours": "アクティビティなしの時間数",
+			"lifecycle": "ステージ",
+			"doc_type": "書類",
+			"send": "顧客に送信",
+			"probability": "確度（%）",
+			"kind": "列の種類",
+			"department": "部署",
+			"by_schedule": "勤務時間内のみ",
+			"by_language": "顧客の言語で",
+			"subject": "件名",
+			"balance": "口座通貨の金額",
+			"days_before": "期限の何日前",
+			"days_after": "期限の何日後",
+			"on_behalf": "従業員の名義で（その権限が適用）",
+			"need_days": "必要になるまでの日数",
+			"cashflow_item": "費用項目",
+			"as": "提出者"
+		},
+		"o": {
+			"mode": {
+				"delay": "待機",
+				"until": "指定時刻まで"
+			},
+			"unit": {
+				"min": "分",
+				"hour": "時間",
+				"day": "日"
+			},
+			"to": {
+				"responsible": "担当者に",
+				"user": "ユーザーに",
+				"group": "グループに"
+			},
+			"risk": {
+				"ok": "低",
+				"warn": "やや高",
+				"high": "高"
+			},
+			"assign": {
+				"user": "特定のユーザーに",
+				"rules": "振り分けルールに従う",
+				"round": "グループ内で順番に",
+				"least_loaded": "グループ内で最も負荷が少ない人"
+			},
+			"only_empty": {
+				"none": "いいえ",
+				"1": "はい"
+			},
+			"capture": {
+				"api": "API / サイト",
+				"webchat": "Web チャット",
+				"contact-center": "コンタクトセンター",
+				"manual": "手動"
+			},
+			"weekday": {
+				"1": "月曜日",
+				"2": "火曜日",
+				"3": "水曜日",
+				"4": "木曜日",
+				"5": "金曜日",
+				"6": "土曜日",
+				"7": "日曜日"
+			},
+			"status": {
+				"open": "オープン",
+				"pending": "保留中",
+				"resolved": "解決済み",
+				"archived": "アーカイブ",
+				"active": "アクティブ",
+				"abandoned": "放棄",
+				"notified": "リマインド済み",
+				"recovered": "回復",
+				"expired": "期限切れ",
+				"blocked": "ブロック"
+			},
+			"kind": {
+				"person": "個人",
+				"organization": "組織",
+				"group": "グループ",
+				"todo": "未着手",
+				"doing": "進行中",
+				"done": "完了",
+				"canceled": "中止"
+			},
+			"type": {
+				"task": "タスク",
+				"bug": "バグ",
+				"feature": "新機能",
+				"improvement": "改善",
+				"question": "質問",
+				"epic": "エピック"
+			},
+			"priority": {
+				"low": "低",
+				"normal": "通常",
+				"high": "高",
+				"urgent": "緊急"
+			},
+			"by_schedule": {
+				"none": "いいえ",
+				"1": "はい"
+			},
+			"by_language": {
+				"none": "いいえ",
+				"1": "はい"
+			},
+			"as": {
+				"author": "文書の作成者",
+				"user": "選択した従業員"
+			},
+			"stock_status": {
+				"draft": "下書き",
+				"posted": "計上済み",
+				"cancelled": "取消済み"
+			}
+		},
+		"op": {
+			"eq": "等しい",
+			"neq": "等しくない",
+			"gt": "より大きい",
+			"gte": "以上",
+			"lt": "より小さい",
+			"lte": "以下",
+			"contains": "含む",
+			"not_contains": "含まない",
+			"empty": "空",
+			"not_empty": "入力済み",
+			"is_true": "はい",
+			"is_false": "いいえ",
+			"starts_with": "で始まる",
+			"in": "いずれか",
+			"not_in": "いずれでもない",
+			"between": "範囲内"
+		},
+		"res": {
+			"ok": "実行済み",
+			"skip": "スキップ",
+			"error": "エラー"
+		},
+		"status": {
+			"done": "完了",
+			"partial": "エラーあり",
+			"error": "エラー",
+			"waiting": "待機中",
+			"running": "実行中",
+			"stopped": "停止"
+		},
+		"step": {
+			"stop": "停止"
+		},
+		"e": {
+			"forbidden": "アクセス権がありません",
+			"server": "サーバーエラー。もう一度お試しください。",
+			"name": "オートメーション名を入力してください",
+			"empty": "フローが空か、大きすぎます（最大 80 ステップ）",
+			"trigger": "フローには「いつ」ステップがちょうど 1 つ必要です",
+			"entity": "不明なセクション",
+			"event": "イベントを選択してください",
+			"cycle": "フローに閉じたループを含めることはできません",
+			"node": "フロー内の不明なステップ",
+			"actions": "アクションを少なくとも 1 つ追加してトリガーにつないでください",
+			"orphan": "すべてのステップをトリガーにつなぐ必要があります",
+			"not_found": "オートメーションが見つかりません",
+			"param": "ステップ「{{node}}」：フィールド「{{param}}」を入力してください",
+			"dry_not_found": "この ID のレコードは見つかりません。",
+			"nothing_to_retry": "この実行にエラーの手順はありません"
+		},
+		"comma_list": "複数の値をカンマ区切りで",
+		"dry": {
+			"button": "テスト",
+			"hint": "実際のレコードでのテスト実行：条件はチェックされ、アクションは実行されません",
+			"title": "テスト実行",
+			"ask": "テストする記録のID。会計の区分では空欄にすると最新の記録を使います:",
+			"would": "実行される",
+			"nothing": "実行されるステップはありません。",
+			"note": "何も変更されていません：アクションと待機は実行されず、実行ログにも記録されていません。"
+		},
+		"versions": {
+			"title": "バージョン",
+			"open": "開く",
+			"empty": "以前のバージョンはまだありません — 変更を保存するたびに表示されます。",
+			"opened": "このバージョンをエディターで開きました。「保存」をクリックすると復元されます。"
+		},
+		"tpl": {
+			"title": "既製シナリオ",
+			"help": "シナリオをクリックすると、無効の状態で作成されエディターで開きます。テキストと条件を確認し、必要に応じて宛先を変更し、有効にして保存してください。",
+			"created": "シナリオを無効の状態で作成しました — 確認して有効にしてください",
+			"order_new_alert": {
+				"name": "新規注文の通知",
+				"desc": "新規注文：担当者に、担当者がいない場合は管理者に。",
+				"text": "新規注文 {{reference}}、{{total}} {{currency}} — {{client_name}}",
+				"text_admin": "担当者のいない新規注文：{{reference}}、{{total}} {{currency}} — {{client_name}}"
+			},
+			"order_unpaid": {
+				"name": "未払い注文のリマインド",
+				"desc": "作成から 1 日経っても注文が未払い — 担当者が顧客に連絡するタスク。",
+				"title": "注文 {{reference}} の支払いをリマインド",
+				"text": "顧客 {{client_name}}（{{client_phone}}）は {{total}} {{currency}} の注文をまだ支払っていません。"
+			},
+			"order_first": {
+				"name": "新規顧客へのあいさつ",
+				"desc": "顧客の初回注文 — 担当者が 4 時間以内に電話してお礼を伝えるタスク。",
+				"title": "新規顧客 {{client_name}} にあいさつ",
+				"text": "初回注文 {{reference}}。電話：{{client_phone}}"
+			},
+			"order_idle": {
+				"name": "動きのない注文",
+				"desc": "3 日間変更のない注文 — 担当者へのリマインド。",
+				"text": "注文 {{reference}} は 3 日間変更がありません"
+			},
+			"order_risk": {
+				"name": "疑わしい注文",
+				"desc": "高リスクの注文（返品、不在着信、ブラックリスト）— 管理者への通知。",
+				"text": "疑わしい注文 {{reference}}：{{client_name}}、{{client_phone}}"
+			},
+			"order_repeat": {
+				"name": "リピート販売",
+				"desc": "注文から 30 日経っても顧客が何も購入していない — 担当者が再購入を提案するタスク。",
+				"title": "再購入を提案：{{client_name}}",
+				"text": "最終注文 {{reference}}。電話：{{client_phone}}"
+			},
+			"order_delivered_thanks": {
+				"name": "配達後のお礼",
+				"desc": "配達から 2 日後 — 担当者が問題がないか確認し、レビューを依頼するタスク。",
+				"title": "顧客の感想を確認：{{client_name}}",
+				"text": "注文 {{reference}} は配達済みです。電話：{{client_phone}}"
+			},
+			"order_nps_detractor": {
+				"name": "NPS スコアが低い",
+				"desc": "顧客が NPS アンケートで 0–6 を付けた — 担当者が 2 時間以内に連絡するタスクと管理者への通知。",
+				"title": "顧客に連絡：NPS スコアが低い（{{reference}}）",
+				"text": "顧客 {{client_name}}（{{client_phone}}）は不満を持っています。理由を確認し、解決策を提案してください。",
+				"text_admin": "注文 {{reference}} の NPS スコアが低い — {{client_name}}"
+			},
+			"lead_unassigned": {
+				"name": "担当者のいないリード",
+				"desc": "担当者のいない新規リード — 見逃さないよう管理者に通知。",
+				"text": "担当者のいない新規リード：{{title}} — {{name}} {{phone}}"
+			},
+			"lead_idle": {
+				"name": "動きのないリード",
+				"desc": "2 日間変更のないリード — 担当者が連絡するタスク。",
+				"title": "リードに連絡：{{title}}",
+				"text": "{{name}} {{phone}} {{email}}"
+			},
+			"cc_no_answer": {
+				"name": "応答のない会話",
+				"desc": "顧客が 15 分間返信を待っています — 会話の担当者または管理者への通知。",
+				"text": "顧客 {{contact_name}}（{{channel}}）が 15 分間返信を待っています：{{last_text}}"
+			},
+			"cc_low_rating": {
+				"name": "会話の低評価",
+				"desc": "顧客が会話を 1–2 で評価 — 管理者への通知。",
+				"text": "{{contact_name}}（{{channel}}）との会話の低評価"
+			},
+			"cart_abandoned": {
+				"name": "放棄カート",
+				"desc": "電話番号付きのカートが 2 時間アクティビティなし — 折り返し電話のため管理者に通知。",
+				"text": "放棄カート：{{name}} {{phone}} — {{total}} {{currency}}"
+			},
+			"client_sleeping": {
+				"name": "しばらく購入のない顧客",
+				"desc": "90 日間アクティビティのない顧客 — 担当者が顧客を呼び戻すタスク。",
+				"title": "顧客を呼び戻す：{{name}}",
+				"text": "90 日間アクティビティのない顧客：{{url}}"
+			},
+			"lead_first_touch": {
+				"name": "新規リードへの初回連絡",
+				"desc": "新規リードから5分後、担当者がまだ返信していない場合: 顧客へメールを送信 (メールがある場合) し、担当者に連絡タスクを作成します。",
+				"subject": "お問い合わせありがとうございます",
+				"text": "{{name}} 様\n\nお問い合わせありがとうございます。ご依頼を承りました。担当者より追ってご連絡いたします。\n\n{{manager}}",
+				"title": "初回連絡: {{title}}",
+				"task": "顧客が返信を待っています。{{name}} {{phone}} {{email}}"
+			},
+			"debt_overdue": {
+				"name": "顧客の期限超過債務",
+				"desc": "期限の3日後: 担当者にタスク、アドレスがあれば顧客にメール。",
+				"title": "{{party}} の債務: {{amount}} {{currency}}",
+				"text": "文書 {{document}}、期限 {{due}}、超過日数 {{days}}。債務総額: {{balance}} {{currency}}。{{url}}",
+				"subject": "お支払いのご案内",
+				"mail": "文書 {{document}} のお支払いのご案内です: {{amount}} {{currency}}、期限 {{due}}。お支払い済みの場合は本メールを無視してください。{{organization}}"
+			},
+			"tax_due": {
+				"name": "税務の期限が近い",
+				"desc": "期限の3日前: 担当者にタスク、いなければ管理者に通知。",
+				"title": "{{title}} — 期限 {{due}}",
+				"text": "{{organization}}: {{title}} ({{period}})、期限 {{due}} {{amount}} {{currency}}"
+			},
+			"approval_rejected": {
+				"name": "文書が却下された",
+				"desc": "却下理由付きで作成者にタスク。",
+				"title": "文書を修正: {{title}}",
+				"text": "{{doc_type}} が却下されました。理由: {{comment}}。{{url}}"
+			},
+			"entry_backdated": {
+				"name": "過去日付の手動仕訳",
+				"desc": "30日より前の日付で手動仕訳が転記された: 管理者に通知。",
+				"text": "手動仕訳 {{number}}、{{date}}、{{amount}} {{currency}}: {{description}}"
+			},
+			"vat_blocked": {
+				"name": "税務請求書の登録が停止された",
+				"desc": "税務請求書または修正が停止されると理由付きで通知。",
+				"text": "停止: {{kind}} {{number}}、{{party}}、VAT {{vat}}。{{reason}}"
+			},
+			"vat_deadline": {
+				"name": "税務請求書の登録期限",
+				"desc": "登録期限の2日前に通知。",
+				"text": "{{kind}} {{number}}、{{party}}: {{deadline}} までに登録"
+			},
+			"report_rejected": {
+				"name": "申告が受理されなかった",
+				"desc": "拒否の受領書: 理由付きで通知。",
+				"text": "{{organization}}: {{title}} ({{period}}) は受理されませんでした。{{reason}}"
+			}
+		},
+		"group": {
+			"main": "販売と業務",
+			"accounting": "会計"
+		},
+		"n_failed": "オートメーション「{{name}}」のエラー",
+		"failed_count": "今週のエラー:",
+		"retry": "再試行",
+		"acc_hint": "会計のイベントは毎分、期限は30分または1時間ごとに確認されます。有効化前からある記録は、期限の接近と超過を除きイベントになりません。",
+		"x": {
+			"user": "従業員が見つからないか無効です",
+			"rights": "従業員にこの操作の権限がありません",
+			"account": "請求書の通貨の有効な銀行口座がありません",
+			"receiver": "受取人の口座がありません",
+			"purpose": "{{date}} 付請求書 {{number}} の支払"
+		}
+	}
+}

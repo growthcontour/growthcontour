@@ -1,0 +1,104 @@
+<%#
+  Історія змін запису (повний журнал змін, controllers/common/trail.js).
+  Підключення: include('../../partials/trail-history', { trailUrl: '/api/deals/5/trail/' }) — кнопка в ряду дій під хлібними крихтами.
+  Вікно спільне для сторінки: створюється один раз.
+%>
+<button type="button" class="btn btn-secondary rounded-0 js-trail-open" data-url="<%= trailUrl %>"><i class="fa-solid fa-clock-rotate-left me-1"></i><%= i18n.__('changes.history') %></button>
+<script>
+	(function () {
+		"use strict";
+		if (window.__gcTrail) return;
+		window.__gcTrail = true;
+		const L = <%- JSON.stringify({
+			title: i18n.__('changes.history'),
+			more: i18n.__('changes.more'),
+			empty: i18n.__('changes.empty'),
+			system: i18n.__('changes.system'),
+			server: i18n.__('changes.e.server'),
+			full: i18n.__('changes.full_log'),
+			close: i18n.__('changes.close'),
+			actions: { I: i18n.__('changes.actions.I'), U: i18n.__('changes.actions.U'), D: i18n.__('changes.actions.D') },
+			sources: Object.fromEntries(['ui', 'api', 'external', 'system', 'import', 'revert', 'db'].map((x) => [x, i18n.__('changes.sources.' + x)])),
+		}).replace(/</g, '\\u003c') %>;
+		const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		const LOCALE = document.documentElement.lang || undefined;
+		const BADGE = { I: "text-bg-success", U: "text-bg-primary", D: "text-bg-danger" };
+		const val = (v) => {
+			if (v === null || v === undefined || v === "") return "—";
+			const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+			return s.length > 300 ? s.slice(0, 300) + "…" : s;
+		};
+
+		function modal() {
+			let m = document.getElementById("gc-trail-modal");
+			if (m) return m;
+			m = document.createElement("div");
+			m.className = "modal fade";
+			m.id = "gc-trail-modal";
+			m.tabIndex = -1;
+			m.setAttribute("aria-labelledby", "gc-trail-title");
+			m.innerHTML = `<div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content rounded-0">
+				<div class="modal-header"><h2 class="modal-title h5" id="gc-trail-title">${esc(L.title)}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${esc(L.close)}"></button></div>
+				<div class="modal-body p-0"><div class="list-group list-group-flush" id="gc-trail-list"></div>
+				<div class="p-2 text-center"><button type="button" class="btn btn-sm btn-primary rounded-0 d-none" id="gc-trail-more">${esc(L.more)}</button></div></div>
+				<div class="modal-footer"><a class="me-auto small" href="/audit/changes/">${esc(L.full)}</a> <button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal">${esc(L.close)}</button></div>
+			</div></div>`;
+			document.body.appendChild(m);
+			return m;
+		}
+
+		function item(d) {
+			const when = esc(new Date(d.date_add.replace(" ", "T")).toLocaleString(LOCALE));
+			const who = esc(d.user_name || L.system);
+			const child = d.parent_entity ? ` · <span class="text-muted">${esc(d.table_label)} #${esc(d.key)}</span>` : "";
+			const rows = (d.fields || [])
+				.map((f) =>
+					d.action === "U"
+						? `<div><span class="text-muted">${esc(f.label)}:</span> <s class="text-muted">${esc(val(f.a))}</s> <i class="fa-solid fa-arrow-right-long mx-1 text-muted"></i> <b>${esc(val(f.b))}</b></div>`
+						: `<div class="small"><span class="text-muted">${esc(f.label)}:</span> ${esc(val(f.v))}</div>`
+				)
+				.join("");
+			const body = d.action === "U" ? rows : `<details><summary class="small">${esc(L.actions[d.action])}</summary>${rows}</details>`;
+			return `<div class="list-group-item">
+				<div class="d-flex flex-wrap gap-2 align-items-center small mb-1">
+					<span class="badge rounded-0 ${BADGE[d.action] || "text-bg-secondary"}">${esc(L.actions[d.action] || d.action)}</span>
+					<span>${when}</span><span class="fw-semibold">${who}</span><span class="text-muted">${esc(L.sources[d.source] || d.source)}</span>${child}
+				</div>${body}</div>`;
+		}
+
+		let url = "";
+		let page = 1;
+		async function load(reset) {
+			const m = modal();
+			const list = m.querySelector("#gc-trail-list");
+			const more = m.querySelector("#gc-trail-more");
+			if (reset) {
+				page = 1;
+				list.innerHTML = '<div class="list-group-item text-center text-muted">…</div>';
+			}
+			try {
+				const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ page }) });
+				const d = await r.json();
+				if (!r.ok || !d.ok) throw new Error(d.error || L.server);
+				if (reset) list.innerHTML = "";
+				list.insertAdjacentHTML("beforeend", d.data.map(item).join("") || (reset ? `<div class="list-group-item text-center text-muted">${esc(L.empty)}</div>` : ""));
+				more.classList.toggle("d-none", !(d.last_page > page));
+				page++;
+			} catch (e) {
+				if (reset) list.innerHTML = "";
+				gcDialog.alert(e.message);
+			}
+		}
+
+		document.addEventListener("click", (e) => {
+			const b = e.target.closest(".js-trail-open");
+			if (b) {
+				url = b.dataset.url;
+				bootstrap.Modal.getOrCreateInstance(modal()).show();
+				load(true);
+				return;
+			}
+			if (e.target.closest("#gc-trail-more")) load(false);
+		});
+	})();
+</script>

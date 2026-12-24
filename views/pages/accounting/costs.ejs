@@ -1,0 +1,356 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('costs.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('costs.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/closing/"><%= i18n.__('closing.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('costs.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/closing/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="row g-2 align-items-end mb-2"><div class="col-sm-4 col-lg-3"><label class="form-label small mb-1" for="org"><%= i18n.__('costs.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select></div></div>
+				<ul class="nav nav-tabs" role="tablist">
+					<% ['rules', 'preview', 'objects', 'planfact', 'plans'].forEach((k, i) => { %><li class="nav-item" role="presentation"><button class="nav-link rounded-0<%= i ? '' : ' active' %>" data-bs-toggle="tab" data-bs-target="#tab-<%= k %>" data-tab="<%= k %>" type="button" role="tab"><%= i18n.__('costs.tab.' + k) %></button></li><% }) %>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="tab-rules" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('costs.help') %></div>
+						<% if (perm.edit) { %><div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-primary rounded-0" id="r-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('costs.add') %></button><button type="button" class="btn btn-sm btn-primary rounded-0 d-none" id="r-defaults"><%= i18n.__('costs.defaults') %></button></div><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('costs.tab.rules') %></span></div>
+							<div id="r-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-preview" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('costs.preview_help') %></div>
+						<div class="row g-2 align-items-end mb-2"><div class="col-6 col-sm-2"><label class="form-label small mb-1" for="p-period"><%= i18n.__('costs.f.period') %></label><input type="month" class="form-control form-control-sm rounded-0" id="p-period" /></div><div class="col-auto"><button type="button" class="btn btn-sm btn-primary rounded-0" id="p-go"><%= i18n.__('costs.calculate') %></button></div></div>
+						<div id="p-out"></div>
+					</div>
+					<div class="tab-pane fade" id="tab-objects" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('costs.objects_help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('costs.tab.objects') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#tab-objects-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse show" id="tab-objects-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="row g-2 align-items-end">
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="o-from"><%= i18n.__('costs.f.from') %></label><input type="month" class="form-control form-control-sm rounded-0" id="o-from" /></div>
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="o-to"><%= i18n.__('costs.f.to') %></label><input type="month" class="form-control form-control-sm rounded-0" id="o-to" /></div>
+										<div class="col-sm-2"><label class="form-label small mb-1" for="o-acc"><%= i18n.__('costs.f.wip') %></label><input type="text" class="form-control form-control-sm rounded-0" id="o-acc" maxlength="255" value="23" /></div>
+										<div class="col-auto"><button type="button" class="btn btn-sm btn-primary rounded-0" id="o-go"><%= i18n.__('costs.show') %></button></div>
+									</div>
+								</div>
+							</div>
+							<div id="o-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-planfact" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('costs.planfact_help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('costs.tab.planfact') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#tab-planfact-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse show" id="tab-planfact-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="row g-2 align-items-end">
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="f-from"><%= i18n.__('costs.f.from') %></label><input type="month" class="form-control form-control-sm rounded-0" id="f-from" /></div>
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="f-to"><%= i18n.__('costs.f.to') %></label><input type="month" class="form-control form-control-sm rounded-0" id="f-to" /></div>
+										<div class="col-auto"><button type="button" class="btn btn-sm btn-primary rounded-0" id="f-go"><%= i18n.__('costs.show') %></button></div>
+									</div>
+								</div>
+							</div>
+							<div id="f-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-plans" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('costs.plans_help') %></div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('costs.tab.plans') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#tab-plans-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse show" id="tab-plans-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="row g-2 align-items-end">
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="l-period"><%= i18n.__('costs.f.period') %></label><input type="month" class="form-control form-control-sm rounded-0" id="l-period" /></div>
+										<div class="col-auto"><button type="button" class="btn btn-sm btn-primary rounded-0" id="l-go"><%= i18n.__('costs.show') %></button></div>
+									</div>
+								</div>
+							</div>
+							<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th><%= i18n.__('costs.f.account') %></th><th><%= i18n.__('costs.f.department') %></th><th><%= i18n.__('costs.f.project') %></th><th><%= i18n.__('costs.f.amount') %></th><th></th></tr></thead><tbody id="l-body"></tbody></table></div>
+						</div>
+						<% if (perm.edit) { %><div class="row g-2 align-items-end mt-2"><div class="col-auto"><button type="button" class="btn btn-sm btn-primary rounded-0" id="l-add"><%= i18n.__('costs.add_row') %></button></div><div class="col-6 col-sm-2"><label class="form-label small mb-1" for="l-copy"><%= i18n.__('costs.f.copy_to') %></label><input type="month" class="form-control form-control-sm rounded-0" id="l-copy" /></div><div class="col-auto"><button type="button" class="btn btn-sm btn-primary rounded-0" id="l-save"><%= i18n.__('costs.save') %></button></div></div><% } %>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="form" autocomplete="off" novalidate>
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('costs.rule') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('costs.cancel') %>"></button></div>
+					<div class="modal-body"><div class="row g-2">
+						<div class="col-sm-6"><label class="form-label small mb-1" for="g-name"><%= i18n.__('costs.f.name') %></label><input type="text" class="form-control form-control-sm rounded-0" id="g-name" maxlength="191" required /></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="g-kind"><%= i18n.__('costs.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="g-kind"><% kinds.forEach((x) => { %><option value="<%= x %>"><%= i18n.__('costs.kind.' + x) %></option><% }) %></select></div>
+						<div class="col-sm-2"><label class="form-label small mb-1" for="g-sort"><%= i18n.__('costs.f.order') %></label><input type="number" class="form-control form-control-sm rounded-0" id="g-sort" value="10" /></div>
+						<div class="col-sm-6"><label class="form-label small mb-1" for="g-src"><%= i18n.__('costs.f.source') %></label><input type="text" class="form-control form-control-sm rounded-0" id="g-src" maxlength="255" required placeholder="91" /></div>
+						<div class="col-sm-6"><label class="form-label small mb-1" for="g-target"><%= i18n.__('costs.f.target') %></label><input type="text" class="form-control form-control-sm rounded-0" id="g-target" maxlength="32" required /></div>
+						<div class="col-12 form-text mt-0"><%= i18n.__('costs.accounts_help') %></div>
+						<div class="col-12" data-k="distribute"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="g-unassigned" /><label class="form-check-label" for="g-unassigned"><%= i18n.__('costs.f.only_unassigned') %></label></div></div>
+						<div class="col-sm-4" data-k="distribute"><label class="form-label small mb-1" for="g-base"><%= i18n.__('costs.f.base') %></label><select class="form-select form-select-sm rounded-0" id="g-base"><% bases.forEach((x) => { %><option value="<%= x %>"><%= i18n.__('costs.base.' + x) %></option><% }) %></select></div>
+						<div class="col-sm-4" data-k="distribute" data-b="turnover"><label class="form-label small mb-1" for="g-bacc"><%= i18n.__('costs.f.base_accounts') %></label><input type="text" class="form-control form-control-sm rounded-0" id="g-bacc" maxlength="255" placeholder="23" /></div>
+						<div class="col-sm-4" data-k="distribute" data-b="turnover"><label class="form-label small mb-1" for="g-side"><%= i18n.__('costs.f.base_side') %></label><select class="form-select form-select-sm rounded-0" id="g-side"><option value="debit"><%= i18n.__('costs.side.debit') %></option><option value="credit"><%= i18n.__('costs.side.credit') %></option></select></div>
+						<div class="col-12" data-k="distribute" data-b="shares"><table class="table table-sm mb-1"><thead><tr><th><%= i18n.__('costs.f.department') %></th><th><%= i18n.__('costs.f.project') %></th><th><%= i18n.__('costs.f.share') %></th><th></th></tr></thead><tbody id="g-shares"></tbody></table><button type="button" class="btn btn-sm btn-primary rounded-0" id="g-share-add"><%= i18n.__('costs.add_row') %></button></div>
+						<div class="col-sm-4" data-k="distribute"><label class="form-label small mb-1" for="g-behavior"><%= i18n.__('costs.f.behavior') %></label><select class="form-select form-select-sm rounded-0" id="g-behavior"><option value="variable"><%= i18n.__('costs.behavior.variable') %></option><option value="fixed"><%= i18n.__('costs.behavior.fixed') %></option></select></div>
+						<div class="col-sm-4" data-k="distribute" data-v="fixed"><label class="form-label small mb-1" for="g-normal"><%= i18n.__('costs.f.normal_base') %></label><input type="text" class="form-control form-control-sm rounded-0" id="g-normal" inputmode="decimal" /></div>
+						<div class="col-sm-4" data-k="distribute" data-v="fixed"><label class="form-label small mb-1" for="g-rest"><%= i18n.__('costs.f.account_rest') %></label><input type="text" class="form-control form-control-sm rounded-0" id="g-rest" maxlength="32" /></div>
+						<div class="col-12 form-text mt-0" data-k="distribute" data-v="fixed"><%= i18n.__('costs.fixed_help') %></div>
+						<div class="col-12" data-k="close"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="g-done" /><label class="form-check-label" for="g-done"><%= i18n.__('costs.f.only_done') %></label></div></div>
+						<div class="col-6 col-sm-3"><label class="form-label small mb-1" for="g-from"><%= i18n.__('costs.f.from') %></label><input type="month" class="form-control form-control-sm rounded-0" id="g-from" /></div>
+						<div class="col-6 col-sm-3"><label class="form-label small mb-1" for="g-to"><%= i18n.__('costs.f.to') %></label><input type="month" class="form-control form-control-sm rounded-0" id="g-to" /></div>
+						<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="g-active" checked /><label class="form-check-label" for="g-active"><%= i18n.__('costs.f.active') %></label></div></div>
+					</div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('costs.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('costs.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<template id="t-dep"><option value="">—</option><% departments.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></template>
+		<template id="t-pro"><option value="">—</option><% projects.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></template>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const $ = (id) => document.getElementById(id);
+				const rBodyTable = new Tabulator("#r-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('costs.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('costs.f.order') %>", field: "order", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('costs.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('costs.f.kind') %>", field: "kind", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('costs.f.source') %>", field: "source", formatter: "html", headerSort: false, cssClass: "font-monospace", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('costs.f.target') %>", field: "target", formatter: "html", headerSort: false, cssClass: "font-monospace", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('costs.f.base') %>", field: "base", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const oBodyTable = new Tabulator("#o-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('costs.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('costs.f.object') %>", field: "object", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('costs.f.open') %>", field: "open", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('costs.f.direct') %>", field: "direct", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('costs.f.allocated') %>", field: "allocated", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('costs.f.out') %>", field: "out", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('costs.f.close') %>", field: "close", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const fBodyTable = new Tabulator("#f-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('costs.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('costs.f.account') %>", field: "account", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('costs.f.object') %>", field: "object", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('costs.f.plan') %>", field: "plan", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('costs.f.fact') %>", field: "fact", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('costs.f.diff') %>", field: "diff", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('costs.f.percent') %>", field: "percent", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const m2 = (v) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+				const val = (id) => $(id).value.trim();
+				const org = () => Number($("org").value) || null;
+				const fail = (err) => gcDialog.alert(err.message);
+				const num = (v) => `<td class="text-end font-monospace">${m2(v)}</td>`;
+				async function post(url, body) {
+					const r = await fetch(`/api/finance/costs/${url}/`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ id_organization: org(), ...body }) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('closing.e.server') %>");
+					return d;
+				}
+
+				/* ═══ Правила ═══ */
+				let RULES = [];
+				let CUR = null;
+				const modal = new bootstrap.Modal($("modal"));
+				async function loadRules() {
+					const d = await post("rules", {});
+					RULES = d.rows;
+					if ($("r-defaults")) $("r-defaults").classList.toggle("d-none", !d.templates);
+					rBodyTable.setData(
+						RULES.map((r) => ({
+							_attr: { class: r.active ? "" : "text-muted" },
+							order: r.sort_order,
+							name: `${esc(r.name)}${r.active ? "" : ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('costs.off') %></span>`}`,
+							kind: esc(<%- JSON.stringify(i18n.__('costs.kind')) %>[r.kind]),
+							source: esc(r.source_accounts),
+							target: esc(r.target_account),
+							base: r.kind === "close" ? "" : esc(<%- JSON.stringify(i18n.__('costs.base')) %>[r.base]) + (r.base_accounts ? ` <span class="font-monospace">${esc(r.base_accounts)}</span>` : ""),
+							actions: `${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-edit="${r.id}"><%= i18n.__('costs.edit') %></button> <button type="button" class="btn btn-sm btn-danger rounded-0" data-del="${r.id}"><%= i18n.__('costs.delete') %></button>` : ""}`,
+						}))
+					);
+				}
+				const fields = () => {
+					const kind = $("g-kind").value;
+					document.querySelectorAll("#form [data-k]").forEach((el) => el.classList.toggle("d-none", el.dataset.k !== kind || (el.dataset.b && el.dataset.b !== $("g-base").value) || (el.dataset.v && el.dataset.v !== $("g-behavior").value)));
+				};
+				["g-kind", "g-base", "g-behavior"].forEach((id) => $(id).addEventListener("change", fields));
+				const objectCells = (r) => `<td><select class="form-select form-select-sm rounded-0" data-f="department">${$("t-dep").innerHTML}</select></td><td><select class="form-select form-select-sm rounded-0" data-f="project">${$("t-pro").innerHTML}</select></td>`;
+				const sharesGrid = gcGrid("g-shares");
+				const plansGrid = gcGrid("l-body");
+				function addRow(grid, r, cells) {
+					const tr = grid.add(`<tr>${cells}<td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0" data-x aria-label="<%= i18n.__('costs.delete') %>"><i class="fa-solid fa-xmark"></i></button></td></tr>`);
+					for (const el of tr.querySelectorAll("[data-f]")) el.value = r[el.dataset.f] == null ? "" : r[el.dataset.f];
+				}
+				const readRows = (grid) => grid.rows.map((tr) => Object.fromEntries([...tr.querySelectorAll("[data-f]")].map((el) => [el.dataset.f, el.value.trim() || null])));
+				const shareRow = (r) => addRow(sharesGrid, r, objectCells() + '<td><input class="form-control form-control-sm rounded-0" inputmode="decimal" data-f="share" /></td>');
+				for (const id of ["g-shares", "l-body"]) $(id).addEventListener("click", (e) => e.target.closest("[data-x]") && gcGrid.remove(e.target));
+				$("g-share-add").addEventListener("click", () => shareRow({}));
+				function openRule(r) {
+					CUR = r;
+					const x = r || { name: "", kind: "distribute", sort_order: (RULES.length + 1) * 10, source_accounts: "", target_account: "", base: "turnover", base_accounts: "", base_side: "debit", behavior: "variable", normal_base: "", account_rest: "", shares: [], active: true };
+					const map = { "g-name": x.name, "g-kind": x.kind, "g-sort": x.sort_order, "g-src": x.source_accounts, "g-target": x.target_account, "g-base": x.base, "g-bacc": x.base_accounts, "g-side": x.base_side, "g-behavior": x.behavior, "g-normal": x.normal_base, "g-rest": x.account_rest, "g-from": x.period_from || "", "g-to": x.period_to || "" };
+					for (const [id, v] of Object.entries(map)) $(id).value = v;
+					$("g-done").checked = !!x.only_done;
+					$("g-unassigned").checked = !!x.only_unassigned;
+					$("g-active").checked = !!x.active;
+					sharesGrid.clear();
+					x.shares.forEach(shareRow);
+					fields();
+					modal.show();
+				}
+				if ($("r-new")) $("r-new").addEventListener("click", () => openRule(null));
+				if ($("r-defaults"))
+					$("r-defaults").addEventListener("click", async () => {
+						try {
+							const r = await post("rules/defaults", {});
+							notyf.success("<%= i18n.__('costs.added') %>".replace("{{n}}", r.added));
+							await loadRules();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				$("r-body").addEventListener("click", async (e) => {
+					const ed = e.target.closest("[data-edit]");
+					if (ed) return openRule(RULES.find((r) => r.id === Number(ed.dataset.edit)));
+					const d = e.target.closest("[data-del]");
+					if (!d || !(await gcDialog.confirm("<%= i18n.__('costs.delete_q') %>", { danger: true }))) return;
+					post("rules/delete", { id: Number(d.dataset.del) }).then(loadRules).catch(fail);
+				});
+				$("form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("form").checkValidity()) return $("form").reportValidity();
+					try {
+						await post("rules/save", {
+							id: CUR ? CUR.id : null, name: val("g-name"), kind: $("g-kind").value, sort_order: val("g-sort"), source_accounts: val("g-src"), target_account: val("g-target"), base: $("g-base").value, base_accounts: val("g-bacc"), base_side: $("g-side").value,
+							shares: readRows(sharesGrid), behavior: $("g-behavior").value, normal_base: val("g-normal"), account_rest: val("g-rest"), only_done: $("g-done").checked, only_unassigned: $("g-unassigned").checked, period_from: val("g-from"), period_to: val("g-to"), active: $("g-active").checked,
+						});
+						modal.hide();
+						notyf.success("<%= i18n.__('costs.saved') %>");
+						await loadRules();
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Розрахунок місяця ═══ */
+				async function loadPreview() {
+					const d = await post("preview", { period: val("p-period") });
+					$("p-out").innerHTML = d.rows.length
+						? `<div class="alert ${d.posted ? "alert-success" : "alert-info"} rounded-0 py-2 small">${esc(d.posted ? "<%= i18n.__('costs.posted') %>" : "<%= i18n.__('costs.not_posted') %>")}</div>` +
+							d.rows.map((r) => `<div class="border mb-2"><div class="px-2 py-1 bg-light d-flex flex-wrap gap-3"><b>${esc(r.name)}</b><span class="small"><%= i18n.__('costs.total') %>: ${m2(r.total)}</span>${r.status === "ok" ? `<span class="small"><%= i18n.__('costs.distributed') %>: ${m2(r.distributed)}</span>${Number(r.rest) ? `<span class="small"><%= i18n.__('costs.rest') %>: ${m2(r.rest)}</span>` : ""}${Number(r.base) ? `<span class="small"><%= i18n.__('costs.base_total') %>: ${m2(r.base)}</span>` : ""}` : `<span class="badge ${r.status === "no_base" ? "text-bg-warning" : "text-bg-secondary"} rounded-0">${esc(<%- JSON.stringify(i18n.__('costs.status')) %>[r.status])}</span>`}</div>${r.lines.length ? `<table class="table table-sm mb-0">${r.lines.map((x) => `<tr><td class="font-monospace">${esc(x.dt)}</td><td class="small">${esc(x.to)}</td><td class="font-monospace">${esc(x.ct)}</td><td class="small">${esc(x.from)}</td>${num(x.amount)}</tr>`).join("")}</table>` : ""}</div>`).join("")
+						: `<div class="text-muted text-center py-3"><%= i18n.__('costs.empty') %></div>`;
+					gcGrid.all("p-out");
+				}
+				/* ═══ Собівартість ═══ */
+				async function loadObjects() {
+					const d = await post("objects", { from: val("o-from"), to: val("o-to"), accounts: val("o-acc") });
+					const sum = (k) => d.rows.reduce((a, r) => a + Number(r[k]), 0);
+					oBodyTable.setData(
+						d.rows.length ? [
+							...d.rows.map((r) => ({
+								object: esc(r.name || "—"),
+								open: m2(r.open),
+								direct: m2(r.direct),
+								allocated: m2(r.allocated),
+								out: m2(r.out),
+								close: m2(r.close),
+							})),
+							{ _attr: { class: "fw-bold" }, object: "<%= i18n.__('costs.total') %>", open: m2(sum("open")), direct: m2(sum("direct")), allocated: m2(sum("allocated")), out: m2(sum("out")), close: m2(sum("close")) },
+						] : []
+					);
+				}
+				/* ═══ План / факт ═══ */
+				async function loadFact() {
+					const d = await post("plan-fact", { from: val("f-from"), to: val("f-to") });
+					const sum = (k) => d.rows.reduce((a, r) => a + Number(r[k]), 0);
+					fBodyTable.setData(
+						d.rows.length ? [
+							...d.rows.map((r) => ({
+								account: `<span class="font-monospace">${esc(r.account)}</span> ${esc(r.name)}`,
+								object: esc(r.object),
+								plan: m2(r.plan),
+								fact: m2(r.fact),
+								diff: `<div class="font-monospace ${Number(r.diff) > 0 ? "text-danger" : ""}">${m2(r.diff)}</div>`,
+								percent: r.percent === null ? "" : esc(r.percent) + " %",
+							})),
+							{ _attr: { class: "fw-bold" }, account: "<%= i18n.__('costs.total') %>", plan: m2(sum("plan")), fact: m2(sum("fact")), diff: m2(sum("diff")) },
+						] : []
+					);
+				}
+				const planRow = (r) => addRow(plansGrid, r, '<td><input class="form-control form-control-sm rounded-0 font-monospace" maxlength="32" data-f="account" /></td>' + objectCells() + '<td><input class="form-control form-control-sm rounded-0" inputmode="decimal" data-f="amount" /></td>');
+				async function loadPlans() {
+					const d = await post("plans", { period: val("l-period") });
+					plansGrid.clear();
+					d.rows.forEach(planRow);
+				}
+				if ($("l-add")) $("l-add").addEventListener("click", () => planRow({}));
+				if ($("l-save"))
+					$("l-save").addEventListener("click", async () => {
+						try {
+							const r = await post("plans/save", { period: val("l-period"), copy_to: val("l-copy") || null, rows: readRows(plansGrid).filter((x) => x.account || x.amount).map((x) => ({ ...x, account: x.account || "", amount: x.amount || "" })) });
+							notyf.success("<%= i18n.__('costs.months') %>".replace("{{n}}", r.months));
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				const now = new Date();
+				const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+				["p-period", "o-from", "o-to", "f-to", "l-period"].forEach((id) => ($(id).value = month));
+				$("f-from").value = `${now.getFullYear()}-01`;
+				const loaders = { rules: loadRules, preview: loadPreview, objects: loadObjects, planfact: loadFact, plans: loadPlans };
+				for (const [id, k] of [["p-go", "preview"], ["o-go", "objects"], ["f-go", "planfact"], ["l-go", "plans"]]) $(id).addEventListener("click", () => loaders[k]().catch(fail));
+				document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("shown.bs.tab", () => loaders[b.dataset.tab]().catch(fail)));
+				$("org").addEventListener("change", () => loaders[document.querySelector("[data-tab].active").dataset.tab]().catch(fail));
+				loadRules().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

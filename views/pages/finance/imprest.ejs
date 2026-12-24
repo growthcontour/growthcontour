@@ -1,0 +1,340 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('imprest.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('imprest.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('imprest.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<% if (perm.add) { %><button type="button" class="btn btn-primary rounded-0" id="issue-open"><i class="fa-solid fa-hand-holding-dollar me-1"></i><%= i18n.__('imprest.issue') %></button><% } %>
+				<a href="/finance/imprest/reports/new/" class="btn btn-primary rounded-0"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('imprest.report_new') %></a>
+				<% if (perm.edit) { %><button type="button" class="btn btn-primary rounded-0" id="settings-open" aria-label="<%= i18n.__('imprest.settings') %>" title="<%= i18n.__('imprest.settings') %>"><i class="fa-solid fa-gear"></i></button><% } %>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-2"><%= i18n.__('imprest.help', { days: String(settings.report_days) }) %></div>
+				<div class="card border-primary rounded-0 mb-4">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('imprest.title') %></span></div>
+					<div id="e-body"></div>
+				</div>
+
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('imprest.reports') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#list-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="list-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<div class="d-flex align-items-end gap-2">
+								<h6 class="mb-0 me-auto"><%= i18n.__('imprest.reports') %></h6>
+								<select class="form-select form-select-sm rounded-0 w-auto" id="r-status" aria-label="<%= i18n.__('imprest.f.status') %>">
+									<option value=""><%= i18n.__('imprest.all') %></option>
+									<% ['submitted', 'rejected', 'draft', 'approved'].forEach(function (s) { %><option value="<%= s %>"><%= i18n.__('imprest.status.' + s) %></option><% }) %>
+								</select>
+							</div>
+						</div>
+					</div>
+					<div id="r-body"></div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Видача під звіт -->
+		<div class="modal fade" id="issue-modal" tabindex="-1" aria-labelledby="issue-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="issue-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="issue-title"><%= i18n.__('imprest.issue') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="mb-2">
+							<label class="form-label" for="i-employee"><%= i18n.__('imprest.f.employee') %></label>
+							<select class="form-select rounded-0" id="i-employee" required><option value=""></option><% users.forEach(function (u) { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select>
+						</div>
+						<div class="mb-2">
+							<label class="form-label" for="i-from"><%= i18n.__('imprest.f.from') %></label>
+							<select class="form-select rounded-0" id="i-from" required><% accounts.forEach(function (a) { %><option value="<%= a.id %>"><%= a.name %> (<%= a.currency %>)<%= organizations.length > 1 ? ' · ' + a.organization : '' %></option><% }) %></select>
+						</div>
+						<div class="row g-2 mb-2">
+							<div class="col-6">
+								<label class="form-label" for="i-amount"><%= i18n.__('imprest.f.amount') %></label>
+								<input class="form-control rounded-0 font-monospace" id="i-amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,4})?" required />
+							</div>
+							<div class="col-6">
+								<label class="form-label" for="i-date"><%= i18n.__('imprest.f.date') %></label>
+								<input type="date" class="form-control rounded-0" id="i-date" value="<%= today %>" required />
+							</div>
+						</div>
+						<label class="form-label" for="i-purpose"><%= i18n.__('imprest.f.purpose') %></label>
+						<input class="form-control rounded-0" id="i-purpose" maxlength="500" />
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('imprest.issue') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Повернення / відшкодування -->
+		<div class="modal fade" id="settle-modal" tabindex="-1" aria-labelledby="settle-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="settle-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="settle-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="mb-2 small text-muted" id="settle-info"></div>
+						<div class="mb-2">
+							<label class="form-label" for="s-other" id="s-other-label"></label>
+							<select class="form-select rounded-0" id="s-other" required></select>
+						</div>
+						<div class="row g-2 mb-2">
+							<div class="col-6">
+								<label class="form-label" for="s-amount"><%= i18n.__('imprest.f.amount') %></label>
+								<input class="form-control rounded-0 font-monospace" id="s-amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,4})?" required />
+							</div>
+							<div class="col-6">
+								<label class="form-label" for="s-date"><%= i18n.__('imprest.f.date') %></label>
+								<input type="date" class="form-control rounded-0" id="s-date" value="<%= today %>" required />
+							</div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('finance.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Налаштування -->
+		<div class="modal fade" id="settings-modal" tabindex="-1" aria-labelledby="settings-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="settings-form">
+					<div class="modal-header">
+						<h5 class="modal-title" id="settings-title"><%= i18n.__('imprest.settings') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<label class="form-label" for="st-days"><%= i18n.__('imprest.f.report_days') %></label>
+						<input type="number" min="0" max="365" class="form-control rounded-0 mb-3" id="st-days" value="<%= settings.report_days %>" />
+						<label class="form-label" for="st-limit"><%= i18n.__('imprest.f.limit_default') %></label>
+						<input class="form-control rounded-0" id="st-limit" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,4})?" value="<%= settings.limit || '' %>" />
+						<div class="form-text"><%= i18n.__('imprest.limit_help') %></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('finance.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				/* Налаштування й ліміт працівника використовують одну модалку (див. openLimit) */
+				const ACCOUNTS = <%- JSON.stringify(accounts).replace(/</g, '\\u003c') %>;
+				const BADGE = { draft: "secondary", submitted: "warning", approved: "success", rejected: "danger" };
+				const $ = (id) => document.getElementById(id);
+				const eBodyTable = new Tabulator("#e-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('imprest.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('imprest.f.employee') %>", field: "employee", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('imprest.f.balance') %>", field: "balance", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('imprest.f.overdue') %>", field: "overdue", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-danger", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('imprest.f.next_due') %>", field: "next_due", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('imprest.f.limit') %>", field: "limit", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "small", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('imprest.f.reports') %>", field: "reports", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const rBodyTable = new Tabulator("#r-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('imprest.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('imprest.f.number') %>", field: "number", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('imprest.f.employee') %>", field: "employee", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('imprest.f.purpose') %>", field: "purpose", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('imprest.f.total') %>", field: "total", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('imprest.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v, cur) => {
+					if (v === null || v === undefined || v === "") return "";
+					const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: dp }) + (cur ? " " + cur : "");
+				};
+				const num = (id) => $(id).value.trim().replace(",", ".");
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('imprest.e.server') %>");
+					return d;
+				}
+				let EMP = [];
+				async function loadEmployees() {
+					EMP = (await post("/api/finance/imprest/employees/")).rows;
+					const multiOrg = new Set(EMP.map((e) => e.id_organization)).size > 1;
+					eBodyTable.setData(
+						EMP.map((e) => {
+							const v = Number(e.balance);
+							return {
+								employee: `<b>${esc(e.employee || e.name)}</b> <span class="small text-muted">${esc(e.currency)}${multiOrg ? " · " + esc(e.organization) : ""}</span>`,
+								balance: `<div class="font-monospace ${v < 0 ? "text-danger" : ""}">${esc(fmt(e.balance, e.currency))}${v < 0 ? `<div class="small"><%= i18n.__('imprest.we_owe') %></div>` : ""}</div>`,
+								overdue: Number(e.overdue) ? esc(fmt(e.overdue, e.currency)) : "",
+								next_due: esc(e.next_due || ""),
+								limit: `${esc(e.limit ? fmt(e.limit, e.currency) : "—")}${PERM.edit ? ` <button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-limit="${e.id}" aria-label="<%= i18n.__('imprest.f.limit') %>"><i class="fa-solid fa-pen fa-xs"></i></button>` : ""}`,
+								reports: `${e.to_approve ? `<span class="badge text-bg-warning rounded-0"><%= i18n.__('imprest.to_approve') %>: ${e.to_approve}</span> ` : ""}${e.drafts ? `<span class="badge text-bg-secondary rounded-0"><%= i18n.__('imprest.drafts') %>: ${e.drafts}</span>` : ""}`,
+								actions: `<a class="btn btn-sm btn-primary rounded-0" href="/finance/imprest/reports/new/?account=${e.id}"><%= i18n.__('imprest.report_new') %></a>
+								${PERM.edit && v > 0 ? `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-settle="return" data-acc="${e.id}"><%= i18n.__('imprest.return') %></button>` : ""}
+								${PERM.edit && v < 0 ? `<button type="button" class="btn btn-sm btn-danger rounded-0" data-settle="reimburse" data-acc="${e.id}"><%= i18n.__('imprest.reimburse') %></button>` : ""}`,
+							};
+						})
+					);
+				}
+				async function loadReports() {
+					const d = await post("/api/finance/imprest/reports/", { status: $("r-status").value || null });
+					rBodyTable.setData(
+						d.rows.map((r) => ({
+							number: `<a href="/finance/imprest/reports/${r.id}/">${esc(r.number || "#" + r.id)}</a><div class="small text-muted">${esc(r.report_date)}</div>`,
+							employee: esc(r.employee),
+							purpose: `${esc(r.purpose || "")}${r.reject_reason && r.status === "rejected" ? `<div class="text-danger">${esc(r.reject_reason)}</div>` : ""}`,
+							total: `${esc(fmt(r.total, r.currency))}<div class="small text-muted">${r.lines_count} · <i class="fa-solid fa-receipt"></i> ${r.receipts}</div>`,
+							status: `<span class="badge text-bg-${BADGE[r.status]} rounded-0">${esc(<%- JSON.stringify(i18n.__('imprest.status')) %>[r.status])}</span>`,
+						}))
+					);
+				}
+				const refresh = () => Promise.all([loadEmployees(), loadReports()]).catch((err) => gcDialog.alert(err.message));
+				$("r-status").addEventListener("change", () => loadReports().catch((err) => gcDialog.alert(err.message)));
+
+				if ($("issue-open")) {
+					const m = new bootstrap.Modal($("issue-modal"));
+					$("issue-open").addEventListener("click", () => {
+						$("i-amount").value = "";
+						$("i-purpose").value = "";
+						m.show();
+					});
+					$("issue-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("issue-form").checkValidity()) return $("issue-form").reportValidity();
+						try {
+							await post("/api/finance/imprest/issue/", { id_account_from: Number($("i-from").value), id_employee: Number($("i-employee").value), amount: num("i-amount"), op_date: $("i-date").value, purpose: $("i-purpose").value.trim() || null });
+							m.hide();
+							notyf.success("<%= i18n.__('imprest.issued') %>");
+							refresh();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					});
+				}
+				const settleModal = new bootstrap.Modal($("settle-modal"));
+				let settle = null;
+				document.addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-settle]");
+					if (b) {
+						const acc = EMP.find((x) => x.id === Number(b.dataset.acc));
+						settle = { acc, direction: b.dataset.settle };
+						$("settle-title").textContent = ({ reimburse: "<%= i18n.__('imprest.reimburse') %>", return: "<%= i18n.__('imprest.return') %>" })[settle.direction];
+						$("settle-info").textContent = `${acc.employee || acc.name}: ${fmt(acc.balance, acc.currency)}`;
+						$("s-other-label").textContent = settle.direction === "return" ? "<%= i18n.__('imprest.f.to_account') %>" : "<%= i18n.__('imprest.f.from') %>";
+						$("s-other").innerHTML = ACCOUNTS.filter((a) => a.id_organization === acc.id_organization && a.currency === acc.currency).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+						$("s-amount").value = String(Math.abs(Number(acc.balance)));
+						settleModal.show();
+					}
+					const l = e.target.closest("[data-limit]");
+					if (l) {
+						openLimit(EMP.find((x) => x.id === Number(l.dataset.limit)));
+					}
+				});
+				$("settle-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("settle-form").checkValidity()) return $("settle-form").reportValidity();
+					try {
+						await post("/api/finance/imprest/settle/", { id_account: settle.acc.id, id_account_other: Number($("s-other").value), direction: settle.direction, amount: num("s-amount"), op_date: $("s-date").value });
+						settleModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						refresh();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* Ліміт працівника — через модалку налаштувань з полем ліміту рахунку */
+				let limitAcc = null;
+				function openLimit(acc) {
+					limitAcc = acc;
+					$("settings-title").textContent = `${"<%= i18n.__('imprest.f.limit') %>"}: ${acc.employee || acc.name}`;
+					$("st-days").closest("form").querySelector('[for="st-days"]').classList.add("d-none");
+					$("st-days").classList.add("d-none");
+					$("st-limit").value = acc.account_limit || "";
+					settingsModal.show();
+				}
+				const settingsModal = new bootstrap.Modal($("settings-modal"));
+				if ($("settings-open"))
+					$("settings-open").addEventListener("click", () => {
+						limitAcc = null;
+						$("st-limit").value = <%- JSON.stringify(settings.limit || '') %>;
+						$("settings-title").textContent = <%- JSON.stringify(i18n.__('imprest.settings')) %>;
+						$("st-days").closest("form").querySelector('[for="st-days"]').classList.remove("d-none");
+						$("st-days").classList.remove("d-none");
+						settingsModal.show();
+					});
+				$("settings-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("settings-form").checkValidity()) return $("settings-form").reportValidity();
+					try {
+						if (limitAcc) await post("/api/finance/imprest/limit/", { id: limitAcc.id, limit: num("st-limit") || null });
+						else await post("/api/finance/imprest/settings/save/", { report_days: Number($("st-days").value) || 0, limit: num("st-limit") || null });
+						settingsModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						if (!limitAcc) location.reload();
+						else refresh();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+				refresh();
+			})();
+		</script>
+	</body>
+</html>

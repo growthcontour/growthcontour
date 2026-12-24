@@ -1,0 +1,522 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('taxes.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.tx-table .tabulator-row[data-edit] { cursor: pointer; }
+			.mono { font-family: var(--bs-font-monospace); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('taxes.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('taxes.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-2"><%= i18n.__('taxes.help') %></div>
+				<ul class="nav nav-tabs" role="tablist" id="tabs">
+					<% ['taxes', 'groups', 'rules', 'profiles', 'register', 'calc'].forEach((t, i) => { %>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0<% if (!i) { %> active<% } %>" data-bs-toggle="tab" data-bs-target="#tab-<%= t %>" data-tab="<%= t %>" type="button" role="tab"><%= i18n.__('taxes.tab.' + t) %></button></li>
+					<% }) %>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="tab-taxes" role="tabpanel">
+						<% if (perm.add) { %><div class="mb-2 d-flex gap-2"><button type="button" class="btn btn-sm btn-primary rounded-0" id="tax-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('taxes.tax_new') %></button><button type="button" class="btn btn-sm btn-primary rounded-0" id="rate-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('taxes.rate_new') %></button></div><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxes.tab.taxes') %></span></div>
+							<div class="tx-table" id="taxes-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-groups" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('taxes.groups_help') %></div>
+						<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="group-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('taxes.group_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxes.tab.groups') %></span></div>
+							<div class="tx-table" id="groups-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-rules" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('taxes.rules_help') %></div>
+						<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="rule-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('taxes.rule_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxes.tab.rules') %></span></div>
+							<div class="tx-table" id="rules-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-profiles" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('taxes.profiles_help') %></div>
+						<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="profile-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('taxes.profile_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxes.tab.profiles') %></span></div>
+							<div class="tx-table" id="profiles-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-register" role="tabpanel">
+						<form class="row g-2 align-items-end mb-2" id="reg-form">
+							<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="rg-org"><%= i18n.__('taxes.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="rg-org"><option value=""><%= i18n.__('taxes.all') %></option><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="rg-from"><%= i18n.__('taxes.f.from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="rg-from" /></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="rg-to"><%= i18n.__('taxes.f.to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="rg-to" /></div>
+							<div class="col-sm-2"><label class="form-label small mb-1" for="rg-dir"><%= i18n.__('taxes.f.reg_direction') %></label><select class="form-select form-select-sm rounded-0" id="rg-dir"><option value=""><%= i18n.__('taxes.all') %></option><option value="output"><%= i18n.__('taxes.reg.output') %></option><option value="input"><%= i18n.__('taxes.reg.input') %></option></select></div>
+							<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('taxes.show') %></button></div>
+						</form>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxes.summary') %></span></div>
+							<div id="sum-body"></div>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('taxes.documents') %></span></div>
+							<div id="reg-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-calc" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('taxes.calc_help') %></div>
+						<form class="row g-2 align-items-end mb-2" id="calc-form">
+							<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="c-org"><%= i18n.__('taxes.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="c-org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="c-dir"><%= i18n.__('taxes.f.direction') %></label><select class="form-select form-select-sm rounded-0" id="c-dir"><option value="sale"><%= i18n.__('taxes.dir.sale') %></option><option value="purchase"><%= i18n.__('taxes.dir.purchase') %></option></select></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="c-date"><%= i18n.__('taxes.f.date') %></label><input type="date" class="form-control form-control-sm rounded-0" id="c-date" /></div>
+							<div class="col-6 col-sm-1"><label class="form-label small mb-1" for="c-pc"><%= i18n.__('taxes.f.party_country') %></label><input type="text" class="form-control form-control-sm rounded-0 text-uppercase" id="c-pc" maxlength="2" /></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="c-pk"><%= i18n.__('taxes.f.party_kind') %></label><select class="form-select form-select-sm rounded-0" id="c-pk"><option value="any"><%= i18n.__('taxes.kind_party.any') %></option><option value="business"><%= i18n.__('taxes.kind_party.business') %></option><option value="person"><%= i18n.__('taxes.kind_party.person') %></option></select></div>
+							<div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="c-incl" /><label class="form-check-label small" for="c-incl"><%= i18n.__('taxes.f.prices_include') %></label></div></div>
+							<div class="col-12" id="c-lines"></div>
+							<div class="col-12 d-flex gap-2"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="c-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('taxes.line_add') %></button><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('taxes.calc') %></button></div>
+						</form>
+						<div id="c-out"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Універсальна форма -->
+		<div class="modal fade" id="f-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="f-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="f-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('taxes.close') %>"></button>
+					</div>
+					<div class="modal-body row g-2" id="f-body"></div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="f-delete"><%= i18n.__('taxes.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('taxes.cancel') %></button>
+						<% if (perm.add || perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('taxes.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const USERS = <%- JSON.stringify(users).replace(/</g, '\\u003c') %>;
+				const ORGS = <%- JSON.stringify(organizations.map((o) => ({ id: o.id, name: o.name_short }))).replace(/</g, '\\u003c') %>;
+				const OPT = <%- JSON.stringify({ kinds, events, rateKinds, roundings, modes }) %>;
+				const $ = (id) => document.getElementById(id);
+				const taxesBodyTable = new Tabulator("#taxes-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('taxes.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('taxes.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "mono", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('taxes.f.country') %>", field: "country", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.rates') %>", field: "rates", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-edit"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const groupsBodyTable = new Tabulator("#groups-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('taxes.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('taxes.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "mono", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('taxes.f.country') %>", field: "country", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.rates') %>", field: "rates", formatter: "html", headerSort: false, cssClass: "small mono", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-edit"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const rulesBodyTable = new Tabulator("#rules-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('taxes.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('taxes.f.priority') %>", field: "priority", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.direction') %>", field: "direction", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.organization') %>", field: "organization", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('taxes.f.tax_class') %>", field: "tax_class", formatter: "html", headerSort: false, cssClass: "mono small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.party') %>", field: "party", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('taxes.f.group') %>", field: "group", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-edit"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const profilesBodyTable = new Tabulator("#profiles-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('taxes.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('taxes.f.organization') %>", field: "organization", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('taxes.f.tax') %>", field: "tax", formatter: "html", headerSort: false, cssClass: "mono", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.registered') %>", field: "registered", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.reg_number') %>", field: "reg_number", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.valid') %>", field: "valid", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.period') %>", field: "period", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-edit"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const sumBodyTable = new Tabulator("#sum-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('taxes.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('taxes.f.reg_direction') %>", field: "reg_direction", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.tax') %>", field: "tax", formatter: "html", headerSort: false, cssClass: "mono", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.rate') %>", field: "rate", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.base') %>", field: "base", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxes.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxes.f.docs') %>", field: "docs", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const regBodyTable = new Tabulator("#reg-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('taxes.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('taxes.f.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.document') %>", field: "document", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.tax') %>", field: "tax", formatter: "html", headerSort: false, cssClass: "mono small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('taxes.f.base') %>", field: "base", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('taxes.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const dfmt = (d) => (d ? new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+				const fmt = (v) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('taxes.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				let C = null;
+
+				/* ═══ Універсальна форма ═══ */
+				const fModal = new bootstrap.Modal($("f-modal"));
+				let FORM = null;
+				const optList = (list, labels, val) => list.map((v) => `<option value="${esc(v)}"${String(val) === String(v) ? " selected" : ""}>${esc(labels ? labels[v] || v : v)}</option>`).join("");
+				function field(f, v) {
+					const id = `ff-${f.name}`;
+					const lab = `<label class="form-label small mb-1" for="${id}">${esc(<%- JSON.stringify(i18n.__('taxes.f')) %>[f.label || f.name] || f.name)}</label>`;
+					const col = f.col || "col-sm-6";
+					if (f.type === "check") return `<div class="${col}"><div class="form-check mt-4"><input class="form-check-input rounded-0" type="checkbox" id="${id}" data-n="${f.name}"${v ? " checked" : ""} /><label class="form-check-label" for="${id}">${esc(<%- JSON.stringify(i18n.__('taxes.f')) %>[f.label || f.name])}</label></div></div>`;
+					if (f.type === "select") return `<div class="${col}">${lab}<select class="form-select rounded-0" id="${id}" data-n="${f.name}">${f.options.map((o) => `<option value="${esc(o.v)}"${String(v ?? "") === String(o.v) ? " selected" : ""}>${esc(o.t)}</option>`).join("")}</select></div>`;
+					const hint = f.hint ? `<div class="form-text">${esc(f.hint)}</div>` : "";
+					if (f.type === "textarea") return `<div class="${col}">${lab}<textarea class="form-control rounded-0 mono" rows="${f.rows || 2}" id="${id}" data-n="${f.name}" maxlength="${f.max || 2000}">${esc(v ?? "")}</textarea>${hint}</div>`;
+					if (f.type === "rates")
+						return `<div class="col-12">${lab}<div id="${id}" data-n="${f.name}" data-kind="rates">${C.rates
+							.map((r) => {
+								const it = (v || []).find((x) => x.id_rate === r.id);
+								const tax = C.taxes.find((t) => t.id === r.id_tax) || {};
+								return `<div class="d-flex gap-3 align-items-center"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="${id}-${r.id}" value="${r.id}"${it ? " checked" : ""} /><label class="form-check-label" for="${id}-${r.id}"><span class="mono">${esc(tax.code)}.${esc(r.code)}</span> ${esc(r.name)}</label></div>
+								<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="${id}-c${r.id}" data-compound="${r.id}"${it && it.compound ? " checked" : ""} /><label class="form-check-label small" for="${id}-c${r.id}"><%= i18n.__('taxes.f.compound') %></label></div></div>`;
+							})
+							.join("") || `<span class="text-muted small"><%= i18n.__('taxes.rates_none') %></span>`}</div></div>`;
+					return `<div class="${col}">${lab}<input type="${f.type || "text"}" class="form-control rounded-0${f.mono ? " mono" : ""}${f.upper ? " text-uppercase" : ""}" id="${id}" data-n="${f.name}" value="${esc(v ?? "")}"${f.max ? ` maxlength="${f.max}"` : ""}${f.required ? " required" : ""}${f.disabled ? " disabled" : ""} /></div>`;
+				}
+				function openForm(title, fields, values, url, extra, delKind) {
+					FORM = { url, extra: extra || {}, id: values && values.id ? values.id : null, delKind };
+					$("f-title").textContent = title;
+					$("f-body").innerHTML = fields.map((f) => field(f, values ? values[f.name] : f.def)).join("") + (values && values.package ? `<div class="col-12 small text-muted">${esc(<%- JSON.stringify(i18n.__('taxes.package')) %>.replace("[name]", values.package))}</div>` : "");
+					if ($("f-delete")) $("f-delete").classList.toggle("d-none", !(values && values.id && !values.package && delKind));
+					fModal.show();
+				}
+				$("f-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("f-form").checkValidity()) return $("f-form").reportValidity();
+					const body = { ...FORM.extra, id: FORM.id };
+					$("f-body").querySelectorAll("[data-n]").forEach((el) => {
+						const n = el.dataset.n;
+						if (el.dataset.kind === "rates") body[n] = [...el.querySelectorAll('input[value]:checked')].map((c) => ({ id_rate: Number(c.value), compound: !!el.querySelector(`[data-compound="${c.value}"]`).checked }));
+						else if (el.type === "checkbox") body[n] = el.checked;
+						else if (["id_tax", "id_group", "id_organization", "id_user_responsible"].includes(n)) body[n] = Number(el.value) || null;
+						else if (["priority", "sort_order"].includes(n)) body[n] = Number(el.value) || 0;
+						else body[n] = el.value.trim();
+					});
+					try {
+						await post(FORM.url, body);
+						fModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						reloadAll().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("f-delete"))
+					$("f-delete").addEventListener("click", async () => {
+						if (!FORM || !FORM.id || !(await gcDialog.confirm("<%= i18n.__('taxes.delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/taxes/delete/", { kind: FORM.delKind, id: FORM.id });
+							fModal.hide();
+							notyf.success("<%= i18n.__('taxes.deleted') %>");
+							reloadAll().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Податки і ставки ═══ */
+				const TAX_FIELDS = () => [
+					{ name: "code", required: true, mono: true, upper: true, max: 32, col: "col-sm-3" },
+					{ name: "country", upper: true, max: 2, col: "col-sm-2" },
+					{ name: "name", required: true, max: 255, col: "col-sm-7" },
+					{ name: "kind", type: "select", options: OPT.kinds.map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.kind')) %>[k] })), col: "col-sm-4" },
+					{ name: "base_rule", type: "select", options: ["net", "gross"].map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.base')) %>[k] })), col: "col-sm-4" },
+					{ name: "event_rule", type: "select", options: OPT.events.map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.event')) %>[k] })), col: "col-sm-4" },
+					{ name: "rounding", type: "select", options: OPT.roundings.map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.rounding')) %>[k] })), col: "col-sm-4" },
+					{ name: "round_dp", type: "number", col: "col-sm-2" },
+					{ name: "round_mode", type: "select", options: OPT.modes.map((k) => ({ v: k, t: k })), col: "col-sm-3" },
+					{ name: "recoverable", type: "check", def: true, col: "col-sm-3" },
+					{ name: "account_output", mono: true, max: 16, col: "col-sm-3" },
+					{ name: "account_input", mono: true, max: 16, col: "col-sm-3" },
+					{ name: "active", type: "check", def: true, col: "col-sm-3" },
+				];
+				const RATE_FIELDS = () => [
+					{ name: "id_tax", label: "tax", type: "select", options: C.taxes.map((t) => ({ v: t.id, t: `${t.code}${t.country ? " · " + t.country : ""} — ${t.name}` })), col: "col-sm-6" },
+					{ name: "code", required: true, mono: true, upper: true, max: 32, col: "col-sm-3" },
+					{ name: "sort_order", type: "number", col: "col-sm-3" },
+					{ name: "name", required: true, max: 255, col: "col-12" },
+					{ name: "kind", label: "rate_kind", type: "select", options: OPT.rateKinds.map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.rkind')) %>[k] })), col: "col-sm-4" },
+					{ name: "param_code", mono: true, upper: true, max: 64, col: "col-sm-4" },
+					{ name: "value", col: "col-sm-4" },
+					{ name: "formula", type: "textarea", col: "col-12" },
+					{ name: "active", type: "check", def: true, col: "col-sm-3" },
+				];
+				function renderTaxes() {
+					// Ставки йдуть одразу під своїм податком
+					const list = C.taxes.flatMap((x) => [{ tax: x }, ...C.rates.filter((r) => r.id_tax === x.id).map((r) => ({ rate: r }))]);
+					taxesBodyTable.setData(
+						list.map(({ tax: x, rate: r }) => ({
+							_attr: { "data-edit": x ? `tax:${x.id}` : `rate:${r.id}`, class: x ? "table-light" : "" },
+							code: `${x ? `<b>${esc(x.code)}</b>` : `<span class="ps-4">${esc(r.code)}</span>`}`,
+							name: `${x ? `<b>${esc(x.name)}</b>${x.active ? "" : ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('taxes.inactive') %></span>`}` : esc(r.name)}`,
+							country: x ? esc(x.country || "—") : "",
+							rates: `${x ? `${esc(<%- JSON.stringify(i18n.__('taxes.kind')) %>[x.kind])} · ${esc(<%- JSON.stringify(i18n.__('taxes.base')) %>[x.base_rule])} · ${esc(<%- JSON.stringify(i18n.__('taxes.event')) %>[x.event_rule])} · ${esc(<%- JSON.stringify(i18n.__('taxes.rounding')) %>[x.rounding])}` : `${esc(<%- JSON.stringify(i18n.__('taxes.rkind')) %>[r.kind])}${r.param_code ? ` · <span class="mono">${esc(r.param_code)}</span>` : r.value !== "" ? ` · ${esc(r.value)}${r.kind === "percent" ? " %" : ""}` : ""}${r.formula ? ` · <span class="mono">${esc(r.formula)}</span>` : ""}`}`,
+						}))
+					);
+				}
+				if ($("tax-new")) $("tax-new").addEventListener("click", () => openForm("<%= i18n.__('taxes.tax_new') %>", TAX_FIELDS(), null, "/api/finance/taxes/taxes/save/", {}, "tax"));
+				if ($("rate-new")) $("rate-new").addEventListener("click", () => (C.taxes.length ? openForm("<%= i18n.__('taxes.rate_new') %>", RATE_FIELDS(), null, "/api/finance/taxes/rates/save/", {}, "rate") : gcDialog.alert("<%= i18n.__('taxes.no_tax') %>")));
+
+				/* ═══ Групи ═══ */
+				const GROUP_FIELDS = () => [
+					{ name: "code", required: true, mono: true, upper: true, max: 32, col: "col-sm-3" },
+					{ name: "country", upper: true, max: 2, col: "col-sm-2" },
+					{ name: "name", required: true, max: 255, col: "col-sm-7" },
+					{ name: "items", label: "rates", type: "rates" },
+					{ name: "active", type: "check", def: true, col: "col-sm-3" },
+				];
+				const rateName = (id) => {
+					const r = C.rates.find((x) => x.id === id);
+					const t = r && C.taxes.find((x) => x.id === r.id_tax);
+					return r ? `${t ? t.code : ""}.${r.code}` : "#" + id;
+				};
+				function renderGroups() {
+					groupsBodyTable.setData(
+						C.groups.map((g) => ({
+							_attr: { "data-edit": `group:${g.id}` },
+							code: esc(g.code),
+							name: esc(g.name),
+							country: esc(g.country || "—"),
+							rates: g.items.map((i) => esc(rateName(i.id_rate)) + (i.compound ? "*" : "")).join(" + "),
+						}))
+					);
+				}
+				if ($("group-new")) $("group-new").addEventListener("click", () => openForm("<%= i18n.__('taxes.group_new') %>", GROUP_FIELDS(), null, "/api/finance/taxes/groups/save/", {}, "group"));
+
+				/* ═══ Правила ═══ */
+				let RULES = [];
+				const pcName = (v) => (v === "" ? "<%= i18n.__('taxes.any') %>" : v === "=" ? "<%= i18n.__('taxes.same_country') %>" : v === "!" ? "<%= i18n.__('taxes.other_country') %>" : v);
+				const RULE_FIELDS = () => [
+					{ name: "direction", type: "select", options: ["sale", "purchase"].map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.dir')) %>[k] })), col: "col-sm-3" },
+					{ name: "id_organization", label: "organization", type: "select", options: [{ v: "", t: "<%= i18n.__('taxes.any') %>" }, ...ORGS.map((o) => ({ v: o.id, t: o.name }))], col: "col-sm-5" },
+					{ name: "priority", type: "number", def: 100, col: "col-sm-4" },
+					{ name: "tax_class", type: "select", options: [{ v: "", t: "<%= i18n.__('taxes.any') %>" }, ...C.classes.map((c) => ({ v: c.code, t: `${c.code} — ${c.name}` }))], col: "col-sm-6" },
+					{ name: "party_country", type: "select", options: [{ v: "", t: "<%= i18n.__('taxes.any') %>" }, { v: "=", t: "<%= i18n.__('taxes.same_country') %>" }, { v: "!", t: "<%= i18n.__('taxes.other_country') %>" }], col: "col-sm-3" },
+					{ name: "party_kind", type: "select", options: ["any", "business", "person"].map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.kind_party')) %>[k] })), col: "col-sm-3" },
+					{ name: "id_group", label: "group", type: "select", options: C.groups.map((g) => ({ v: g.id, t: `${g.code} — ${g.name}` })), col: "col-sm-6" },
+					{ name: "date_from", type: "date", col: "col-sm-3" },
+					{ name: "date_to", type: "date", col: "col-sm-3" },
+					{ name: "reverse_charge", type: "check", col: "col-sm-4" },
+					{ name: "active", type: "check", def: true, col: "col-sm-3" },
+					{ name: "note", max: 500, col: "col-12" },
+				];
+				async function loadRules() {
+					RULES = (await post("/api/finance/taxes/rules/")).rows;
+					rulesBodyTable.setData(
+						RULES.map((r) => ({
+							_attr: { "data-edit": `rule:${r.id}`, class: r.active ? "" : "text-muted" },
+							priority: r.priority,
+							direction: esc(<%- JSON.stringify(i18n.__('taxes.dir')) %>[r.direction]),
+							organization: esc(r.organization || "<%= i18n.__('taxes.any') %>"),
+							tax_class: esc(r.tax_class || "<%= i18n.__('taxes.any') %>"),
+							party: `${esc(pcName(r.party_country))} · ${esc(<%- JSON.stringify(i18n.__('taxes.kind_party')) %>[r.party_kind])}`,
+							group: `${esc(r.group)}${r.reverse_charge ? ` <span class="badge text-bg-warning rounded-0"><%= i18n.__('taxes.reverse_charge') %></span>` : ""}`,
+						}))
+					);
+				}
+				if ($("rule-new")) $("rule-new").addEventListener("click", () => openForm("<%= i18n.__('taxes.rule_new') %>", RULE_FIELDS(), null, "/api/finance/taxes/rules/save/", {}, "rule"));
+
+				/* ═══ Профілі ═══ */
+				let PROFILES = [];
+				const PROFILE_FIELDS = () => [
+					{ name: "id_organization", label: "organization", type: "select", options: ORGS.map((o) => ({ v: o.id, t: o.name })), col: "col-sm-6" },
+					{ name: "id_tax", label: "tax", type: "select", options: C.taxes.map((t) => ({ v: t.id, t: `${t.code}${t.country ? " · " + t.country : ""} — ${t.name}` })), col: "col-sm-6" },
+					{ name: "registered", type: "check", def: true, col: "col-sm-4" },
+					{ name: "reg_number", max: 64, col: "col-sm-8" },
+					{ name: "date_from", type: "date", required: true, col: "col-sm-4" },
+					{ name: "date_to", type: "date", col: "col-sm-4" },
+					{ name: "period", type: "select", options: ["month", "quarter", "year"].map((k) => ({ v: k, t: <%- JSON.stringify(i18n.__('taxes.period')) %>[k] })), col: "col-sm-4" },
+					{ name: "note", max: 500, col: "col-12" },
+					{ name: "benefits", type: "textarea", rows: 3, max: 5000, col: "col-12", hint: "<%= i18n.__('taxes.h.benefits') %>" },
+					{ name: "budget_accounts", type: "textarea", rows: 3, max: 5000, col: "col-12", hint: "<%= i18n.__('taxes.h.budget_accounts') %>" },
+					{ name: "declarations", max: 1000, col: "col-12", hint: "<%= i18n.__('taxes.h.declarations') %>" },
+					{ name: "legal_source", max: 500, col: "col-sm-8", hint: "<%= i18n.__('taxes.h.legal_source') %>" },
+					{ name: "rule_version", max: 64, col: "col-sm-4" },
+					{ name: "date_checked", type: "date", col: "col-sm-4" },
+					{ name: "id_user_responsible", label: "responsible", type: "select", options: [{ v: "", t: "—" }, ...USERS.map((u) => ({ v: u.id, t: u.name }))], col: "col-sm-8" },
+				];
+				async function loadProfiles() {
+					PROFILES = (await post("/api/finance/taxes/profiles/", {})).rows;
+					profilesBodyTable.setData(
+						PROFILES.map((p) => ({
+							_attr: { "data-edit": `profile:${p.id}` },
+							organization: esc(p.organization),
+							tax: esc(p.tax),
+							registered: esc(p.registered ? "<%= i18n.__('taxes.yes') %>" : "<%= i18n.__('taxes.no') %>"),
+							reg_number: esc(p.reg_number),
+							valid: `${esc(dfmt(p.date_from))} – ${esc(dfmt(p.date_to))}`,
+							period: esc(<%- JSON.stringify(i18n.__('taxes.period')) %>[p.period]),
+						}))
+					);
+				}
+				if ($("profile-new")) $("profile-new").addEventListener("click", () => (C.taxes.length ? openForm("<%= i18n.__('taxes.profile_new') %>", PROFILE_FIELDS(), null, "/api/finance/taxes/profiles/save/", {}, "profile") : gcDialog.alert("<%= i18n.__('taxes.no_tax') %>")));
+
+				/* Клік по рядку — редагування */
+				document.querySelectorAll(".tx-table").forEach((t) =>
+					t.addEventListener("click", (e) => {
+						const tr = e.target.closest(".tabulator-row[data-edit]");
+						if (!tr) return;
+						const [kind, id] = tr.dataset.edit.split(":");
+						const n = Number(id);
+						if (kind === "tax") openForm("<%= i18n.__('taxes.edit') %>", TAX_FIELDS(), C.taxes.find((x) => x.id === n), "/api/finance/taxes/taxes/save/", {}, "tax");
+						if (kind === "rate") openForm("<%= i18n.__('taxes.edit') %>", RATE_FIELDS(), C.rates.find((x) => x.id === n), "/api/finance/taxes/rates/save/", {}, "rate");
+						if (kind === "group") openForm("<%= i18n.__('taxes.edit') %>", GROUP_FIELDS(), C.groups.find((x) => x.id === n), "/api/finance/taxes/groups/save/", {}, "group");
+						if (kind === "rule") openForm("<%= i18n.__('taxes.edit') %>", RULE_FIELDS(), RULES.find((x) => x.id === n), "/api/finance/taxes/rules/save/", {}, "rule");
+						if (kind === "profile") openForm("<%= i18n.__('taxes.edit') %>", PROFILE_FIELDS(), PROFILES.find((x) => x.id === n), "/api/finance/taxes/profiles/save/", {}, "profile");
+					})
+				);
+
+				/* ═══ Регістр ═══ */
+				$("reg-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						const r = await post("/api/finance/taxes/register/", { id_organization: Number($("rg-org").value) || null, from: $("rg-from").value, to: $("rg-to").value, direction: $("rg-dir").value });
+						sumBodyTable.setData(
+							r.summary.map((s) => ({
+								reg_direction: esc(<%- JSON.stringify(i18n.__('taxes.reg')) %>[s.direction]),
+								tax: esc(s.tax),
+								rate: `<span class="mono">${esc(s.rate)}</span> ${s.rate_value != null ? esc(fmt(s.rate_value)) + (s.kind === "percent" ? " %" : "") : esc(<%- JSON.stringify(i18n.__('taxes.rkind')) %>[s.kind])}${s.reverse_charge ? ` <span class="badge text-bg-warning rounded-0"><%= i18n.__('taxes.reverse_charge') %></span>` : ""}`,
+								base: esc(fmt(s.base)),
+								amount: esc(fmt(s.amount)),
+								docs: s.docs,
+							}))
+						);
+						regBodyTable.setData(
+							r.rows.map((x) => ({
+								date: esc(dfmt(x.date_event)),
+								document: x.source_type === "order" ? `<a href="/orders/${esc(x.source_id)}/">${esc(x.doc_ref)}</a>` : esc(x.doc_ref),
+								tax: `${esc(x.tax)}.${esc(x.rate)}`,
+								base: `${esc(fmt(x.base))} ${esc(x.currency)}`,
+								amount: esc(fmt(x.amount)),
+							}))
+						);
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Калькулятор ═══ */
+				$("c-date").value = new Date().toISOString().slice(0, 10);
+				const cLine = () => `<div class="row g-2 mb-1" data-cline><div class="col-4 col-sm-2"><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0" data-c="amount" placeholder="<%= i18n.__('taxes.f.amount') %>" aria-label="<%= i18n.__('taxes.f.amount') %>" required /></div>
+					<div class="col-3 col-sm-1"><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0" data-c="qty" placeholder="<%= i18n.__('taxes.f.qty') %>" aria-label="<%= i18n.__('taxes.f.qty') %>" value="1" /></div>
+					<div class="col-5 col-sm-3"><select class="form-select form-select-sm rounded-0" data-c="tax_class" aria-label="<%= i18n.__('taxes.f.tax_class') %>"><option value="">—</option>${C.classes.map((c) => `<option value="${esc(c.code)}">${esc(c.code)} — ${esc(c.name)}</option>`).join("")}</select></div></div>`;
+				$("c-add").addEventListener("click", () => $("c-lines").insertAdjacentHTML("beforeend", cLine()));
+				$("calc-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("calc-form").checkValidity()) return $("calc-form").reportValidity();
+					try {
+						const lines = [...$("c-lines").querySelectorAll("[data-cline]")].map((r, i) => ({ key: String(i + 1), amount: r.querySelector('[data-c="amount"]').value.replace(",", "."), qty: r.querySelector('[data-c="qty"]').value.replace(",", ".") || "1", tax_class: r.querySelector('[data-c="tax_class"]').value }));
+						const { result } = await post("/api/finance/taxes/calc/", { id_organization: Number($("c-org").value), direction: $("c-dir").value, date: $("c-date").value, party_country: $("c-pc").value.toUpperCase(), party_kind: $("c-pk").value, prices_include_tax: $("c-incl").checked, lines });
+						$("c-out").innerHTML =
+							`<table class="table table-sm mt-2"><thead><tr><th><%= i18n.__('taxes.f.line') %></th><th class="text-end"><%= i18n.__('taxes.f.base') %></th><th><%= i18n.__('taxes.f.tax') %></th><th class="text-end"><%= i18n.__('taxes.f.amount') %></th></tr></thead><tbody>` +
+							result.lines
+								.map((l) => `<tr><td>${esc(l.key)}</td><td class="text-end mono">${esc(fmt(l.base))}</td><td class="small">${l.taxes.length ? l.taxes.map((t) => `<span class="mono">${esc(t.tax)}.${esc(t.rate)}</span> ${t.rate_value != null ? esc(fmt(t.rate_value)) : ""} → ${esc(fmt(t.amount))}${t.reverse_charge ? ` (<%= i18n.__('taxes.reverse_charge') %>)` : ""}`).join("<br>") : "<%= i18n.__('taxes.no_tax') %>"}</td><td class="text-end mono">${esc(fmt(l.gross))}</td></tr>`)
+								.join("") +
+							`<tr class="fw-bold"><td><%= i18n.__('taxes.total') %></td><td class="text-end mono">${esc(fmt(result.totals.base))}</td><td class="text-end mono">${esc(fmt(result.totals.tax))}</td><td class="text-end mono">${esc(fmt(result.totals.gross))}</td></tr></tbody></table>`;
+						gcGrid.all("c-out");
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				async function reloadAll() {
+					C = await post("/api/finance/taxes/");
+					renderTaxes();
+					renderGroups();
+					await Promise.all([loadRules(), loadProfiles()]);
+					if (!$("c-lines").children.length) $("c-lines").innerHTML = cLine();
+				}
+				reloadAll().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

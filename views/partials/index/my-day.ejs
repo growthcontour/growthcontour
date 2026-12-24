@@ -1,0 +1,66 @@
+<%#
+	Головна: "Мій день" — прострочені й сьогоднішні події користувача (дані з маршруту /, оновлення — скриптом сторінки).
+	Підписи часу й посилань готує маршрут / (у поясі й мові користувача).
+%>
+<div class="card border-primary rounded-0" id="home-my-day">
+	<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center">
+		<span><i class="fa-solid fa-list-check me-2"></i><%= i18n.__('index.home.my_day') %> <span class="badge text-bg-danger rounded-0 ms-1<%= home.overdue ? '' : ' d-none' %>" id="md-overdue"><%= home.overdue %></span></span>
+		<button type="button" class="btn btn-sm btn-light rounded-0" id="md-refresh" title="<%= i18n.__('index.home.refresh') %>"><i class="fa-solid fa-rotate"></i></button>
+	</div>
+	<div class="list-group list-group-flush home-scroll" id="md-list">
+		<% if (home.myDay.length) { home.myDay.forEach(function (e) { %>
+		<div class="list-group-item d-flex align-items-center gap-2<%= e.overdue ? ' list-group-item-danger' : '' %>">
+			<button type="button" class="btn btn-sm btn-success rounded-0" data-md-done="<%= e.id %>" title="<%= i18n.__('index.home.done') %>"><i class="fa-solid fa-check"></i></button>
+			<span class="text-nowrap small fw-semibold" style="min-width: 90px"><%= e.time_label %></span>
+			<i class="<%= e.type_icon || 'fa-solid fa-calendar' %>" style="color: <%= e.type_color || '#6c757d' %>"></i>
+			<a href="#" class="flex-grow-1 text-truncate" data-md-open="<%= e.id %>"><%= e.title %></a>
+			<% e.links.forEach(function (l) { %>
+			<% if (l.url) { %><a href="<%= l.url %>" class="badge text-bg-light border rounded-0 text-decoration-none"><i class="fa-solid <%= l.icon %> me-1"></i><%= l.label %></a><% } else { %><span class="badge text-bg-light border rounded-0"><i class="fa-solid <%= l.icon %> me-1"></i><%= l.label %></span><% } %>
+			<% }); %>
+		</div>
+		<% }); } else { %>
+		<div class="list-group-item text-center text-muted"><%= i18n.__('index.home.nothing_today') %></div>
+		<% } %>
+	</div>
+</div>
+<% if (typeof can === 'function' && can('projects')) { %>
+<%# Задачі проєктів на сьогодні: прострочені й з дедлайном сьогодні (повний список — "Мої задачі") %>
+<div class="card border-primary rounded-0 mt-3 d-none" id="home-my-tasks">
+	<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center">
+		<span><i class="fa-solid fa-diagram-project me-2"></i><%= i18n.__('projects.my_today') %> <span class="badge text-bg-danger rounded-0 ms-1 d-none" id="mt-overdue"></span></span>
+		<a class="btn btn-sm btn-light rounded-0" href="/projects/my/"><%= i18n.__('projects.my_title') %></a>
+	</div>
+	<div class="list-group list-group-flush home-scroll" id="mt-list"></div>
+</div>
+<script>
+	(function () {
+		const L = <%- JSON.stringify({ dep: i18n.__('projects.department') }).replace(/</g, '\\u003c') %>;
+		const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		const n = new Date();
+		const today = new Date(n.getTime() - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+		fetch("/api/projects/my/tasks/", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
+			.then((r) => (r.ok ? r.json() : null))
+			.then((d) => {
+				if (!d || !d.ok) return;
+				const rows = d.rows.filter((t) => t.due_date && String(t.due_date).slice(0, 10) <= today);
+				if (!rows.length) return;
+				const over = rows.filter((t) => String(t.due_date).slice(0, 10) < today).length;
+				if (over) {
+					document.getElementById("mt-overdue").textContent = over;
+					document.getElementById("mt-overdue").classList.remove("d-none");
+				}
+				document.getElementById("mt-list").innerHTML = rows
+					.slice(0, 30)
+					.map((t) => {
+						const late = String(t.due_date).slice(0, 10) < today;
+						return `<a class="list-group-item list-group-item-action d-flex gap-2 align-items-center${late ? " list-group-item-danger" : ""}" href="${t.id_project ? `/projects/${t.id_project}/?task=${t.id}` : t.ref_type === "deal" ? `/deals/${t.ref_id}` : `/projects/my/`}">
+							<span class="small text-muted text-nowrap">${esc(t.id_project ? t.code + "-" + t.number : "#" + t.id)}</span><span class="text-truncate flex-grow-1">${esc(t.title)}</span>
+							${t.id_assignee ? "" : `<span class="badge text-bg-info rounded-0">${esc(t.department_name || L.dep)}</span>`}</a>`;
+					})
+					.join("");
+				document.getElementById("home-my-tasks").classList.remove("d-none");
+			})
+			.catch(() => {});
+	})();
+</script>
+<% } %>

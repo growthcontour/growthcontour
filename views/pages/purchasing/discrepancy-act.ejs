@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title><%= i18n.__('purchasing.po.act') %> <%= d.po.number %></title>
+		<style>
+			body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 24px; }
+			h1 { font-size: 16px; text-align: center; margin: 0 0 4px; }
+			.sub { text-align: center; margin-bottom: 16px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+			th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+			th { background: #f0f0f0; }
+			.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+			.tot td { font-weight: bold; }
+			.parties { display: flex; gap: 24px; margin-top: 28px; }
+			.parties > div { flex: 1; }
+			.sign { margin-top: 36px; border-top: 1px solid #000; padding-top: 2px; font-size: 11px; }
+			.toolbar { margin-bottom: 16px; }
+			.result { margin-top: 12px; font-weight: bold; }
+			img.stamp { max-height: 90px; }
+			@media print { .toolbar { display: none; } body { margin: 10mm; } }
+		</style>
+	</head>
+	<body>
+		<% const L = i18n.__('lang_iso'); const fmt = (v) => { if (v === null || v === undefined) return ''; const dp = String(v).includes('.') ? String(v).split('.')[1].length : 0; return Number(v).toLocaleString(L, { minimumFractionDigits: dp, maximumFractionDigits: dp }); }; const dt = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString(L) : ''); %>
+		<div class="toolbar"><button type="button" id="print"><%= i18n.__('purchasing.print') %></button></div>
+		<h1><%= i18n.__('purchasing.po.act_title', { date: dt(d.date) }) %></h1>
+		<div class="sub"><%= i18n.__('purchasing.po.act_order', { number: d.po.number, date: dt(d.po.date) }) %><% if (d.document) { %>, <%= d.document %><% } %></div>
+		<p><b><%= i18n.__('purchasing.po.buyer') %>:</b> <%= d.buyer.name %><% if (d.buyer.code) { %>, <%= d.buyer.code %><% } %><br /><b><%= i18n.__('purchasing.f.supplier') %>:</b> <%= d.po.supplier || '' %><% if (d.po.tax_number) { %>, <%= d.po.tax_number %><% } %><br /><b><%= i18n.__('purchasing.f.warehouse') %>:</b> <%= d.po.warehouse || '' %></p>
+		<table>
+			<thead><tr><th>#</th><th><%= i18n.__('purchasing.f.name') %></th><th><%= i18n.__('purchasing.po.what') %></th><th class="num"><%= i18n.__('purchasing.f.qty') %></th><% if (cost) { %><th class="num"><%= i18n.__('purchasing.po.price_order') %></th><th class="num"><%= i18n.__('purchasing.po.price_fact') %></th><% } %><th><%= i18n.__('purchasing.po.reason') %></th><th><%= i18n.__('purchasing.po.resolution') %></th></tr></thead>
+			<tbody>
+				<% d.rows.forEach(function (r, i) { %>
+				<tr><td><%= i + 1 %></td><td><%= r.name %><% if (r.sku) { %> (<%= r.sku %>)<% } %></td><td><%= i18n.__('purchasing.po.kind.' + r.kind) %></td><td class="num"><%= fmt(r.qty) %> <%= r.unit %></td><% if (cost) { %><td class="num"><%= fmt(r.price_order) %></td><td class="num"><%= fmt(r.price_fact) %></td><% } %><td><%= [r.reason ? i18n.__('purchasing.po.reasons.' + r.reason) : '', r.note].filter(Boolean).join(': ') %></td><td><%= r.resolution ? i18n.__('purchasing.po.res.' + r.resolution) : '' %></td></tr>
+				<% }) %>
+			</tbody>
+		</table>
+		<div class="parties">
+			<div><b><%= d.buyer.name %></b><div class="sign"><%= i18n.__('purchasing.po.signature') %></div></div>
+			<div><b><%= d.po.supplier || '' %></b><div class="sign"><%= i18n.__('purchasing.po.signature') %></div></div>
+		</div>
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

@@ -1,0 +1,439 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('rates.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('rates.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('organizations.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('rates.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<% if (perm.add) { %>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0" id="rate-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('rates.add_rates') %></button>
+				<button type="button" class="btn btn-primary rounded-0" id="type-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('rates.add_type') %></button>
+			</div>
+		</div>
+		<% } %>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('rates.help') %></div>
+
+				<!-- Типи курсів -->
+				<div class="card rounded-0 mb-4">
+					<div class="card-header rounded-0"><b><%= i18n.__('rates.types') %></b></div>
+					<div class="table-responsive">
+						<table class="table table-sm table-hover align-middle mb-0">
+							<thead>
+								<tr>
+									<th><%= i18n.__('rates.f.name') %></th>
+									<th><%= i18n.__('rates.f.code') %></th>
+									<th><%= i18n.__('rates.f.provider') %></th>
+									<th><%= i18n.__('rates.f.base_currency') %></th>
+									<th><%= i18n.__('rates.f.last_date') %></th>
+									<th class="text-end"><%= i18n.__('rates.f.count') %></th>
+									<th></th>
+								</tr>
+							</thead>
+							<tbody id="types-body"></tbody>
+						</table>
+					</div>
+				</div>
+
+				<!-- Історія -->
+				<div class="card rounded-0 mb-4">
+					<div class="card-header rounded-0"><b><%= i18n.__('rates.history') %></b></div>
+					<div class="card-body pb-0">
+						<form class="row g-2 align-items-end" id="h-filter">
+							<div class="col-sm-6 col-lg-3">
+								<label class="form-label small mb-1" for="h-type"><%= i18n.__('rates.f.type') %></label>
+								<select class="form-select form-select-sm rounded-0" id="h-type"></select>
+							</div>
+							<div class="col-sm-6 col-lg-2">
+								<label class="form-label small mb-1" for="h-currency"><%= i18n.__('rates.f.currency') %></label>
+								<select class="form-select form-select-sm rounded-0" id="h-currency">
+									<option value=""><%= i18n.__('rates.all') %></option>
+									<% currencies.forEach(function (c) { %><option value="<%= c %>"><%= c %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-sm-6 col-lg-2">
+								<label class="form-label small mb-1" for="h-from"><%= i18n.__('rates.f.from') %></label>
+								<input type="date" class="form-control form-control-sm rounded-0" id="h-from" />
+							</div>
+							<div class="col-sm-6 col-lg-2">
+								<label class="form-label small mb-1" for="h-to"><%= i18n.__('rates.f.to') %></label>
+								<input type="date" class="form-control form-control-sm rounded-0" id="h-to" />
+							</div>
+							<div class="col-auto">
+								<button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('rates.show') %></button>
+							</div>
+						</form>
+					</div>
+					<div class="table-responsive mt-3">
+						<table class="table table-sm table-hover align-middle mb-0">
+							<thead>
+								<tr>
+									<th><%= i18n.__('rates.f.date') %></th>
+									<th><%= i18n.__('rates.f.type') %></th>
+									<th><%= i18n.__('rates.f.currency') %></th>
+									<th class="text-end"><%= i18n.__('rates.f.rate') %></th>
+									<th><%= i18n.__('rates.f.source') %></th>
+									<th><%= i18n.__('rates.f.user') %></th>
+									<th></th>
+								</tr>
+							</thead>
+							<tbody id="h-body"></tbody>
+						</table>
+					</div>
+					<div class="card-footer rounded-0 d-flex align-items-center gap-2">
+						<span class="small text-muted" id="h-total"></span>
+						<div class="ms-auto btn-group">
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" id="h-prev" aria-label="<%= i18n.__('rates.prev') %>"><i class="fa-solid fa-angle-left"></i></button>
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" id="h-next" aria-label="<%= i18n.__('rates.next') %>"><i class="fa-solid fa-angle-right"></i></button>
+						</div>
+					</div>
+				</div>
+
+				<!-- Перевірка перерахунку -->
+				<div class="card rounded-0">
+					<div class="card-header rounded-0"><b><%= i18n.__('rates.convert') %></b></div>
+					<div class="card-body">
+						<form class="row g-2 align-items-end" id="cv-form">
+							<div class="col-sm-6 col-lg-2">
+								<label class="form-label small mb-1" for="cv-amount"><%= i18n.__('rates.f.amount') %></label>
+								<input class="form-control form-control-sm rounded-0" id="cv-amount" inputmode="decimal" value="100" required />
+							</div>
+							<div class="col-6 col-lg-1">
+								<label class="form-label small mb-1" for="cv-from"><%= i18n.__('rates.f.from_currency') %></label>
+								<select class="form-select form-select-sm rounded-0" id="cv-from"><% currencies.forEach(function (c, i) { %><option<%= i === 1 ? ' selected' : '' %>><%= c %></option><% }) %></select>
+							</div>
+							<div class="col-6 col-lg-1">
+								<label class="form-label small mb-1" for="cv-to"><%= i18n.__('rates.f.to_currency') %></label>
+								<select class="form-select form-select-sm rounded-0" id="cv-to"><% currencies.forEach(function (c, i) { %><option<%= i === 0 ? ' selected' : '' %>><%= c %></option><% }) %></select>
+							</div>
+							<div class="col-sm-6 col-lg-2">
+								<label class="form-label small mb-1" for="cv-date"><%= i18n.__('rates.f.date') %></label>
+								<input type="date" class="form-control form-control-sm rounded-0" id="cv-date" value="<%= today %>" />
+							</div>
+							<div class="col-sm-6 col-lg-3">
+								<label class="form-label small mb-1" for="cv-type"><%= i18n.__('rates.f.type') %></label>
+								<select class="form-select form-select-sm rounded-0" id="cv-type"></select>
+							</div>
+							<div class="col-auto">
+								<button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('rates.calc') %></button>
+							</div>
+						</form>
+						<div class="mt-2" id="cv-out"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Тип курсу -->
+		<div class="modal fade" id="type-modal" tabindex="-1" aria-labelledby="type-title" aria-hidden="true">
+			<div class="modal-dialog">
+				<form class="modal-content rounded-0" id="type-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="type-title"><%= i18n.__('rates.type') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('rates.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="mb-2">
+							<label class="form-label" for="t-name"><%= i18n.__('rates.f.name') %></label>
+							<input class="form-control rounded-0" id="t-name" maxlength="128" required />
+						</div>
+						<div class="mb-2">
+							<label class="form-label" for="t-code"><%= i18n.__('rates.f.code') %></label>
+							<input class="form-control rounded-0" id="t-code" maxlength="32" pattern="[a-z0-9_]{1,32}" required />
+							<div class="form-text"><%= i18n.__('rates.code_help') %></div>
+						</div>
+						<div class="mb-2">
+							<label class="form-label" for="t-provider"><%= i18n.__('rates.f.provider') %></label>
+							<select class="form-select rounded-0" id="t-provider"></select>
+							<div class="form-text"><%= i18n.__('rates.provider_help') %></div>
+						</div>
+						<div class="mb-2">
+							<label class="form-label" for="t-base"><%= i18n.__('rates.f.base_currency') %></label>
+							<select class="form-select rounded-0" id="t-base"><% currencies.forEach(function (c) { %><option><%= c %></option><% }) %></select>
+							<div class="form-text"><%= i18n.__('rates.base_help') %></div>
+						</div>
+						<div class="mb-2">
+							<label class="form-label" for="t-note"><%= i18n.__('rates.f.note') %></label>
+							<input class="form-control rounded-0" id="t-note" maxlength="500" />
+						</div>
+						<div class="form-check">
+							<input class="form-check-input rounded-0" type="checkbox" id="t-active" checked />
+							<label class="form-check-label" for="t-active"><%= i18n.__('rates.f.active') %></label>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('rates.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('rates.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Ручне введення курсів -->
+		<div class="modal fade" id="rate-modal" tabindex="-1" aria-labelledby="rate-title" aria-hidden="true">
+			<div class="modal-dialog">
+				<form class="modal-content rounded-0" id="rate-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="rate-title"><%= i18n.__('rates.add_rates') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('rates.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-2 mb-2">
+							<div class="col-7">
+								<label class="form-label" for="r-type"><%= i18n.__('rates.f.type') %></label>
+								<select class="form-select rounded-0" id="r-type"></select>
+							</div>
+							<div class="col-5">
+								<label class="form-label" for="r-date"><%= i18n.__('rates.f.date') %></label>
+								<input type="date" class="form-control rounded-0" id="r-date" value="<%= today %>" required />
+							</div>
+						</div>
+						<div class="form-text mb-2" id="r-hint"></div>
+						<table class="table table-sm align-middle mb-0">
+							<thead>
+								<tr>
+									<th><%= i18n.__('rates.f.currency') %></th>
+									<th><%= i18n.__('rates.f.units') %></th>
+									<th><%= i18n.__('rates.f.rate') %></th>
+								</tr>
+							</thead>
+							<tbody id="r-body"></tbody>
+						</table>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('rates.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('rates.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const CURRENCIES = <%- JSON.stringify(currencies) %>;
+				const T = <%- JSON.stringify({
+					server: i18n.__('rates.e.server'), saved: i18n.__('rates.saved'), empty: i18n.__('rates.empty'), all: i18n.__('rates.all'), default: i18n.__('rates.default'),
+					make_default: i18n.__('rates.make_default'), edit: i18n.__('rates.edit'), remove: i18n.__('rates.remove'), refresh: i18n.__('rates.refresh'), refreshed: i18n.__('rates.refreshed'),
+					inactive: i18n.__('rates.inactive'), confirm_delete_type: i18n.__('rates.confirm_delete_type'), confirm_delete_rate: i18n.__('rates.confirm_delete_rate'), confirm_default: i18n.__('rates.confirm_default'),
+					total: i18n.__('rates.total'), hint: i18n.__('rates.rate_hint'), result: i18n.__('rates.result'), nothing: i18n.__('rates.e.nothing'),
+					p: { manual: i18n.__('rates.provider.manual'), catalog: i18n.__('rates.provider.catalog') }
+				}).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const typesBodyGrid = gcGrid("types-body");
+				const hBodyGrid = gcGrid("h-body");
+				const rBodyGrid = gcGrid("r-body");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (tpl, vars) => String(tpl).replace(/\[(\w+)\]/g, (m, k) => (k in vars ? vars[k] : m));
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || T.server);
+					return d;
+				}
+				let TYPES = [];
+				let PROVIDERS = [];
+				const providerName = (k) => T.p[k] || (PROVIDERS.find((p) => p.key === k) || {}).name || k;
+				const typeOptions = (withAll) => (withAll ? `<option value="">${esc(T.all)}</option>` : "") + TYPES.map((t) => `<option value="${t.id}"${t.is_default && !withAll ? " selected" : ""}>${esc(t.name)} (${esc(t.base_currency)})</option>`).join("");
+
+				/* ─── Типи ─── */
+				async function loadTypes() {
+					const d = await post("/api/settings/rates/types/");
+					TYPES = d.rows;
+					PROVIDERS = d.providers;
+					typesBodyGrid.set(TYPES.map(
+						(t) => `<tr${t.active ? "" : ' class="text-muted"'}>
+							<td><b>${esc(t.name)}</b>${t.is_default ? ` <span class="badge text-bg-primary rounded-0"><i class="fa-solid fa-star me-1"></i>${esc(T.default)}</span>` : ""}${t.active ? "" : ` <span class="badge text-bg-secondary rounded-0">${esc(T.inactive)}</span>`}${t.note ? `<div class="small text-muted">${esc(t.note)}</div>` : ""}</td>
+							<td><code>${esc(t.code)}</code></td>
+							<td>${esc(providerName(t.provider))}</td>
+							<td>${esc(t.base_currency)}</td>
+							<td>${esc(t.last_date ? String(t.last_date).slice(0, 10) : "—")}</td>
+							<td class="text-end">${t.rates_count}</td>
+							<td class="text-end text-nowrap">
+								${PERM.edit && t.provider !== "manual" ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-refresh="${t.id}" title="${esc(T.refresh)}" aria-label="${esc(T.refresh)}"><i class="fa-solid fa-rotate"></i></button>` : ""}
+								${PERM.edit && !t.is_default && t.active ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-default="${t.id}" title="${esc(T.make_default)}" aria-label="${esc(T.make_default)}"><i class="fa-regular fa-star"></i></button>` : ""}
+								${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-edit="${t.id}" title="${esc(T.edit)}" aria-label="${esc(T.edit)}"><i class="fa-solid fa-pen"></i></button>` : ""}
+								${PERM.delete && !t.is_default ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-delete-type="${t.id}" title="${esc(T.remove)}" aria-label="${esc(T.remove)}"><i class="fa-solid fa-trash"></i></button>` : ""}
+							</td></tr>`
+					).join(""));
+					const keep = $("h-type").value;
+					$("h-type").innerHTML = typeOptions(true);
+					$("h-type").value = keep;
+					$("cv-type").innerHTML = typeOptions(false);
+					$("r-type").innerHTML = TYPES.filter((t) => t.active).map((t) => `<option value="${t.id}"${t.is_default ? " selected" : ""}>${esc(t.name)} (${esc(t.base_currency)})</option>`).join("");
+					$("t-provider").innerHTML = PROVIDERS.map((p) => `<option value="${esc(p.key)}">${esc(providerName(p.key))}</option>`).join("");
+				}
+
+				let editing = 0;
+				const typeModal = new bootstrap.Modal($("type-modal"));
+				function openType(t) {
+					editing = t ? t.id : 0;
+					$("t-name").value = t ? t.name : "";
+					$("t-code").value = t ? t.code : "";
+					$("t-provider").value = t ? t.provider : "manual";
+					$("t-base").value = t ? t.base_currency : CURRENCIES[0];
+					$("t-note").value = t ? t.note || "" : "";
+					$("t-active").checked = t ? t.active : true;
+					typeModal.show();
+				}
+				if ($("type-add")) $("type-add").addEventListener("click", () => openType(null));
+				$("type-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("type-form").checkValidity()) return $("type-form").reportValidity();
+					try {
+						await post("/api/settings/rates/type/save/", { id: editing, name: $("t-name").value.trim(), code: $("t-code").value.trim(), provider: $("t-provider").value, base_currency: $("t-base").value, note: $("t-note").value.trim(), active: $("t-active").checked });
+						typeModal.hide();
+						notyf.success(T.saved);
+						await loadTypes();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				document.addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-edit],[data-default],[data-delete-type],[data-refresh],[data-delete-rate]");
+					if (!b) return;
+					try {
+						if (b.dataset.edit) return openType(TYPES.find((t) => t.id === Number(b.dataset.edit)));
+						if (b.dataset.default) {
+							if (!(await gcDialog.confirm(T.confirm_default))) return;
+							await post("/api/settings/rates/type/default/", { id: Number(b.dataset.default) });
+						}
+						if (b.dataset.deleteType) {
+							if (!(await gcDialog.confirm(T.confirm_delete_type, { danger: true }))) return;
+							await post("/api/settings/rates/type/delete/", { id: Number(b.dataset.deleteType) });
+						}
+						if (b.dataset.refresh) {
+							b.disabled = true;
+							const r = await post("/api/settings/rates/type/refresh/", { id: Number(b.dataset.refresh) }).finally(() => (b.disabled = false));
+							notyf.success(fill(T.refreshed, { n: r.saved, date: r.date }));
+						}
+						if (b.dataset.deleteRate) {
+							if (!(await gcDialog.confirm(T.confirm_delete_rate, { danger: true }))) return;
+							await post("/api/settings/rates/delete/", { id: Number(b.dataset.deleteRate) });
+						}
+						await loadTypes();
+						await loadHistory();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* ─── Історія ─── */
+				let page = 1;
+				async function loadHistory() {
+					const d = await post("/api/settings/rates/history/", { id_rate_type: Number($("h-type").value) || null, currency: $("h-currency").value || null, from: $("h-from").value, to: $("h-to").value, page, limit: 50 });
+					hBodyGrid.set(d.rows.length
+						? d.rows
+								.map(
+									(r) => `<tr><td>${esc(r.rate_date)}</td><td>${esc(r.type_name)}</td><td><b>${esc(r.currency)}</b></td>
+							<td class="text-end font-monospace">${Number(r.units) > 1 ? esc(r.units) + " " + esc(r.currency) + " = " : ""}${esc(r.rate)} ${esc(r.base_currency)}</td>
+							<td>${esc(providerName(r.source))}</td><td>${esc(r.user_name || "—")}</td>
+							<td class="text-end">${PERM.delete ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-delete-rate="${r.id}" aria-label="${esc(T.remove)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</td></tr>`
+								)
+								.join("")
+						: `<tr><td colspan="7" class="text-muted">${esc(T.empty)}</td></tr>`);
+					$("h-total").textContent = fill(T.total, { n: d.total });
+					$("h-prev").disabled = page <= 1;
+					$("h-next").disabled = page * d.limit >= d.total;
+				}
+				$("h-filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					page = 1;
+					loadHistory().catch((err) => gcDialog.alert(err.message));
+				});
+				$("h-prev").addEventListener("click", () => {
+					page = Math.max(1, page - 1);
+					loadHistory().catch((err) => gcDialog.alert(err.message));
+				});
+				$("h-next").addEventListener("click", () => {
+					page++;
+					loadHistory().catch((err) => gcDialog.alert(err.message));
+				});
+
+				/* ─── Ручне введення ─── */
+				const rateModal = new bootstrap.Modal($("rate-modal"));
+				function rateRows() {
+					const t = TYPES.find((x) => x.id === Number($("r-type").value));
+					const base = t ? t.base_currency : CURRENCIES[0];
+					$("r-hint").textContent = fill(T.hint, { base });
+					rBodyGrid.set(CURRENCIES.filter((c) => c !== base)
+						.map(
+							(c) => `<tr data-cur="${esc(c)}"><td><b>${esc(c)}</b></td>
+						<td style="width:7rem"><input class="form-control form-control-sm rounded-0" data-k="units" type="number" min="1" step="1" value="1" aria-label="${esc(c)}" /></td>
+						<td><input class="form-control form-control-sm rounded-0 font-monospace" data-k="rate" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,10})?" aria-label="${esc(c)}" /></td></tr>`
+						)
+						.join(""));
+				}
+				if ($("rate-add"))
+					$("rate-add").addEventListener("click", () => {
+						rateRows();
+						rateModal.show();
+					});
+				$("r-type").addEventListener("change", rateRows);
+				$("rate-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("rate-form").checkValidity()) return $("rate-form").reportValidity();
+					const items = [...rBodyGrid.rows]
+						.map((tr) => ({ currency: tr.dataset.cur, units: Number(tr.querySelector('[data-k="units"]').value) || 1, rate: tr.querySelector('[data-k="rate"]').value.trim().replace(",", ".") }))
+						.filter((x) => x.rate);
+					if (!items.length) return gcDialog.alert(T.nothing);
+					try {
+						await post("/api/settings/rates/save/", { id_rate_type: Number($("r-type").value), rate_date: $("r-date").value, items });
+						rateModal.hide();
+						notyf.success(T.saved);
+						await loadTypes();
+						await loadHistory();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* ─── Перевірка перерахунку ─── */
+				$("cv-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						const r = await post("/api/settings/rates/convert/", { amount: $("cv-amount").value.trim().replace(",", "."), from: $("cv-from").value, to: $("cv-to").value, date: $("cv-date").value, id_rate_type: Number($("cv-type").value) || null });
+						$("cv-out").innerHTML = `<b class="fs-5">${esc(r.amount)} ${esc($("cv-to").value)}</b> <span class="text-muted small ms-2">${esc(fill(T.result, { rate: r.rate, from: $("cv-from").value, to: $("cv-to").value, date: r.rate_date }))}</span>`;
+					} catch (err) {
+						$("cv-out").innerHTML = `<span class="text-danger">${esc(err.message)}</span>`;
+					}
+				});
+
+				loadTypes()
+					.then(loadHistory)
+					.catch((err) => gcDialog.alert(err.message));
+			})();
+		</script>
+	</body>
+</html>

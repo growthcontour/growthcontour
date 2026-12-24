@@ -1,0 +1,715 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('inventory.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.mono { font-family: var(--bs-font-monospace); }
+			.inv-table .tabulator-row[data-edit] { cursor: pointer; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('inventory.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('inventory.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-2"><%= i18n.__('inventory.help') %></div>
+				<div class="alert alert-warning rounded-0 py-2 small d-none" id="queue-alert"></div>
+				<ul class="nav nav-tabs" role="tablist">
+					<% ['balances', 'movements', 'layers', 'landed', 'customs', 'commission', 'queue'].forEach((t, i) => { %>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0<% if (!i) { %> active<% } %>" data-bs-toggle="tab" data-bs-target="#tab-<%= t %>" data-tab="<%= t %>" type="button" role="tab"><%= i18n.__('inventory.tab.' + t) %></button></li>
+					<% }) %>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="tab-balances" role="tabpanel">
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('inventory.tab.balances') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#b-form-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="b-form-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<form class="row g-2 align-items-end" id="b-form">
+										<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="b-org"><%= i18n.__('inventory.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="b-org"><option value=""><%= i18n.__('inventory.all') %></option><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select></div>
+										<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="b-wh"><%= i18n.__('inventory.f.warehouse') %></label><select class="form-select form-select-sm rounded-0" id="b-wh"><option value=""><%= i18n.__('inventory.all') %></option><% warehouses.forEach((w) => { %><option value="<%= w.id %>"><%= w.name %><% if (w.transit) { %> (<%= i18n.__('inventory.transit') %>)<% } %></option><% }) %></select></div>
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="b-date"><%= i18n.__('inventory.f.date') %></label><input type="date" class="form-control form-control-sm rounded-0" id="b-date" /></div>
+										<div class="col-6 col-sm-3 col-lg-2"><label class="form-label small mb-1" for="b-search"><%= i18n.__('inventory.f.search') %></label><input type="search" class="form-control form-control-sm rounded-0" id="b-search" maxlength="100" /></div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('inventory.show') %></button></div>
+									</form>
+								</div>
+							</div>
+							<div class="inv-table" id="b-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-movements" role="tabpanel">
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('inventory.tab.movements') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#m-form-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="m-form-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<form class="row g-2 align-items-end" id="m-form">
+										<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="m-org"><%= i18n.__('inventory.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="m-org"><option value=""><%= i18n.__('inventory.all') %></option><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select></div>
+										<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="m-wh"><%= i18n.__('inventory.f.warehouse') %></label><select class="form-select form-select-sm rounded-0" id="m-wh"><option value=""><%= i18n.__('inventory.all') %></option><% warehouses.forEach((w) => { %><option value="<%= w.id %>"><%= w.name %></option><% }) %></select></div>
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="m-from"><%= i18n.__('inventory.f.from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="m-from" /></div>
+										<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="m-to"><%= i18n.__('inventory.f.to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="m-to" /></div>
+										<div class="col-6 col-sm-3 col-lg-2"><label class="form-label small mb-1" for="m-search"><%= i18n.__('inventory.f.search') %></label><input type="search" class="form-control form-control-sm rounded-0" id="m-search" maxlength="100" /></div>
+										<div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="m-est" /><label class="form-check-label small" for="m-est"><%= i18n.__('inventory.only_estimated') %></label></div></div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('inventory.show') %></button></div>
+									</form>
+								</div>
+							</div>
+							<div class="inv-table" id="m-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-layers" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('inventory.layers_help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('inventory.tab.layers') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#l-form-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="l-form-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<form class="row g-2 align-items-end" id="l-form">
+										<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="l-wh"><%= i18n.__('inventory.f.warehouse') %></label><select class="form-select form-select-sm rounded-0" id="l-wh"><option value=""><%= i18n.__('inventory.all') %></option><% warehouses.forEach((w) => { %><option value="<%= w.id %>"><%= w.name %></option><% }) %></select></div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('inventory.show') %></button></div>
+									</form>
+								</div>
+							</div>
+							<div class="inv-table" id="l-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-landed" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('inventory.landed_help') %></div>
+						<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="lc-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('inventory.landed_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('inventory.tab.landed') %></span></div>
+							<div class="inv-table" id="lc-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-customs" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('inventory.customs_help') %></div>
+						<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="cd-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('inventory.customs_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('inventory.tab.customs') %></span></div>
+							<div class="inv-table" id="cd-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-commission" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('inventory.commission_help') %></div>
+						<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="cm-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('inventory.commission_new') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('inventory.tab.commission') %></span></div>
+							<div class="inv-table" id="cm-body"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-queue" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('inventory.policy_help') %><% if (canPolicy) { %> <a href="/finance/policy/"><%= i18n.__('inventory.policy_link') %></a><% } %></div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('inventory.tab.queue') %></span></div>
+							<div id="p-body"></div>
+						</div>
+						<% if (perm.edit) { %><div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-sm btn-primary rounded-0" id="recalc"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('inventory.recalc') %></button><button type="button" class="btn btn-sm btn-secondary rounded-0 d-none" id="retry"><%= i18n.__('inventory.retry') %></button></div><% } %>
+						<div id="q-errors" class="mt-2"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="lc-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="lc-form" novalidate>
+					<div class="modal-header"><h5 class="modal-title" id="lc-title"><%= i18n.__('inventory.landed_new') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('inventory.close') %>"></button></div>
+					<div class="modal-body row g-2">
+						<div class="col-12"><label class="form-label small mb-1" for="lc-doc-q"><%= i18n.__('inventory.f.receipt') %></label><input type="search" class="form-control rounded-0" id="lc-doc-q" placeholder="<%= i18n.__('inventory.receipt_search') %>" maxlength="64" /><select class="form-select rounded-0 mt-1" id="lc-doc" required></select></div>
+						<div class="col-sm-6"><label class="form-label small mb-1" for="lc-date"><%= i18n.__('inventory.f.date') %></label><input type="date" class="form-control rounded-0" id="lc-date" required /></div>
+						<div class="col-sm-6"><label class="form-label small mb-1" for="lc-sup"><%= i18n.__('inventory.f.supplier_id') %></label><input type="number" min="1" class="form-control rounded-0" id="lc-sup" /></div>
+						<div class="col-12"><label class="form-label small mb-1" for="lc-desc"><%= i18n.__('inventory.f.description') %></label><input type="text" class="form-control rounded-0" id="lc-desc" maxlength="255" required /></div>
+						<div class="col-7"><label class="form-label small mb-1" for="lc-amount"><%= i18n.__('inventory.f.amount') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="lc-amount" required /></div>
+						<div class="col-5"><label class="form-label small mb-1" for="lc-cur"><%= i18n.__('inventory.f.currency') %></label><select class="form-select rounded-0" id="lc-cur"><% currencies.forEach((c) => { %><option value="<%= c %>"><%= c %></option><% }) %></select></div>
+						<div class="col-12 form-text"><%= i18n.__('inventory.supplier_help') %></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="lc-delete"><%= i18n.__('inventory.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('inventory.cancel') %></button>
+						<% if (perm.add || perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('inventory.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<div class="modal fade" id="cd-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="cd-form" novalidate>
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('inventory.customs_one') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('inventory.close') %>"></button></div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-7"><label class="form-label small mb-1" for="cd-number"><%= i18n.__('inventory.f.customs_number') %></label><input type="text" class="form-control rounded-0" id="cd-number" maxlength="64" required /></div><div class="col-sm-5"><label class="form-label small mb-1" for="cd-date"><%= i18n.__('inventory.f.date') %></label><input type="date" class="form-control rounded-0" id="cd-date" required /></div>
+						<div class="col-12"><label class="form-label small mb-1" for="cd-doc-q"><%= i18n.__('inventory.f.receipt') %></label><input type="search" class="form-control rounded-0" id="cd-doc-q" placeholder="<%= i18n.__('inventory.receipt_search') %>" maxlength="64" /><select class="form-select rounded-0 mt-1" id="cd-doc" required></select></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cd-value"><%= i18n.__('inventory.f.value_cur') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-value" required /></div><div class="col-sm-4"><label class="form-label small mb-1" for="cd-cur"><%= i18n.__('inventory.f.currency') %></label><select class="form-select rounded-0" id="cd-cur"><% currencies.forEach((c) => { %><option value="<%= c %>"><%= c %></option><% }) %></select></div><div class="col-sm-4"><label class="form-label small mb-1" for="cd-rate"><%= i18n.__('inventory.f.rate') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-rate" /></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cd-customs"><%= i18n.__('inventory.f.customs_value') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-customs" /></div><div class="col-sm-4"><label class="form-label small mb-1" for="cd-dutyp"><%= i18n.__('inventory.f.duty_rate') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-dutyp" /></div><div class="col-sm-4"><label class="form-label small mb-1" for="cd-duty"><%= i18n.__('inventory.f.duty') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-duty" /></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cd-excise"><%= i18n.__('inventory.f.excise') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-excise" /></div><div class="col-sm-4"><label class="form-label small mb-1" for="cd-fee"><%= i18n.__('inventory.f.fee') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-fee" /></div><div class="col-sm-4"></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cd-vatp"><%= i18n.__('inventory.f.import_vat_rate') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-vatp" /></div><div class="col-sm-4"><label class="form-label small mb-1" for="cd-vat"><%= i18n.__('inventory.f.import_vat') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cd-vat" /></div>
+						<div class="col-12 form-text"><%= i18n.__('inventory.customs_calc_help') %></div>
+						<div class="col-12"><label class="form-label small mb-1" for="cd-note"><%= i18n.__('inventory.f.note') %></label><input type="text" class="form-control rounded-0" id="cd-note" maxlength="500" /></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="cd-delete"><%= i18n.__('inventory.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('inventory.cancel') %></button>
+						<% if (perm.add || perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('inventory.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<div class="modal fade" id="cm-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="cm-form" novalidate>
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('inventory.commission_one') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('inventory.close') %>"></button></div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-8"><label class="form-label small mb-1" for="cm-wh"><%= i18n.__('inventory.f.warehouse') %></label><select class="form-select rounded-0" id="cm-wh" required></select><div class="form-text" id="cm-dir"></div></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cm-number"><%= i18n.__('inventory.f.commission_number') %></label><input type="text" maxlength="64" placeholder="<%= i18n.__('inventory.commission_auto') %>" class="form-control rounded-0" id="cm-number" /></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cm-from"><%= i18n.__('inventory.f.from') %></label><input type="date" required class="form-control rounded-0" id="cm-from" /></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cm-to"><%= i18n.__('inventory.f.to') %></label><input type="date" required class="form-control rounded-0" id="cm-to" /></div>
+						<div class="col-sm-4"><label class="form-label small mb-1" for="cm-date"><%= i18n.__('inventory.f.date') %></label><input type="date" required class="form-control rounded-0" id="cm-date" /></div>
+						<div class="col-sm-3"><label class="form-label small mb-1" for="cm-percent"><%= i18n.__('inventory.f.commission_percent') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cm-percent" /></div>
+						<div class="col-sm-3"><label class="form-label small mb-1" for="cm-sum"><%= i18n.__('inventory.f.commission') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cm-sum" /></div>
+						<div class="col-sm-3"><label class="form-label small mb-1" for="cm-vatp"><%= i18n.__('inventory.f.commission_vat_rate') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cm-vatp" /></div>
+						<div class="col-sm-3"><label class="form-label small mb-1" for="cm-vat"><%= i18n.__('inventory.f.commission_vat') %></label><input type="text" inputmode="decimal" class="form-control rounded-0" id="cm-vat" /></div>
+						<div class="col-12 form-check ms-2" id="cm-pv-box"><input class="form-check-input rounded-0" type="checkbox" id="cm-pv" /><label class="form-check-label small" for="cm-pv"><%= i18n.__('inventory.commission_party_vat') %></label></div>
+						<div class="col-12 form-text mt-0"><%= i18n.__('inventory.commission_calc_help') %></div>
+						<div class="col-12"><label class="form-label small mb-1" for="cm-note"><%= i18n.__('inventory.f.note') %></label><input type="text" class="form-control rounded-0" id="cm-note" maxlength="500" /></div>
+						<div class="col-12"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="cm-calc"><%= i18n.__('inventory.commission_calc') %></button><div class="small mt-2 d-none" id="cm-result"></div></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="cm-delete"><%= i18n.__('inventory.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('inventory.cancel') %></button>
+						<% if (perm.add || perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('inventory.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const $ = (id) => document.getElementById(id);
+				const bBodyTable = new Tabulator("#b-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('inventory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('inventory.f.warehouse') %>", field: "warehouse", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.product') %>", field: "product", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.qty') %>", field: "qty", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.unit') %>", field: "unit", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.value') %>", field: "value", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.method') %>", field: "method", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const mBodyTable = new Tabulator("#m-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('inventory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('inventory.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.product') %>", field: "product", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.warehouse') %>", field: "warehouse", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.type') %>", field: "type", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.document') %>", field: "document", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.qty') %>", field: "qty", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.unit') %>", field: "unit", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.qty_after') %>", field: "qty_after", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.value_after') %>", field: "value_after", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const lBodyTable = new Tabulator("#l-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('inventory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('inventory.f.warehouse') %>", field: "warehouse", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.product') %>", field: "product", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.date_in') %>", field: "date_in", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.qty') %>", field: "qty", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.unit') %>", field: "unit", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.value') %>", field: "value", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const lcBodyTable = new Tabulator("#lc-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('inventory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('inventory.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.document') %>", field: "document", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.description') %>", field: "description", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.supplier') %>", field: "supplier", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.amount_base') %>", field: "amount_base", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-edit"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const cdBodyTable = new Tabulator("#cd-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('inventory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('inventory.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.customs_number') %>", field: "customs_number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.document') %>", field: "document", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.supplier') %>", field: "supplier", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.value_cur') %>", field: "value_cur", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.customs_value') %>", field: "customs_value", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.duty') %>", field: "duty", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.excise') %>", field: "excise", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.fee') %>", field: "fee", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.import_vat') %>", field: "import_vat", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-edit"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const cmBodyTable = new Tabulator("#cm-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('inventory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('inventory.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.commission_number') %>", field: "commission_number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.warehouse') %>", field: "warehouse", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.commission_direction') %>", field: "commission_direction", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.party') %>", field: "party", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.commission_period') %>", field: "commission_period", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.sold') %>", field: "sold", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.commission') %>", field: "commission", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.commission_vat') %>", field: "commission_vat", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('inventory.f.payable') %>", field: "payable", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const pBodyTable = new Tabulator("#p-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('inventory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('inventory.f.organization') %>", field: "organization", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('inventory.f.method') %>", field: "method", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.allocation') %>", field: "allocation", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.negative') %>", field: "negative", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('inventory.f.policy_version') %>", field: "policy_version", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const dfmt = (d) => (d ? new Date(String(d).length === 10 ? d + "T00:00:00Z" : d).toLocaleDateString(LANG, String(d).length === 10 ? { timeZone: "UTC" } : {}) : "");
+				const dtfmt = (d) => (d ? new Date(d).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				const money2 = (v) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+				const num = (v, dp = 4) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString(LANG, { maximumFractionDigits: dp }));
+				const today = () => new Date().toISOString().slice(0, 10);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('inventory.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const val = (id) => $(id).value.trim();
+				const idv = (id) => Number($(id).value) || null;
+				const prod = (r) => `<span class="mono small">${esc(r.sku || "")}</span> ${esc(r.name)}`;
+				const est = (r) => (r.estimated ? ` <span class="badge text-bg-warning rounded-0" title="<%= i18n.__('inventory.estimated') %>">≈</span>` : "");
+
+				/* ═══ Залишки ═══ */
+				$("b-date").value = today();
+				async function loadBalances() {
+					const d = await post("/api/finance/inventory/balances/", { id_organization: idv("b-org"), id_warehouse: idv("b-wh"), date: val("b-date"), search: val("b-search") });
+					bBodyTable.setData(
+						d.rows.length ? [
+							...d.rows.map((r) => ({
+								warehouse: `${esc(r.warehouse)}${r.transit ? ` <span class="badge text-bg-info rounded-0"><%= i18n.__('inventory.transit') %></span>` : ""}${r.foreign ? ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('inventory.foreign') %></span>` : ""}`,
+								product: prod(r),
+								qty: num(r.qty, 3),
+								unit: num(r.unit),
+								value: `${money2(r.value)}${est(r)}`,
+								method: esc(<%- JSON.stringify(i18n.__('inventory.method')) %>[r.method] || r.method),
+							})),
+							{ _attr: { class: "fw-bold" }, warehouse: `<%= i18n.__('inventory.total') %>${d.limited ? ` <span class="small text-muted fw-normal"><%= i18n.__('inventory.limited') %></span>` : ""}`, qty: num(d.totals.qty, 3), value: money2(d.totals.value) },
+						] : []
+					);
+				}
+				$("b-form").addEventListener("submit", (e) => (e.preventDefault(), loadBalances().catch(fail)));
+
+				/* ═══ Рухи ═══ */
+				async function loadMoves() {
+					const d = await post("/api/finance/inventory/movements/", { id_organization: idv("m-org"), id_warehouse: idv("m-wh"), from: val("m-from"), to: val("m-to"), search: val("m-search"), estimated: $("m-est").checked });
+					mBodyTable.setData(
+						d.rows.length ? [
+							...d.rows.map((r) => {
+								const link = r.ref_type === "order" && r.ref_id ? `/orders/${r.ref_id}/` : "";
+								return {
+									date: esc(dtfmt(r.date)),
+									product: prod(r),
+									warehouse: esc(r.warehouse),
+									type: esc(<%- JSON.stringify(i18n.__('inventory.mtype')) %>[r.type] || r.type),
+									document: link ? `<a href="${link}">${esc(r.ref)}</a>` : esc(r.ref),
+									qty: num(r.qty, 3),
+									unit: num(r.unit),
+									amount: `${money2(r.amount)}${est(r)}`,
+									qty_after: num(r.qty_after, 3),
+									value_after: money2(r.value_after),
+								};
+							}),
+							...(d.limited ? [{ date: `<span class="small text-muted"><%= i18n.__('inventory.limited') %></span>` }] : []),
+						] : []
+					);
+				}
+				$("m-form").addEventListener("submit", (e) => (e.preventDefault(), loadMoves().catch(fail)));
+
+				/* ═══ Партії FIFO ═══ */
+				async function loadLayers() {
+					const d = await post("/api/finance/inventory/layers/", { id_warehouse: idv("l-wh") });
+					lBodyTable.setData(
+						d.rows.map((r) => ({
+							warehouse: esc(r.warehouse),
+							product: prod(r),
+							date_in: esc(dtfmt(r.date)),
+							qty: num(r.qty, 3),
+							unit: num(r.unit),
+							value: money2(r.value),
+						}))
+					);
+				}
+				$("l-form").addEventListener("submit", (e) => (e.preventDefault(), loadLayers().catch(fail)));
+
+				/* ═══ Додаткові витрати ═══ */
+				let LC = [];
+				let lcEdit = null;
+				const lcModal = new bootstrap.Modal($("lc-modal"));
+				async function loadLanded() {
+					const d = await post("/api/finance/inventory/landed/", {});
+					LC = d.rows;
+					lcBodyTable.setData(
+						LC.map((r) => ({
+							_attr: { "data-edit": r.id },
+							date: esc(dfmt(r.date)),
+							document: `${esc(r.doc_number)}${r.external_number ? ` · ${esc(r.external_number)}` : ""}${r.doc_status !== "posted" ? ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('inventory.cancelled_doc') %></span>` : ""}`,
+							description: esc(r.description),
+							supplier: esc(r.supplier),
+							amount: `${money2(r.amount)} ${esc(r.currency)}`,
+							amount_base: money2(r.amount_base),
+						}))
+					);
+				}
+				let qTimer = null;
+				async function searchReceipts(selected, box = "lc-doc") {
+					const d = await post("/api/finance/inventory/receipts/", { q: val(`${box}-q`) });
+					const rows = d.rows.slice();
+					if (selected && !rows.some((r) => r.id === selected.id)) rows.unshift(selected);
+					$(box).innerHTML = `<option value=""><%= i18n.__('inventory.choose') %></option>` + rows.map((r) => `<option value="${r.id}" data-sup="${r.id_supplier || ""}"${selected && selected.id === r.id ? " selected" : ""}>${esc(r.number)}${r.external_number ? " · " + esc(r.external_number) : ""} · ${esc(dfmt(r.date))}${r.supplier ? " · " + esc(r.supplier) : ""}</option>`).join("");
+				}
+				$("lc-doc-q").addEventListener("input", () => {
+					clearTimeout(qTimer);
+					qTimer = setTimeout(() => searchReceipts(null).catch(fail), 300);
+				});
+				$("lc-doc").addEventListener("change", () => {
+					const o = $("lc-doc").selectedOptions[0];
+					if (o && o.dataset.sup && !$("lc-sup").value) $("lc-sup").value = o.dataset.sup;
+				});
+				function openLanded(r) {
+					lcEdit = r ? r.id : null;
+					$("lc-title").textContent = r ? "<%= i18n.__('inventory.edit') %>" : "<%= i18n.__('inventory.landed_new') %>";
+					$("lc-doc-q").value = "";
+					$("lc-date").value = r ? r.date : today();
+					$("lc-sup").value = r && r.id_supplier ? r.id_supplier : "";
+					$("lc-desc").value = r ? r.description : "";
+					$("lc-amount").value = r ? r.amount : "";
+					$("lc-cur").value = r ? r.currency : $("lc-cur").options[0].value;
+					if ($("lc-delete")) $("lc-delete").classList.toggle("d-none", !r);
+					searchReceipts(r ? { id: r.id_document, number: r.doc_number, external_number: r.external_number, date: r.date, id_supplier: r.id_supplier, supplier: r.supplier } : null).catch(fail);
+					lcModal.show();
+				}
+				if ($("lc-new")) $("lc-new").addEventListener("click", () => openLanded(null));
+				$("lc-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-edit]");
+					if (!tr || !(PERM.edit || PERM.delete)) return;
+					const r = LC.find((x) => x.id === Number(tr.dataset.edit));
+					// Рядок митної декларації змінюється в самій декларації
+					if (r && r.id_customs) return gcDialog.alert(<%- JSON.stringify(i18n.__('inventory.e.customs_row')) %>);
+					if (r) openLanded(r);
+				});
+				$("lc-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("lc-form").checkValidity()) return $("lc-form").reportValidity();
+					try {
+						await post("/api/finance/inventory/landed/save/", { id: lcEdit, id_document: idv("lc-doc"), date: val("lc-date"), id_supplier: idv("lc-sup"), description: val("lc-desc"), amount: val("lc-amount"), currency: $("lc-cur").value });
+						lcModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						loadLanded().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("lc-delete"))
+					$("lc-delete").addEventListener("click", async () => {
+						if (!lcEdit || !(await gcDialog.confirm("<%= i18n.__('inventory.delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/inventory/landed/delete/", { id: lcEdit });
+							lcModal.hide();
+							notyf.success("<%= i18n.__('inventory.deleted') %>");
+							loadLanded().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Митні декларації ═══ */
+				let CD = [];
+				let cdEdit = null;
+				const cdModal = new bootstrap.Modal($("cd-modal"));
+				async function loadCustoms() {
+					CD = (await post("/api/finance/inventory/customs/", {})).rows;
+					cdBodyTable.setData(
+						CD.map((r) => ({
+							_attr: { "data-edit": r.id },
+							date: esc(dfmt(r.date)),
+							customs_number: esc(r.number),
+							document: `${esc(r.doc_number)}${r.external_number ? ` · ${esc(r.external_number)}` : ""}`,
+							supplier: esc(r.supplier),
+							value_cur: `${money2(r.value_cur)} ${esc(r.currency)}`,
+							customs_value: money2(r.customs_value),
+							duty: money2(r.duty),
+							excise: money2(r.excise),
+							fee: money2(r.fee),
+							import_vat: money2(r.vat),
+						}))
+					);
+				}
+				const CD_FIELDS = { "cd-number": "number", "cd-value": "value_cur", "cd-rate": "rate", "cd-customs": "customs_value", "cd-duty": "duty", "cd-excise": "excise", "cd-fee": "fee", "cd-vat": "vat", "cd-note": "note" };
+				function openCustoms(r) {
+					cdEdit = r ? r.id : null;
+					for (const [id, k] of Object.entries(CD_FIELDS)) $(id).value = r ? r[k] : "";
+					["cd-dutyp", "cd-vatp", "cd-doc-q"].forEach((id) => ($(id).value = ""));
+					$("cd-date").value = r ? r.date : today();
+					$("cd-cur").value = r ? r.currency : $("cd-cur").options[0].value;
+					if ($("cd-delete")) $("cd-delete").classList.toggle("d-none", !r);
+					searchReceipts(r ? { id: r.id_document, number: r.doc_number, external_number: r.external_number, date: r.date, id_supplier: r.id_supplier, supplier: r.supplier } : null, "cd-doc").catch(fail);
+					cdModal.show();
+				}
+				if ($("cd-new")) $("cd-new").addEventListener("click", () => openCustoms(null));
+				$("cd-doc-q").addEventListener("input", () => {
+					clearTimeout(qTimer);
+					qTimer = setTimeout(() => searchReceipts(null, "cd-doc").catch(fail), 300);
+				});
+				$("cd-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-edit]");
+					if (tr && (PERM.edit || PERM.delete)) openCustoms(CD.find((x) => x.id === Number(tr.dataset.edit)));
+				});
+				$("cd-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("cd-form").checkValidity()) return $("cd-form").reportValidity();
+					try {
+						await post("/api/finance/inventory/customs/save/", { id: cdEdit, id_document: idv("cd-doc"), date: val("cd-date"), currency: $("cd-cur").value, duty_rate: val("cd-dutyp"), vat_rate: val("cd-vatp"), ...Object.fromEntries(Object.entries(CD_FIELDS).map(([id, k]) => [k, val(id)])) });
+						cdModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						loaded.delete("landed");
+						loadCustoms().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("cd-delete"))
+					$("cd-delete").addEventListener("click", async () => {
+						if (!cdEdit || !(await gcDialog.confirm("<%= i18n.__('inventory.delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/inventory/customs/delete/", { id: cdEdit });
+							cdModal.hide();
+							notyf.success("<%= i18n.__('inventory.deleted') %>");
+							loaded.delete("landed");
+							loadCustoms().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Комісія ═══ */
+				let CM = [];
+				let CMW = [];
+				let cmEdit = null;
+				const cmModal = new bootstrap.Modal($("cm-modal"));
+				async function loadCommission() {
+					const d = await post("/api/finance/inventory/commission/", {});
+					CM = d.rows;
+					CMW = d.warehouses;
+					cmBodyTable.setData(
+						CM.map((r) => ({
+							_attr: { "data-edit": r.id },
+							date: esc(dfmt(r.date)),
+							commission_number: esc(r.number),
+							warehouse: esc(r.warehouse),
+							commission_direction: esc(<%- JSON.stringify(i18n.__('inventory.commission_dir')) %>[r.direction]),
+							party: esc(r.party),
+							commission_period: `${esc(dfmt(r.from))} – ${esc(dfmt(r.to))}`,
+							sold: money2(r.gross),
+							commission: money2(r.commission),
+							commission_vat: money2(r.commission_vat),
+							payable: money2(Number(r.gross) - Number(r.commission)),
+							actions: `<a class="btn btn-sm btn-secondary rounded-0" target="_blank" rel="noopener" href="/finance/inventory/commission/${r.id}/print/" title="<%= i18n.__('inventory.print') %>" aria-label="<%= i18n.__('inventory.print') %>"><i class="fa-solid fa-print"></i></a>`,
+						}))
+					);
+				}
+				const cmBody = () => ({ id: cmEdit, id_warehouse: idv("cm-wh"), from: val("cm-from"), to: val("cm-to"), percent: val("cm-percent"), vat_rate: val("cm-vatp"), commission: val("cm-sum"), commission_vat: val("cm-vat"), party_vat: $("cm-pv").checked });
+				function cmWarehouse(fill) {
+					const w = CMW.find((x) => x.id === idv("cm-wh"));
+					$("cm-dir").textContent = w ? <%- JSON.stringify(i18n.__('inventory.commission_dir_help')) %>[w.direction] : "";
+					$("cm-pv-box").classList.toggle("d-none", !!w && w.direction !== "issued");
+					if (fill && w) $("cm-percent").value = w.percent;
+					$("cm-result").classList.add("d-none");
+				}
+				$("cm-wh").addEventListener("change", () => cmWarehouse(true));
+				function openCommission(r) {
+					cmEdit = r ? r.id : null;
+					$("cm-wh").innerHTML = `<option value=""><%= i18n.__('inventory.choose_wh') %></option>` + CMW.map((w) => `<option value="${w.id}"${r && r.id_warehouse === w.id ? " selected" : ""}>${esc(w.name)} · ${esc(<%- JSON.stringify(i18n.__('inventory.commission_dir')) %>[w.direction])}</option>`).join("");
+					// За замовчуванням — минулий місяць, дата звіту — його останній день
+					const now = new Date();
+					const day = (y, m, x) => new Date(Date.UTC(y, m, x)).toISOString().slice(0, 10);
+					const last = day(now.getFullYear(), now.getMonth(), 0);
+					$("cm-from").value = r ? r.from : day(now.getFullYear(), now.getMonth() - 1, 1);
+					$("cm-to").value = r ? r.to : last;
+					$("cm-date").value = r ? r.date : last;
+					$("cm-number").value = r ? r.number : "";
+					$("cm-percent").value = r ? r.percent : "";
+					$("cm-vatp").value = r ? r.vat_rate : "";
+					$("cm-sum").value = r ? r.commission : "";
+					$("cm-vat").value = r ? r.commission_vat : "";
+					$("cm-pv").checked = !!(r && r.party_vat);
+					$("cm-note").value = r ? r.note : "";
+					if ($("cm-delete")) $("cm-delete").classList.toggle("d-none", !r);
+					cmWarehouse(false);
+					cmModal.show();
+				}
+				if ($("cm-new")) $("cm-new").addEventListener("click", () => openCommission(null));
+				$("cm-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-edit]");
+					if (tr && !e.target.closest("a") && (PERM.edit || PERM.delete)) openCommission(CM.find((x) => x.id === Number(tr.dataset.edit)));
+				});
+				// Зміна відсотка або ставки — суми рахуються заново
+				$("cm-percent").addEventListener("input", () => (($("cm-sum").value = ""), ($("cm-vat").value = "")));
+				["cm-vatp", "cm-sum"].forEach((id) => $(id).addEventListener("input", () => ($("cm-vat").value = "")));
+				$("cm-calc").addEventListener("click", async () => {
+					if (!$("cm-form").checkValidity()) return $("cm-form").reportValidity();
+					try {
+						const d = await post("/api/finance/inventory/commission/preview/", cmBody());
+						const x = { n: d.count, gross: money2(d.gross), commission: money2(d.commission), vat: money2(d.commission_vat), payable: money2(Number(d.gross) - Number(d.commission)) };
+						$("cm-result").textContent = "<%= i18n.__('inventory.commission_result') %>".replace(/\{\{(\w+)\}\}/g, (m, k) => x[k]);
+						$("cm-result").classList.remove("d-none");
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("cm-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("cm-form").checkValidity()) return $("cm-form").reportValidity();
+					try {
+						await post("/api/finance/inventory/commission/save/", { ...cmBody(), date: val("cm-date"), number: val("cm-number"), note: val("cm-note") });
+						cmModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						loadCommission().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("cm-delete"))
+					$("cm-delete").addEventListener("click", async () => {
+						if (!cmEdit || !(await gcDialog.confirm("<%= i18n.__('inventory.delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/inventory/commission/delete/", { id: cmEdit });
+							cmModal.hide();
+							notyf.success("<%= i18n.__('inventory.deleted') %>");
+							loadCommission().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Черга переоцінки і чинна політика організацій ═══ */
+				async function loadPolicy() {
+					const d = await post("/api/finance/inventory/queue/", {});
+					pBodyTable.setData(
+						d.rows.map((p) => ({
+							organization: esc(p.name),
+							method: esc(<%- JSON.stringify(i18n.__('inventory.method')) %>[p.method] || p.method),
+							allocation: esc(<%- JSON.stringify(i18n.__('inventory.allocation')) %>[p.allocation] || p.allocation),
+							negative: esc(<%- JSON.stringify(i18n.__('policies.v.inventory.negative')) %>[p.negative] || p.negative),
+							policy_version: `${p.version ? esc("<%= i18n.__('inventory.policy_version') %>".replace("{{v}}", p.version).replace("{{date}}", dfmt(p.date_from))) : `<span class="text-muted"><%= i18n.__('inventory.policy_defaults') %></span>`}`,
+						}))
+					);
+					const q = d.queue;
+					$("queue-alert").classList.toggle("d-none", !q.pending && !q.failed);
+					$("queue-alert").textContent = [q.pending ? "<%= i18n.__('inventory.queue') %>".replace("{{n}}", q.pending) : "", q.failed ? "<%= i18n.__('inventory.failed') %>".replace("{{n}}", q.failed) : ""].filter(Boolean).join(" ");
+					if ($("retry")) $("retry").classList.toggle("d-none", !q.failed);
+					$("q-errors").innerHTML = q.errors.length ? `<table class="table table-sm small mb-0"><tbody>${q.errors.map((x) => `<tr><td class="mono">${esc(x.sku || "#" + x.id_product)}</td><td class="text-danger">${esc(x.error)}</td></tr>`).join("")}</tbody></table>` : "";
+					gcGrid.all("q-errors");
+				}
+				if ($("recalc"))
+					$("recalc").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('inventory.recalc_confirm') %>"))) return;
+						try {
+							const r = await post("/api/finance/inventory/recalc/", {});
+							notyf.success("<%= i18n.__('inventory.queued') %>".replace("{{n}}", r.queued));
+							loadPolicy().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("retry"))
+					$("retry").addEventListener("click", async () => {
+						try {
+							await post("/api/finance/inventory/retry/", {});
+							loadPolicy().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				const loaders = { balances: loadBalances, movements: loadMoves, layers: loadLayers, landed: loadLanded, customs: loadCustoms, commission: loadCommission, queue: loadPolicy };
+				const loaded = new Set();
+				document.querySelectorAll("[data-tab]").forEach((b) =>
+					b.addEventListener("shown.bs.tab", () => {
+						const t = b.dataset.tab;
+						if (loaded.has(t) && t !== "queue") return;
+						loaded.add(t);
+						loaders[t]().catch(fail);
+					})
+				);
+				loaded.add("balances");
+				loadBalances().catch(fail);
+				loadPolicy().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

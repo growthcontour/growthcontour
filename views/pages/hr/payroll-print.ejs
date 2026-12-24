@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<meta charset="utf-8" />
+		<title><%= docs.length ? docs[0].title + ' ' + docs[0].sub : i18n.__('hr.payroll.title') %></title>
+		<style>
+			@page { size: A4 <%= docs.length && docs[0].wide ? 'landscape' : 'portrait' %>; margin: 12mm; }
+			body { font: 11px/1.35 Arial, sans-serif; color: #000; margin: 12px; }
+			section { break-after: page; margin-bottom: 28px; }
+			section:last-child { break-after: auto; }
+			h1 { font-size: 15px; margin: 4px 0; text-align: center; }
+			h2 { font-size: 12px; margin: 12px 0 4px; }
+			.sub { text-align: center; margin-bottom: 10px; }
+			table { width: 100%; margin-bottom: 10px; border-collapse: collapse; }
+			th, td { border: 1px solid #000; padding: 3px 5px; vertical-align: top; }
+			th { font-weight: 600; text-align: left; }
+			td:first-child { white-space: nowrap; }
+			.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+			.many { font-size: 8.5px; }
+			.many th, .many td { padding: 2px 3px; }
+			.many th { overflow-wrap: anywhere; hyphens: auto; }
+			tfoot td { font-weight: 700; }
+			tr { break-inside: avoid; }
+			.sign { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 24px; }
+		</style>
+	</head>
+	<body>
+		<% docs.forEach((d) => { %>
+		<section>
+			<div><%= d.org %></div>
+			<h1><%= d.title %></h1>
+			<div class="sub"><%= d.sub %></div>
+			<% d.tables.forEach((x) => { %>
+			<% if (x.title) { %><h2><%= x.title %></h2><% } %>
+			<table<% if (x.cols.length > 13) { %> class="many"<% } %>>
+				<thead><tr><% x.cols.forEach((c) => { %><th class="<%= c.num ? 'num' : '' %>" <% if (c.num) { %>style="white-space: normal"<% } %>><%= c.name %></th><% }) %></tr></thead>
+				<tbody><% x.rows.forEach((r) => { %><tr><% r.forEach((v, i) => { %><td class="<%= x.cols[i].num ? 'num' : '' %>"><%= x.cols[i].num && d.wide && Number(v) === 0 ? '' : v %></td><% }) %></tr><% }) %></tbody>
+				<% if (x.foot) { %><tfoot><tr><% x.foot.forEach((v, i) => { %><td class="<%= x.cols[i].num ? 'num' : '' %>"><%= v %></td><% }) %></tr></tfoot><% } %>
+			</table>
+			<% }) %>
+			<% if (d.sign.length) { %><div class="sign"><% d.sign.forEach((s) => { %><div><%= s %> ____________________</div><% }) %></div><% } %>
+		</section>
+		<% }) %>
+		<% if (!docs.length) { %><p><%= i18n.__('hr.empty') %></p><% } %>
+	</body>
+</html>

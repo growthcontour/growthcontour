@@ -1,0 +1,852 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('journal.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#j-body .tabulator-row { cursor: pointer; }
+			#j-body .tabulator-row.st-reversed .tabulator-cell { color: var(--bs-secondary-color); }
+			.ln-card { border: 1px solid var(--bs-border-color); padding: 0.5rem; margin-bottom: 0.5rem; background: #fff; }
+			.ln-card .dims .input-group { margin-top: 0.25rem; }
+			.neg { color: var(--bs-danger); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('journal.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('journal.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<% if (perm.add) { %><button type="button" class="btn btn-primary rounded-0" id="j-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('journal.manual_new') %></button>
+				<button type="button" class="btn btn-primary rounded-0" id="tp-btn"><i class="fa-solid fa-layer-group me-1"></i><%= i18n.__('journal.templates') %></button><% } %>
+				<div class="dropdown">
+					<button type="button" class="btn btn-primary rounded-0" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-shield-halved me-1"></i><%= i18n.__('journal.service') %> <i class="fa-solid fa-angle-down"></i></button>
+					<ul class="dropdown-menu dropdown-menu-start rounded-0">
+						<li><button type="button" class="dropdown-item" id="verify-btn"><%= i18n.__('journal.verify') %></button></li>
+						<% if (perm.edit) { %><li><button type="button" class="dropdown-item" id="rebuild-btn"><%= i18n.__('journal.rebuild') %></button></li>
+						<li><button type="button" class="dropdown-item" id="settings-btn"><%= i18n.__('journal.settings') %></button></li><% } %>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!ledgers.length) { %><div class="alert alert-warning rounded-0"><%- i18n.__('journal.no_ledgers') %></div><% } %>
+
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('journal.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-ledger"><%= i18n.__('journal.f.ledger') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-ledger">
+										<option value=""><%= i18n.__('journal.all') %></option>
+										<% ledgers.forEach((l) => { const o = organizations.find((x) => x.id === l.id_organization); %><option value="<%= l.id %>"><%= (o ? o.name_short + ' · ' : '') + l.name %></option><% }) %>
+									</select>
+								</div>
+								<div class="col-6 col-sm-3 col-lg-1">
+									<label class="form-label small mb-1" for="f-from"><%= i18n.__('journal.f.from') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="f-from" />
+								</div>
+								<div class="col-6 col-sm-3 col-lg-1">
+									<label class="form-label small mb-1" for="f-to"><%= i18n.__('journal.f.to') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="f-to" />
+								</div>
+								<div class="col-6 col-sm-3 col-lg-1">
+									<label class="form-label small mb-1" for="f-status"><%= i18n.__('journal.f.status') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-status">
+										<option value=""><%= i18n.__('journal.all') %></option>
+										<% ['draft', 'pending', 'posted', 'reversed'].forEach((s) => { %><option value="<%= s %>"><%= i18n.__('journal.status.' + s) %></option><% }) %>
+									</select>
+								</div>
+								<div class="col-6 col-sm-3 col-lg-1">
+									<label class="form-label small mb-1" for="f-account"><%= i18n.__('journal.f.account') %></label>
+									<input type="text" class="form-control form-control-sm rounded-0 font-monospace" id="f-account" maxlength="16" />
+								</div>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-q"><%= i18n.__('journal.f.search') %></label>
+									<input type="search" class="form-control form-control-sm rounded-0" id="f-q" maxlength="100" />
+								</div>
+								<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('journal.show') %></button></div>
+							</form>
+						</div>
+					</div>
+					<div id="j-body"></div>
+				</div>
+				<div class="d-flex justify-content-between align-items-center mt-2">
+					<span class="small text-muted" id="j-count"></span>
+					<div class="btn-group">
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="pg-prev" aria-label="<%= i18n.__('journal.prev') %>"><i class="fa-solid fa-chevron-left"></i></button>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="pg-next" aria-label="<%= i18n.__('journal.next') %>"><i class="fa-solid fa-chevron-right"></i></button>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Перегляд операції -->
+		<div class="modal fade" id="view-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header">
+						<h5 class="modal-title" id="v-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('journal.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="small mb-2" id="v-meta"></div>
+						<div class="table-responsive">
+							<table class="table table-sm align-middle">
+								<thead>
+									<tr>
+										<th>#</th>
+										<th><%= i18n.__('journal.f.dt') %></th>
+										<th><%= i18n.__('journal.f.ct') %></th>
+										<th class="text-end"><%= i18n.__('journal.f.amount') %></th>
+										<th><%= i18n.__('journal.f.extra') %></th>
+									</tr>
+								</thead>
+								<tbody id="v-lines"></tbody>
+							</table>
+						</div>
+						<div class="small text-muted text-break" id="v-hash"></div>
+						<div class="mt-3" id="v-approval"></div>
+					</div>
+					<div class="modal-footer" id="v-actions"></div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Ручна операція -->
+		<div class="modal fade" id="edit-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="edit-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="e-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('journal.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-2 mb-3">
+							<div class="col-sm-4">
+								<label class="form-label small mb-1" for="e-ledger"><%= i18n.__('journal.f.ledger') %></label>
+								<select class="form-select rounded-0" id="e-ledger" required>
+									<% ledgers.forEach((l) => { const o = organizations.find((x) => x.id === l.id_organization); %><option value="<%= l.id %>" data-org="<%= l.id_organization %>"><%= (o ? o.name_short + ' · ' : '') + l.name %> (<%= l.currency %>)</option><% }) %>
+								</select>
+							</div>
+							<div class="col-6 col-sm-2">
+								<label class="form-label small mb-1" for="e-date"><%= i18n.__('journal.f.date') %></label>
+								<input type="date" class="form-control rounded-0" id="e-date" required />
+							</div>
+							<div class="col-6 col-sm-2">
+								<label class="form-label small mb-1" for="e-date-doc"><%= i18n.__('journal.f.date_doc') %></label>
+								<input type="date" class="form-control rounded-0" id="e-date-doc" />
+							</div>
+							<div class="col-sm-4">
+								<label class="form-label small mb-1" for="e-desc"><%= i18n.__('journal.f.description') %></label>
+								<input type="text" class="form-control rounded-0" id="e-desc" maxlength="1000" />
+							</div>
+						</div>
+						<datalist id="acc-list"></datalist>
+						<div id="e-lines"></div>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="e-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('journal.line_add') %></button>
+						<div class="mt-2 small"><b><%= i18n.__('journal.f.total') %>:</b> <span id="e-total" class="font-monospace"></span></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="e-delete"><%= i18n.__('journal.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('journal.cancel') %></button>
+						<% if (perm.edit) { %><button type="button" class="btn btn-secondary rounded-0" id="e-template"><%= i18n.__('journal.template_save') %></button><% } %>
+						<button type="submit" class="btn btn-primary rounded-0" data-action="draft"><%= i18n.__('journal.save_draft') %></button>
+						<button type="submit" class="btn btn-primary rounded-0" data-action="submit" id="e-submit"></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Типові операції -->
+		<div class="modal fade" id="tp-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="tp-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title"><%= i18n.__('journal.templates') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('journal.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('journal.templates_help') %></div>
+						<div class="row g-2">
+							<div class="col-sm-6">
+								<label class="form-label small mb-1" for="tp-ledger"><%= i18n.__('journal.f.ledger') %></label>
+								<select class="form-select rounded-0" id="tp-ledger">
+									<% ledgers.forEach((l) => { const o = organizations.find((x) => x.id === l.id_organization); %><option value="<%= l.id %>"><%= (o ? o.name_short + ' · ' : '') + l.name %> (<%= l.currency %>)</option><% }) %>
+								</select>
+							</div>
+							<div class="col-sm-6">
+								<label class="form-label small mb-1" for="tp-date"><%= i18n.__('journal.f.date') %></label>
+								<input type="date" class="form-control rounded-0" id="tp-date" required />
+							</div>
+							<div class="col-12">
+								<label class="form-label small mb-1" for="tp-select"><%= i18n.__('journal.template') %></label>
+								<select class="form-select rounded-0" id="tp-select" required></select>
+							</div>
+						</div>
+						<div class="small text-muted mt-2" id="tp-desc"></div>
+						<div class="row g-2 mt-1" id="tp-params"></div>
+						<div class="small mt-2 font-monospace" id="tp-lines"></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto" id="tp-delete"><%= i18n.__('journal.delete') %></button><% } %>
+						<% if (perm.edit) { %><button type="button" class="btn btn-primary rounded-0" id="tp-new"><%= i18n.__('journal.template_new') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="tp-edit"><%= i18n.__('journal.edit') %></button><% } %>
+						<button type="submit" class="btn btn-primary rounded-0" id="tp-apply"><%= i18n.__('journal.template_apply') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% if (perm.edit) { %>
+		<!-- Шаблон типової операції -->
+		<div class="modal fade" id="te-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="te-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title"><%= i18n.__('journal.template') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('journal.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-2 mb-3">
+							<div class="col-sm-5"><label class="form-label small mb-1" for="te-name"><%= i18n.__('journal.f.name') %></label><input type="text" class="form-control rounded-0" id="te-name" maxlength="255" required /></div>
+							<div class="col-sm-7"><label class="form-label small mb-1" for="te-desc"><%= i18n.__('journal.f.description') %></label><input type="text" class="form-control rounded-0" id="te-desc" maxlength="1000" /></div>
+							<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="te-shared" /><label class="form-check-label" for="te-shared"><%= i18n.__('journal.template_shared') %></label></div></div>
+						</div>
+						<h6><%= i18n.__('journal.template_params') %></h6>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('journal.template_params_help') %></div>
+						<table class="table table-sm table-bordered align-middle">
+							<thead><tr><th><%= i18n.__('journal.f.code') %></th><th><%= i18n.__('journal.f.name') %></th><th><%= i18n.__('journal.f.default') %></th><th></th></tr></thead>
+							<tbody id="te-params"></tbody>
+						</table>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0 mb-3" id="te-param-add"><%= i18n.__('journal.template_param_add') %></button>
+						<h6><%= i18n.__('journal.template_lines') %></h6>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('journal.template_lines_help') %></div>
+						<table class="table table-sm table-bordered align-middle">
+							<thead><tr><th style="width: 8rem"><%= i18n.__('journal.f.dt') %></th><th style="width: 8rem"><%= i18n.__('journal.f.ct') %></th><th><%= i18n.__('journal.f.formula') %></th><th><%= i18n.__('journal.f.comment') %></th><th></th></tr></thead>
+							<tbody id="te-lines"></tbody>
+						</table>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="te-line-add"><%= i18n.__('journal.line_add') %></button>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('journal.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('journal.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<% } %>
+
+		<!-- Налаштування -->
+		<div class="modal fade" id="settings-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="settings-form">
+					<div class="modal-header">
+						<h5 class="modal-title"><%= i18n.__('journal.settings') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('journal.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="st-approval"<% if (settings.manual_approval) { %> checked<% } %> /><label class="form-check-label" for="st-approval"><%= i18n.__('journal.f.manual_approval') %></label></div>
+						<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="st-four"<% if (settings.four_eyes) { %> checked<% } %> /><label class="form-check-label" for="st-four"><%= i18n.__('journal.f.four_eyes') %></label></div>
+						<div class="form-text"><%= i18n.__('journal.settings_help') %></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('journal.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('journal.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Сторно -->
+		<div class="modal fade" id="rev-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="rev-form">
+					<div class="modal-header">
+						<h5 class="modal-title"><%= i18n.__('journal.reverse') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('journal.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="small mb-2"><%= i18n.__('journal.reverse_help') %></div>
+						<label class="form-label small mb-1" for="rev-date"><%= i18n.__('journal.f.reverse_date') %></label>
+						<input type="date" class="form-control rounded-0" id="rev-date" required />
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('journal.cancel') %></button>
+						<button type="submit" class="btn btn-danger rounded-0"><%= i18n.__('journal.reverse') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<div class="d-none" id="print-forms"><%- typeof hook === 'function' ? hook('displayPrintForms', { i18n, can, entity: 'journal_entry' }) : '' %></div>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/approval'); %>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const LEDGERS = <%- JSON.stringify(ledgers).replace(/</g, '\\u003c') %>;
+				const DIM_NAMES = <%- JSON.stringify(dimNames).replace(/</g, '\\u003c') %>;
+				let SETTINGS = <%- JSON.stringify(settings) %>;
+				const OPEN_ID = <%- JSON.stringify(openId) %>;
+				const USER_ID = <%- JSON.stringify(userId) %>;
+				const $ = (id) => document.getElementById(id);
+				const vLinesGrid = gcGrid("v-lines");
+				const teParamsGrid = gcGrid("te-params");
+				const teLinesGrid = gcGrid("te-lines");
+				const jBodyTable = new Tabulator("#j-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('journal.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('journal.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('journal.f.number') %>", field: "number", formatter: "html", headerSort: false, cssClass: "font-monospace small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('journal.f.description') %>", field: "description", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('journal.f.source') %>", field: "source", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('journal.f.total') %>", field: "total", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('journal.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-id"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const dfmt = (d) => (d ? new Date(d + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+				const fmt = (v) => {
+					if (v === null || v === undefined || v === "") return "";
+					const dp = String(v).includes(".") ? Math.min(4, String(v).split(".")[1].length) : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: Math.min(dp, 2), maximumFractionDigits: dp });
+				};
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				const today = () => new Date().toISOString().slice(0, 10);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('journal.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const badge = (s) => `<span class="badge rounded-0 text-bg-${{ draft: "light border", pending: "warning", posted: "success", reversed: "secondary" }[s]}">${esc(<%- JSON.stringify(i18n.__('journal.status')) %>[s])}</span>`;
+				const srcName = (r) => (r.source_type ? <%- JSON.stringify(i18n.__('journal.source')) %>[r.source_type] || <%- JSON.stringify(i18n.__('rules.source')) %>[r.source_type] || r.source_type : "") + (r.source_id && r.source_type !== "manual" ? " #" + r.source_id : "");
+
+				/* ═══ Список ═══ */
+				let PAGE = 1;
+				let LIST = null;
+				async function load() {
+					LIST = await post("/api/finance/journal/", {
+						id_ledger: Number($("f-ledger").value) || null,
+						from: $("f-from").value,
+						to: $("f-to").value,
+						status: $("f-status").value,
+						account: $("f-account").value.trim(),
+						q: $("f-q").value.trim(),
+						page: PAGE,
+						limit: 50,
+					});
+					jBodyTable.setData(
+						LIST.rows.map((r) => ({
+							_attr: { "data-id": r.id, class: `st-${r.status}` },
+							date: esc(dfmt(r.date_op)),
+							number: esc(r.number || "—"),
+							description: `${esc(r.description || "")}<div class="small text-muted">${esc(r.organization)} · ${esc(r.ledger)}${r.author ? " · " + esc(r.author) : ""}</div>`,
+							source: esc(srcName(r)),
+							total: `<div class="font-monospace${Number(r.total) < 0 ? " neg" : ""}">${esc(fmt(r.total))} ${esc(r.currency)}</div>`,
+							status: badge(r.status),
+						}))
+					);
+					$("j-count").textContent = tpl("<%= i18n.__('journal.count') %>", { n: LIST.total });
+					$("pg-prev").disabled = PAGE <= 1;
+					$("pg-next").disabled = PAGE * LIST.limit >= LIST.total;
+				}
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					PAGE = 1;
+					load().catch(fail);
+				});
+				$("pg-prev").addEventListener("click", () => (PAGE--, load().catch(fail)));
+				$("pg-next").addEventListener("click", () => (PAGE++, load().catch(fail)));
+				$("j-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-id]");
+					if (tr) openView(Number(tr.dataset.id)).catch(fail);
+				});
+
+				/* ═══ Перегляд ═══ */
+				const viewModal = new bootstrap.Modal($("view-modal"));
+				let CUR = null;
+				const dimsHtml = (list) => list.map((d) => `<div class="small text-muted">${esc(DIM_NAMES[d.code] || d.code)}: ${esc(d.name)}</div>`).join("");
+				async function openView(id) {
+					CUR = await post("/api/finance/journal/get/", { id });
+					const j = CUR.journal;
+					$("v-title").innerHTML = `${esc(j.number || <%- JSON.stringify(i18n.__('journal.status')) %>[j.status])} · ${esc(dfmt(j.date_op))} ${badge(j.status)}`;
+					$("v-meta").innerHTML = [
+						`<b><%= i18n.__('journal.f.ledger') %>:</b> ${esc(j.organization)} · ${esc(j.ledger)}`,
+						j.date_doc ? `<b><%= i18n.__('journal.f.date_doc') %>:</b> ${esc(dfmt(j.date_doc))}` : "",
+						j.description ? esc(j.description) : "",
+						j.source_type ? `<b><%= i18n.__('journal.f.source') %>:</b> ${esc(srcName(j))}${j.source_ref ? ` <span class="font-monospace">${esc(j.source_ref)}</span>` : ""}` : "",
+						j.id_partner_organization ? `<b><%= i18n.__('journal.intragroup') %>:</b> ${esc(j.partner_organization || "#" + j.id_partner_organization)}` : "",
+						j.author ? `<b><%= i18n.__('journal.author') %>:</b> ${esc(j.author)}` : "",
+						j.approver ? `<b><%= i18n.__('journal.approver') %>:</b> ${esc(j.approver)}` : "",
+						j.reversal_of ? `<b><%= i18n.__('journal.reversal_of') %>:</b> <a href="#" data-open="${j.reversal_of}">${esc(j.reversal_number)}</a>` : "",
+						j.reversed_by ? `<b><%= i18n.__('journal.reversed_by') %>:</b> <a href="#" data-open="${j.reversed_by}">${esc(j.reversed_number)}</a>` : "",
+					]
+						.filter(Boolean)
+						.map((x) => `<div>${x}</div>`)
+						.join("");
+					vLinesGrid.set(CUR.lines
+						.map(
+							(l) => `<tr><td class="small">${l.line_no}</td><td><span class="font-monospace">${esc(l.dt_code)}</span> <span class="small">${esc(l.dt_name)}</span>${dimsHtml(l.dt_dims_list)}</td>
+						<td><span class="font-monospace">${esc(l.ct_code)}</span> <span class="small">${esc(l.ct_name)}</span>${dimsHtml(l.ct_dims_list)}</td>
+						<td class="text-end font-monospace${Number(l.amount) < 0 ? " neg" : ""}">${esc(fmt(l.amount))}</td>
+						<td class="small">${l.currency ? `${esc(fmt(l.amount_cur))} ${esc(l.currency)}${l.rate ? ` · <%= i18n.__('journal.f.rate') %> ${esc(fmt(l.rate))}` : ""}<br>` : ""}${l.qty ? `<%= i18n.__('journal.f.qty') %>: ${esc(fmt(l.qty))}<br>` : ""}${esc(l.comment || "")}</td></tr>`
+						)
+						.join(""));
+					$("v-hash").textContent = j.hash ? `${"<%= i18n.__('journal.hash') %>"}: ${j.hash}` : "";
+					const a = [];
+					if (["draft", "pending"].includes(j.status)) {
+						if (PERM.add && j.status === "draft") a.push(`<button type="button" class="btn btn-primary rounded-0" data-act="edit"><%= i18n.__('journal.edit') %></button>`);
+						if (j.status === "pending" && PERM.edit) {
+							a.push(`<button type="button" class="btn btn-secondary rounded-0" data-act="reject"><%= i18n.__('journal.reject') %></button>`);
+							a.push(`<button type="button" class="btn btn-primary rounded-0" data-act="approve"><%= i18n.__('journal.approve') %></button>`);
+						}
+						if (j.status === "draft" && PERM.add) a.push(`<button type="button" class="btn btn-primary rounded-0" data-act="submit">${esc(SETTINGS.manual_approval ? "<%= i18n.__('journal.submit') %>" : "<%= i18n.__('journal.post') %>")}</button>`);
+					}
+					if (j.status === "posted" && !j.reversal_of && PERM.edit) a.push(`<button type="button" class="btn btn-danger rounded-0" data-act="reverse"><%= i18n.__('journal.reverse') %></button>`);
+					$("print-forms").querySelectorAll("[data-url]").forEach((x) => a.unshift(`<a class="btn btn-secondary rounded-0 me-auto" target="_blank" href="${esc(x.dataset.url.replace("{id}", j.id).replace("{org}", j.id_organization))}"><i class="fa-solid fa-print"></i> ${esc(x.textContent)}</a>`));
+					$("v-actions").innerHTML = a.join("");
+					$("v-approval").innerHTML = "";
+					if (j.source_type === "manual" && !j.reversal_of) gcApproval.show($("v-approval"), "journal_entry", j.id, () => (openView(j.id), load()));
+					viewModal.show();
+				}
+				$("v-meta").addEventListener("click", (e) => {
+					const l = e.target.closest("[data-open]");
+					if (!l) return;
+					e.preventDefault();
+					openView(Number(l.dataset.open)).catch(fail);
+				});
+				const revModal = new bootstrap.Modal($("rev-modal"));
+				$("v-actions").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-act]");
+					if (!b) return;
+					const j = CUR.journal;
+					try {
+						if (b.dataset.act === "edit") {
+							viewModal.hide();
+							openEdit(CUR);
+						} else if (b.dataset.act === "submit") {
+							if (!(await confirmImpact(j.id_organization, j.date_op))) return;
+							if (!SETTINGS.manual_approval && !(await gcDialog.confirm("<%= i18n.__('journal.post_confirm') %>"))) return;
+							const r = await post("/api/finance/journal/drafts/submit/", { id: j.id });
+							notyf.success(r.number ? tpl("<%= i18n.__('journal.posted') %>", { number: r.number }) : "<%= i18n.__('journal.submitted') %>");
+							await openView(j.id);
+							load().catch(fail);
+						} else if (b.dataset.act === "approve") {
+							if (!(await gcDialog.confirm("<%= i18n.__('journal.approve_confirm') %>"))) return;
+							const r = await post("/api/finance/journal/drafts/approve/", { id: j.id });
+							notyf.success(tpl("<%= i18n.__('journal.posted') %>", { number: r.number }));
+							await openView(j.id);
+							load().catch(fail);
+						} else if (b.dataset.act === "reject") {
+							await post("/api/finance/journal/drafts/reject/", { id: j.id });
+							await openView(j.id);
+							load().catch(fail);
+						} else if (b.dataset.act === "reverse") {
+							$("rev-date").value = today() >= j.date_op ? today() : j.date_op;
+							$("rev-date").min = j.date_op;
+							revModal.show();
+						}
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("rev-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						const r = await post("/api/finance/journal/reverse/", { id: CUR.journal.id, date: $("rev-date").value });
+						revModal.hide();
+						notyf.success(tpl("<%= i18n.__('journal.reversed_ok') %>", { number: r.number }));
+						await openView(CUR.journal.id);
+						load().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/** Дата в минулому, від якої залежать закриття чи звіти: показати їх і запитати підтвердження */
+				async function confirmImpact(idOrg, date) {
+					if (date.slice(0, 7) >= today().slice(0, 7)) return true;
+					const r = await post("/api/finance/journal/impact/", { id_organization: idOrg, date });
+					if (!r.blockers.length) return true;
+					const month = (m) => new Date(m + "-01T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", month: "long", year: "numeric" });
+					const list = r.blockers.slice(0, 12).map((b) => `• ${b.kind === "closing" ? "<%= i18n.__('rules.dep.closing') %>" : b.kind === "period" ? <%- JSON.stringify(i18n.__('rules.dep')) %>[b.status] || b.status : b.name}: ${month(b.period)}`);
+					if (r.blockers.length > 12) list.push("…");
+					return gcDialog.confirm(`${"<%= i18n.__('journal.impact') %>"}\n${list.join("\n")}\n${"<%= i18n.__('journal.impact_ask') %>"}`);
+				}
+
+				/* ═══ Ручна операція ═══ */
+				const editModal = new bootstrap.Modal($("edit-modal"));
+				let EID = null;
+				let ACCS = null;
+				async function loadAccounts() {
+					ACCS = await post("/api/finance/journal/accounts/", { id_ledger: Number($("e-ledger").value) });
+					$("acc-list").innerHTML = ACCS.rows.map((a) => `<option value="${esc(a.code)}">${esc(a.code)} ${esc(a.name)}</option>`).join("");
+				}
+				const accBy = (code) => (ACCS ? ACCS.rows.find((a) => a.code === String(code).trim()) : null);
+				function dimInputs(side, acc, values) {
+					if (!acc || !acc.dims.length) return "";
+					return acc.dims
+						.map((d) => {
+							const v = values ? values[d.code] || values[d.slot] : null;
+							return `<div class="input-group input-group-sm"><span class="input-group-text rounded-0">${esc(d.name || DIM_NAMES[d.code] || d.code)}${d.required ? " *" : ""}</span>
+							<input type="text" class="form-control rounded-0" data-dim="${esc(d.code)}" data-side="${side}" data-kind="${esc(d.kind)}" data-id="${v || ""}" value="${v ? "#" + v : ""}" list="dl-${side}-${esc(d.code)}-${Math.random().toString(36).slice(2, 8)}" autocomplete="off" aria-label="${esc(DIM_NAMES[d.code] || d.code)}" /></div>`;
+						})
+						.join("");
+				}
+				function lineHtml(x = {}) {
+					return `<div class="ln-card" data-line>
+						<div class="row g-2 align-items-end">
+							<div class="col-6 col-md-2"><label class="form-label small mb-1"><%= i18n.__('journal.f.dt') %></label><input type="text" class="form-control form-control-sm rounded-0 font-monospace" data-f="dt" list="acc-list" value="${esc(x.dt || "")}" required /><div class="small text-muted" data-name="dt"></div></div>
+							<div class="col-6 col-md-2"><label class="form-label small mb-1"><%= i18n.__('journal.f.ct') %></label><input type="text" class="form-control form-control-sm rounded-0 font-monospace" data-f="ct" list="acc-list" value="${esc(x.ct || "")}" required /><div class="small text-muted" data-name="ct"></div></div>
+							<div class="col-6 col-md-2"><label class="form-label small mb-1"><%= i18n.__('journal.f.amount') %></label><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0 text-end" data-f="amount" value="${esc(x.amount || "")}" required pattern="^\\s*-?\\d+([.,]\\d+)?\\s*$" /></div>
+							<div class="col-3 col-md-1" data-cur><label class="form-label small mb-1"><%= i18n.__('journal.f.currency') %></label><input type="text" class="form-control form-control-sm rounded-0 text-uppercase" data-f="currency" maxlength="3" value="${esc(x.currency || "")}" /></div>
+							<div class="col-3 col-md-2" data-cur><label class="form-label small mb-1"><%= i18n.__('journal.f.amount_cur') %></label><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0 text-end" data-f="amount_cur" value="${esc(x.amount_cur || "")}" /></div>
+							<div class="col-3 col-md-1" data-qty><label class="form-label small mb-1"><%= i18n.__('journal.f.qty') %></label><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0 text-end" data-f="qty" value="${esc(x.qty || "")}" /></div>
+							<div class="col-auto ms-auto"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-remove aria-label="<%= i18n.__('journal.line_remove') %>"><i class="fa-solid fa-xmark"></i></button></div>
+						</div>
+						<div class="row g-2 mt-1"><div class="col-md-6 dims" data-dims="dt"></div><div class="col-md-6 dims" data-dims="ct"></div></div>
+						<input type="text" class="form-control form-control-sm rounded-0 mt-1" data-f="comment" maxlength="500" placeholder="<%= i18n.__('journal.f.comment') %>" aria-label="<%= i18n.__('journal.f.comment') %>" value="${esc(x.comment || "")}" />
+					</div>`;
+				}
+				function syncLine(card, values) {
+					const dt = accBy(card.querySelector('[data-f="dt"]').value);
+					const ct = accBy(card.querySelector('[data-f="ct"]').value);
+					card.querySelector('[data-name="dt"]').textContent = dt ? dt.name : card.querySelector('[data-f="dt"]').value ? "<%= i18n.__('journal.account_unknown') %>" : "";
+					card.querySelector('[data-name="ct"]').textContent = ct ? ct.name : card.querySelector('[data-f="ct"]').value ? "<%= i18n.__('journal.account_unknown') %>" : "";
+					const keep = (side) => {
+						const o = {};
+						card.querySelectorAll(`[data-dims="${side}"] [data-dim]`).forEach((i) => i.dataset.id && (o[i.dataset.dim] = Number(i.dataset.id)));
+						return o;
+					};
+					const dv = values ? values.dt_dims : keep("dt");
+					const cv = values ? values.ct_dims : keep("ct");
+					card.querySelector('[data-dims="dt"]').innerHTML = dimInputs("dt", dt, dv);
+					card.querySelector('[data-dims="ct"]').innerHTML = dimInputs("ct", ct, cv);
+					card.querySelectorAll("[data-dim]").forEach((i) => {
+						const dl = document.createElement("datalist");
+						dl.id = i.getAttribute("list");
+						i.after(dl);
+					});
+					const cur = (dt && dt.currency) || (ct && ct.currency);
+					const qty = (dt && dt.quantity) || (ct && ct.quantity);
+					card.querySelectorAll("[data-cur]").forEach((x) => x.classList.toggle("d-none", !cur));
+					card.querySelectorAll("[data-qty]").forEach((x) => x.classList.toggle("d-none", !qty));
+				}
+				function total() {
+					let s = 0;
+					$("e-lines").querySelectorAll('[data-f="amount"]').forEach((i) => (s += Number(i.value.replace(",", ".")) || 0));
+					const l = LEDGERS.find((x) => x.id === Number($("e-ledger").value));
+					$("e-total").textContent = fmt(s.toFixed(2)) + (l ? " " + l.currency : "");
+				}
+				function addLine(x) {
+					$("e-lines").insertAdjacentHTML("beforeend", lineHtml(x));
+					syncLine($("e-lines").lastElementChild, x || null);
+					total();
+				}
+				$("e-add").addEventListener("click", () => addLine());
+				$("e-lines").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-remove]");
+					if (b && $("e-lines").children.length > 1) (b.closest("[data-line]").remove(), total());
+				});
+				$("e-lines").addEventListener("change", (e) => {
+					if (e.target.matches('[data-f="dt"], [data-f="ct"]')) syncLine(e.target.closest("[data-line]"));
+				});
+				let dimTimer = null;
+				$("e-lines").addEventListener("input", (e) => {
+					if (e.target.matches('[data-f="amount"]')) total();
+					const i = e.target.closest("[data-dim]");
+					if (!i) return;
+					const m = /#(\d+)\s*$/.exec(i.value);
+					i.dataset.id = m ? m[1] : "";
+					if (m || i.dataset.kind === "document") return;
+					clearTimeout(dimTimer);
+					dimTimer = setTimeout(async () => {
+						try {
+							const r = await post("/api/finance/journal/dims/search/", { type: i.dataset.dim, q: i.value.trim() });
+							document.getElementById(i.getAttribute("list")).innerHTML = r.rows.map((x) => `<option value="${esc(x.name)} #${x.id}"></option>`).join("");
+						} catch (err) {}
+					}, 250);
+				});
+				/** data — наявна чернетка; tplData — рядки, розраховані за типовою операцією */
+				function openEdit(data, tplData) {
+					EID = data ? data.journal.id : null;
+					$("e-title").textContent = data ? "<%= i18n.__('journal.manual_edit') %>" : "<%= i18n.__('journal.manual_new') %>";
+					$("e-ledger").value = data ? data.journal.id_ledger : ($("f-ledger").value || (LEDGERS[0] && LEDGERS[0].id) || "");
+					if (tplData) $("e-ledger").value = tplData.id_ledger;
+					$("e-ledger").disabled = !!data;
+					$("e-date").value = data ? data.journal.date_op : tplData ? tplData.date : today();
+					$("e-date-doc").value = data ? data.journal.date_doc || "" : "";
+					$("e-desc").value = data ? data.journal.description || "" : tplData ? tplData.description : "";
+					$("e-submit").textContent = SETTINGS.manual_approval ? "<%= i18n.__('journal.submit') %>" : "<%= i18n.__('journal.post') %>";
+					$("e-submit").classList.toggle("d-none", !SETTINGS.manual_approval && !PERM.edit);
+					if ($("e-delete")) $("e-delete").classList.toggle("d-none", !data);
+					$("e-lines").innerHTML = "";
+					loadAccounts()
+						.then(() => {
+							(data ? data.lines.map((l) => ({ dt: l.dt_code, ct: l.ct_code, amount: l.amount, currency: l.currency, amount_cur: l.amount_cur, qty: l.qty, dt_dims: l.dt_dims, ct_dims: l.ct_dims, comment: l.comment })) : tplData ? tplData.lines : [{}]).forEach(addLine);
+							editModal.show();
+						})
+						.catch(fail);
+				}
+				if ($("j-new"))
+					$("j-new").addEventListener("click", () => {
+						if (!LEDGERS.length) return gcDialog.alert("<%= i18n.__('journal.pick_ledger') %>");
+						openEdit(null);
+					});
+				$("e-ledger").addEventListener("change", () => loadAccounts().then(() => $("e-lines").querySelectorAll("[data-line]").forEach((c) => syncLine(c))).catch(fail));
+				function readLines() {
+					return [...$("e-lines").querySelectorAll("[data-line]")].map((c) => {
+						const v = (f) => c.querySelector(`[data-f="${f}"]`).value.trim();
+						const dims = (side) => {
+							const o = {};
+							c.querySelectorAll(`[data-dims="${side}"] [data-dim]`).forEach((i) => i.dataset.id && (o[i.dataset.dim] = Number(i.dataset.id)));
+							return o;
+						};
+						const showCur = !c.querySelector("[data-cur]").classList.contains("d-none");
+						const showQty = !c.querySelector("[data-qty]").classList.contains("d-none");
+						return {
+							dt: v("dt"),
+							ct: v("ct"),
+							amount: v("amount").replace(",", "."),
+							currency: showCur && v("currency") ? v("currency").toUpperCase() : null,
+							amount_cur: showCur && v("amount_cur") ? v("amount_cur").replace(",", ".") : null,
+							qty: showQty && v("qty") ? v("qty").replace(",", ".") : null,
+							dt_dims: dims("dt"),
+							ct_dims: dims("ct"),
+							comment: v("comment") || null,
+						};
+					});
+				}
+				let ACTION = "draft";
+				$("edit-form").querySelectorAll('[type="submit"]').forEach((b) => b.addEventListener("click", () => (ACTION = b.dataset.action)));
+				$("edit-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("edit-form").checkValidity()) return $("edit-form").reportValidity();
+					const l = LEDGERS.find((x) => x.id === Number($("e-ledger").value));
+					try {
+						const r = await post("/api/finance/journal/drafts/save/", {
+							id: EID,
+							id_organization: l.id_organization,
+							id_ledger: l.id,
+							date_op: $("e-date").value,
+							date_doc: $("e-date-doc").value,
+							description: $("e-desc").value,
+							lines: readLines(),
+						});
+						EID = r.id;
+						if (ACTION === "submit") {
+							if (!(await confirmImpact(l.id_organization, $("e-date").value))) return;
+							if (!SETTINGS.manual_approval && !(await gcDialog.confirm("<%= i18n.__('journal.post_confirm') %>"))) return;
+							const s = await post("/api/finance/journal/drafts/submit/", { id: r.id });
+							notyf.success(s.number ? tpl("<%= i18n.__('journal.posted') %>", { number: s.number }) : "<%= i18n.__('journal.submitted') %>");
+						} else notyf.success("<%= i18n.__('finance.saved') %>");
+						editModal.hide();
+						load().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("e-delete"))
+					$("e-delete").addEventListener("click", async () => {
+						if (!EID || !(await gcDialog.confirm("<%= i18n.__('journal.delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/journal/drafts/delete/", { id: EID });
+							editModal.hide();
+							notyf.success("<%= i18n.__('journal.deleted') %>");
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Типові операції ═══ */
+				let TPLS = [];
+				const tpModal = new bootstrap.Modal($("tp-modal"));
+				const curTpl = () => TPLS.find((x) => x.id === Number($("tp-select").value)) || null;
+				function showTemplate() {
+					const x = curTpl();
+					$("tp-desc").textContent = x ? x.description : "";
+					$("tp-params").innerHTML = x ? x.params.map((p) => `<div class="col-sm-4"><label class="form-label small mb-1" for="tpp-${esc(p.code)}">${esc(p.label)}</label><input type="text" inputmode="decimal" class="form-control rounded-0 text-end" id="tpp-${esc(p.code)}" data-param="${esc(p.code)}" value="${esc(p.value || "")}" /></div>`).join("") : "";
+					$("tp-lines").innerHTML = x ? x.lines.map((l) => `<div>${esc(l.dt)} / ${esc(l.ct)} · ${esc(l.amount)}</div>`).join("") : "";
+					$("tp-apply").disabled = !x;
+					for (const id of ["tp-delete", "tp-edit"]) if ($(id)) $(id).disabled = !x;
+				}
+				async function loadTemplates(select) {
+					TPLS = (await post("/api/finance/journal/templates/", { id_ledger: Number($("tp-ledger").value) })).rows;
+					$("tp-select").innerHTML = TPLS.length ? TPLS.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("") : `<option value=""><%= i18n.__('journal.templates_empty') %></option>`;
+					if (select) $("tp-select").value = String(select);
+					showTemplate();
+				}
+				if ($("tp-btn"))
+					$("tp-btn").addEventListener("click", () => {
+						if (!LEDGERS.length) return gcDialog.alert("<%= i18n.__('journal.pick_ledger') %>");
+						if ($("f-ledger").value) $("tp-ledger").value = $("f-ledger").value;
+						$("tp-date").value = today();
+						loadTemplates().then(() => tpModal.show()).catch(fail);
+					});
+				$("tp-ledger").addEventListener("change", () => loadTemplates().catch(fail));
+				$("tp-select").addEventListener("change", showTemplate);
+				$("tp-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("tp-form").checkValidity()) return $("tp-form").reportValidity();
+					try {
+						const values = Object.fromEntries([...$("tp-params").querySelectorAll("[data-param]")].map((x) => [x.dataset.param, x.value]));
+						const r = await post("/api/finance/journal/templates/apply/", { id: Number($("tp-select").value), id_ledger: Number($("tp-ledger").value), date: $("tp-date").value, values });
+						tpModal.hide();
+						openEdit(null, { id_ledger: Number($("tp-ledger").value), date: $("tp-date").value, description: r.description, lines: r.lines });
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("tp-delete"))
+					$("tp-delete").addEventListener("click", async () => {
+						const x = curTpl();
+						if (!x || !(await gcDialog.confirm("<%= i18n.__('journal.template_delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/journal/templates/delete/", { id: x.id, id_ledger: Number($("tp-ledger").value) });
+							notyf.success("<%= i18n.__('journal.deleted') %>");
+							await loadTemplates();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("te-modal")) {
+					const teModal = new bootstrap.Modal($("te-modal"));
+					let TE = null;
+					const paramRow = (p = {}) => `<tr><td><input type="text" class="form-control form-control-sm rounded-0 font-monospace" data-p="code" maxlength="32" pattern="[a-z][a-z0-9_]*" required value="${esc(p.code || "")}" aria-label="<%= i18n.__('journal.f.code') %>" /></td><td><input type="text" class="form-control form-control-sm rounded-0" data-p="label" maxlength="128" value="${esc(p.label || "")}" aria-label="<%= i18n.__('journal.f.name') %>" /></td><td><input type="text" inputmode="decimal" class="form-control form-control-sm rounded-0 text-end" data-p="value" maxlength="40" value="${esc(p.value || "")}" aria-label="<%= i18n.__('journal.f.default') %>" /></td><td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-row-del aria-label="<%= i18n.__('journal.line_remove') %>"><i class="fa-solid fa-xmark"></i></button></td></tr>`;
+					const tplLine = (l = {}) => `<tr data-src="${esc(JSON.stringify({ dt_dims: l.dt_dims || {}, ct_dims: l.ct_dims || {}, currency: l.currency || null, amount_cur: l.amount_cur || null, qty: l.qty || null }))}"><td><input type="text" class="form-control form-control-sm rounded-0 font-monospace" data-l="dt" maxlength="16" list="acc-list" required value="${esc(l.dt || "")}" aria-label="<%= i18n.__('journal.f.dt') %>" /></td><td><input type="text" class="form-control form-control-sm rounded-0 font-monospace" data-l="ct" maxlength="16" list="acc-list" required value="${esc(l.ct || "")}" aria-label="<%= i18n.__('journal.f.ct') %>" /></td><td><input type="text" class="form-control form-control-sm rounded-0 font-monospace" data-l="amount" maxlength="500" required value="${esc(l.amount || "")}" aria-label="<%= i18n.__('journal.f.amount') %>" /></td><td><input type="text" class="form-control form-control-sm rounded-0" data-l="comment" maxlength="500" value="${esc(l.comment || "")}" aria-label="<%= i18n.__('journal.f.comment') %>" /></td><td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-row-del aria-label="<%= i18n.__('journal.line_remove') %>"><i class="fa-solid fa-xmark"></i></button></td></tr>`;
+					const openTemplate = (x) => {
+						TE = x;
+						$("te-name").value = x.name || "";
+						$("te-desc").value = x.description || "";
+						$("te-shared").checked = !!x.id && !x.id_organization;
+						teParamsGrid.set((x.params || []).map(paramRow).join(""));
+						teLinesGrid.set((x.lines && x.lines.length ? x.lines : [{}]).map(tplLine).join(""));
+						teModal.show();
+					};
+					$("tp-new").addEventListener("click", () => {
+						$("e-ledger").value = $("tp-ledger").value;
+						tpModal.hide();
+						loadAccounts().then(() => openTemplate({ id_ledger: Number($("tp-ledger").value) })).catch(fail);
+					});
+					$("tp-edit").addEventListener("click", () => {
+						const x = curTpl();
+						$("e-ledger").value = $("tp-ledger").value;
+						tpModal.hide();
+						loadAccounts().then(() => openTemplate({ ...x, id_ledger: Number($("tp-ledger").value) })).catch(fail);
+					});
+					$("e-template").addEventListener("click", () => {
+						const x = { id_ledger: Number($("e-ledger").value), name: $("e-desc").value, description: $("e-desc").value, lines: readLines() };
+						editModal.hide();
+						openTemplate(x);
+					});
+					$("te-param-add").addEventListener("click", () => teParamsGrid.add(paramRow()));
+					$("te-line-add").addEventListener("click", () => teLinesGrid.add(tplLine()));
+					$("te-form").addEventListener("click", (e) => {
+						const b = e.target.closest("[data-row-del]");
+						if (b) gcGrid.remove(b);
+					});
+					$("te-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("te-form").checkValidity()) return $("te-form").reportValidity();
+						const val = (tr, k, f) => tr.querySelector(`[data-${k}="${f}"]`).value.trim();
+						try {
+							const r = await post("/api/finance/journal/templates/save/", {
+								id: TE.id || null,
+								id_ledger: TE.id_ledger,
+								name: $("te-name").value.trim(),
+								description: $("te-desc").value.trim(),
+								shared: $("te-shared").checked,
+								params: [...teParamsGrid.rows].map((tr) => ({ code: val(tr, "p", "code"), label: val(tr, "p", "label"), value: val(tr, "p", "value") })),
+								lines: [...teLinesGrid.rows].map((tr) => ({ ...JSON.parse(tr.dataset.src), dt: val(tr, "l", "dt"), ct: val(tr, "l", "ct"), amount: val(tr, "l", "amount"), comment: val(tr, "l", "comment") || null })),
+							});
+							teModal.hide();
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							$("tp-ledger").value = String(TE.id_ledger);
+							$("tp-date").value = $("tp-date").value || today();
+							await loadTemplates(r.id);
+							tpModal.show();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				/* ═══ Сервіс ═══ */
+				const ledgerForService = () => Number($("f-ledger").value) || (LEDGERS.length === 1 ? LEDGERS[0].id : null);
+				$("verify-btn").addEventListener("click", async () => {
+					const id = ledgerForService();
+					if (!id) return gcDialog.alert("<%= i18n.__('journal.pick_ledger') %>");
+					try {
+						const r = await post("/api/finance/journal/verify/", { id_ledger: id });
+						gcDialog.alert(r.ok ? tpl("<%= i18n.__('journal.verify_ok') %>", { n: r.checked }) : tpl("<%= i18n.__('journal.verify_bad') %>", { number: r.broken.number, n: r.checked }));
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("rebuild-btn"))
+					$("rebuild-btn").addEventListener("click", async () => {
+						const id = ledgerForService();
+						if (!id) return gcDialog.alert("<%= i18n.__('journal.pick_ledger') %>");
+						if (!(await gcDialog.confirm("<%= i18n.__('journal.rebuild_confirm') %>"))) return;
+						try {
+							await post("/api/finance/journal/rebuild/", { id_ledger: id });
+							notyf.success("<%= i18n.__('journal.rebuild_ok') %>");
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("settings-btn")) {
+					const sm = new bootstrap.Modal($("settings-modal"));
+					$("settings-btn").addEventListener("click", () => sm.show());
+					$("settings-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						try {
+							SETTINGS = (await post("/api/finance/journal/settings/save/", { manual_approval: $("st-approval").checked, four_eyes: $("st-four").checked })).settings;
+							sm.hide();
+							notyf.success("<%= i18n.__('finance.saved') %>");
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				load()
+					.then(() => OPEN_ID && openView(OPEN_ID))
+					.catch(fail);
+			})();
+		</script>
+	</body>
+</html>

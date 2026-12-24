@@ -1,0 +1,244 @@
+{
+	"taxes": [
+		{
+			"code": "VAT",
+			"country": "UA",
+			"kind": "indirect",
+			"base_rule": "net",
+			"event_rule": "first_event",
+			"rounding": "line",
+			"round_dp": 2,
+			"round_mode": "half_up",
+			"recoverable": true,
+			"account_output": "6412",
+			"account_input": "644",
+			"names": {
+				"uk": "ПДВ",
+				"en": "VAT"
+			},
+			"rates": [
+				{
+					"code": "STD",
+					"kind": "percent",
+					"param_code": "UA_VAT_STANDARD",
+					"names": {
+						"uk": "ПДВ 20%",
+						"en": "VAT 20%"
+					},
+					"sort_order": 1
+				},
+				{
+					"code": "R14",
+					"kind": "percent",
+					"param_code": "UA_VAT_14",
+					"names": {
+						"uk": "ПДВ 14%",
+						"en": "VAT 14%"
+					},
+					"sort_order": 2
+				},
+				{
+					"code": "R7",
+					"kind": "percent",
+					"param_code": "UA_VAT_7",
+					"names": {
+						"uk": "ПДВ 7%",
+						"en": "VAT 7%"
+					},
+					"sort_order": 3
+				},
+				{
+					"code": "ZERO",
+					"kind": "zero",
+					"names": {
+						"uk": "ПДВ 0%",
+						"en": "VAT 0%"
+					},
+					"sort_order": 4
+				},
+				{
+					"code": "EXEMPT",
+					"kind": "exempt",
+					"names": {
+						"uk": "Звільнено від ПДВ",
+						"en": "VAT exempt"
+					},
+					"sort_order": 5
+				},
+				{
+					"code": "NOT_OBJECT",
+					"kind": "out_of_scope",
+					"names": {
+						"uk": "Не об'єкт ПДВ",
+						"en": "Out of VAT scope"
+					},
+					"sort_order": 6
+				}
+			]
+		}
+	],
+	"groups": [
+		{
+			"code": "UA_VAT20",
+			"country": "UA",
+			"names": {
+				"uk": "ПДВ 20%",
+				"en": "VAT 20%"
+			},
+			"rates": [
+				{
+					"rate": "VAT.STD"
+				}
+			]
+		},
+		{
+			"code": "UA_VAT14",
+			"country": "UA",
+			"names": {
+				"uk": "ПДВ 14%",
+				"en": "VAT 14%"
+			},
+			"rates": [
+				{
+					"rate": "VAT.R14"
+				}
+			]
+		},
+		{
+			"code": "UA_VAT7",
+			"country": "UA",
+			"names": {
+				"uk": "ПДВ 7%",
+				"en": "VAT 7%"
+			},
+			"rates": [
+				{
+					"rate": "VAT.R7"
+				}
+			]
+		},
+		{
+			"code": "UA_VAT0",
+			"country": "UA",
+			"names": {
+				"uk": "ПДВ 0% (експорт)",
+				"en": "VAT 0% (export)"
+			},
+			"rates": [
+				{
+					"rate": "VAT.ZERO"
+				}
+			]
+		},
+		{
+			"code": "UA_VAT_EXEMPT",
+			"country": "UA",
+			"names": {
+				"uk": "Звільнено від ПДВ",
+				"en": "VAT exempt"
+			},
+			"rates": [
+				{
+					"rate": "VAT.EXEMPT"
+				}
+			]
+		},
+		{
+			"code": "UA_NO_VAT",
+			"country": "UA",
+			"names": {
+				"uk": "Не об'єкт ПДВ",
+				"en": "Out of VAT scope"
+			},
+			"rates": [
+				{
+					"rate": "VAT.NOT_OBJECT"
+				}
+			]
+		}
+	],
+	"rules": [
+		{
+			"key": "ua_sale_export_goods",
+			"direction": "sale",
+			"party_country": "!",
+			"group": "UA_VAT0",
+			"priority": 10
+		},
+		{
+			"key": "ua_sale_14",
+			"direction": "sale",
+			"tax_class": "ua_vat14",
+			"group": "UA_VAT14",
+			"priority": 20
+		},
+		{
+			"key": "ua_sale_7",
+			"direction": "sale",
+			"tax_class": "ua_vat7",
+			"group": "UA_VAT7",
+			"priority": 20
+		},
+		{
+			"key": "ua_sale_0",
+			"direction": "sale",
+			"tax_class": "ua_vat0",
+			"group": "UA_VAT0",
+			"priority": 20
+		},
+		{
+			"key": "ua_sale_exempt",
+			"direction": "sale",
+			"tax_class": "ua_vat_exempt",
+			"group": "UA_VAT_EXEMPT",
+			"priority": 20
+		},
+		{
+			"key": "ua_sale_not_object",
+			"direction": "sale",
+			"tax_class": "ua_no_vat",
+			"group": "UA_NO_VAT",
+			"priority": 20
+		},
+		{
+			"key": "ua_sale_default",
+			"direction": "sale",
+			"group": "UA_VAT20",
+			"priority": 100
+		},
+		{
+			"key": "ua_purchase_14",
+			"direction": "purchase",
+			"tax_class": "ua_vat14",
+			"group": "UA_VAT14",
+			"priority": 20
+		},
+		{
+			"key": "ua_purchase_7",
+			"direction": "purchase",
+			"tax_class": "ua_vat7",
+			"group": "UA_VAT7",
+			"priority": 20
+		},
+		{
+			"key": "ua_purchase_exempt",
+			"direction": "purchase",
+			"tax_class": "ua_vat_exempt",
+			"group": "UA_VAT_EXEMPT",
+			"priority": 20
+		},
+		{
+			"key": "ua_purchase_import",
+			"direction": "purchase",
+			"party_country": "!",
+			"group": "UA_NO_VAT",
+			"priority": 10
+		},
+		{
+			"key": "ua_purchase_default",
+			"direction": "purchase",
+			"group": "UA_VAT20",
+			"priority": 100
+		}
+	]
+}

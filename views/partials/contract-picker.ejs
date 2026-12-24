@@ -1,0 +1,64 @@
+<%#
+  Договір запису (замовлення, угода): посилання на договір і вибір з діючих договорів тієї ж організації й клієнта.
+  include('…/partials/contract-picker', { contractPicker: controllers/finance/contracts.pickerData(…) })
+  null — у користувача немає права бачити договори (нічого не показується).
+%>
+<% const _cp = locals.contractPicker; %>
+<% if (_cp) { %>
+<div class="contract-picker small mt-1" data-contract-picker="<%= _cp.url %>" data-org="<%= _cp.id_organization || '' %>" data-client="<%= _cp.id_client || '' %>" data-current="<%= _cp.current || '' %>">
+	<span class="text-secondary"><%= i18n.__('contracts.record_label') %>:</span>
+	<span data-cp-view><% if (_cp.current) { %><a href="/finance/contracts/<%= _cp.current %>/"><%= _cp.label || ('#' + _cp.current) %></a><% } else { %><span class="text-muted"><%= i18n.__('contracts.none_linked') %></span><% } %></span>
+	<% if (_cp.canEdit) { %>
+	<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1 ms-1" data-cp-edit aria-label="<%= i18n.__('contracts.choose') %>" title="<%= i18n.__('contracts.choose') %>"><i class="fa-solid fa-pen fa-xs"></i></button>
+	<select class="form-select form-select-sm rounded-0 d-none w-auto mt-1" data-cp-select aria-label="<%= i18n.__('contracts.record_label') %>"></select>
+	<% } %>
+	<% if (_cp.newUrl && !_cp.current) { %><a class="ms-2" href="<%= _cp.newUrl %>"><i class="fa-solid fa-plus fa-xs me-1"></i><%= i18n.__('contracts.add_new') %></a><% } %>
+</div>
+<% if (_cp.canEdit) { %>
+<script>
+	(function () {
+		if (window.__contractPicker) return;
+		window.__contractPicker = true;
+		const T = <%- JSON.stringify({ none: i18n.__('contracts.none_linked'), saved: i18n.__('contracts.saved'), server: i18n.__('contracts.e.server'), add: i18n.__('contracts.add_new') }).replace(/</g, '\\u003c') %>;
+		const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		async function post(url, body) {
+			const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+			const d = await r.json().catch(() => ({}));
+			if (!r.ok || d.ok === false) throw new Error(d.message || d.error || T.server);
+			return d;
+		}
+		document.addEventListener("click", async (e) => {
+			const b = e.target.closest("[data-cp-edit]");
+			if (!b) return;
+			const box = b.closest("[data-contract-picker]");
+			const sel = box.querySelector("[data-cp-select]");
+			try {
+				const d = await post("/api/finance/contracts/options/", { id_organization: Number(box.dataset.org) || null, id_client: Number(box.dataset.client) || null, include: Number(box.dataset.current) || null });
+				sel.innerHTML = `<option value="">${esc(T.none)}</option>` + d.rows.map((c) => `<option value="${c.id}">${esc(c.number)}${c.title ? " · " + esc(c.title) : ""} (${esc(c.currency)})</option>`).join("");
+				sel.value = box.dataset.current || "";
+				sel.classList.remove("d-none");
+				sel.focus();
+			} catch (err) {
+				gcDialog.alert(err.message);
+			}
+		});
+		document.addEventListener("change", async (e) => {
+			const sel = e.target.closest("[data-cp-select]");
+			if (!sel) return;
+			const box = sel.closest("[data-contract-picker]");
+			try {
+				await post(box.dataset.contractPicker, { id_contract: Number(sel.value) || null });
+				box.dataset.current = sel.value;
+				const opt = sel.options[sel.selectedIndex];
+				box.querySelector("[data-cp-view]").innerHTML = sel.value ? `<a href="/finance/contracts/${sel.value}/">${esc(opt.textContent)}</a>` : `<span class="text-muted">${esc(T.none)}</span>`;
+				sel.classList.add("d-none");
+				if (window.notyf) notyf.success(T.saved);
+			} catch (err) {
+				sel.value = box.dataset.current || "";
+				gcDialog.alert(err.message);
+			}
+		});
+	})();
+</script>
+<% } %>
+<% } %>

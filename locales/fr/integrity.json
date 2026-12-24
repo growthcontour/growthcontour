@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "Contrôle d'intégrité",
+		"help": "Vérifie que le livre concorde avec lui-même, les documents, le stock, la trésorerie et les comptes de tiers. La vérification ne modifie pas la comptabilité. Tous les livres sont vérifiés automatiquement chaque nuit.",
+		"no_ledgers": "Aucun livre avec un plan comptable. Créez un livre sur la page",
+		"f": {
+			"ledger": "Livre",
+			"from": "Documents du",
+			"to": "Documents au",
+			"what": "Constat",
+			"object": "Objet",
+			"date": "Date",
+			"expected": "Attendu",
+			"actual": "Dans le livre",
+			"diff": "Écart"
+		},
+		"start": "Vérifier",
+		"range_help": "La période ne limite que la comparaison des documents avec les écritures. Les autres vérifications portent sur tout le livre. Dates vides : mois précédent et mois en cours.",
+		"history": "Vérifications précédentes",
+		"empty": "Le livre n'a pas encore été vérifié",
+		"running": "Vérification en cours : {{step}}. Vous pouvez fermer la page, le résultat sera enregistré.",
+		"all_ok": "Aucun écart trouvé",
+		"found": "Vérifications avec erreurs : {{errors}}, avec avertissements : {{warnings}}",
+		"auto": "Automatique",
+		"partial": "Documents vérifiés : {{checked}} sur {{total}}. Pour vérifier le reste, choisissez une période plus courte.",
+		"docs_checked": "Documents vérifiés : {{n}}.",
+		"ops_checked": "Écritures vérifiées : {{n}}.",
+		"shown": "{{n}} affichés sur {{total}}",
+		"server": "Impossible de charger les données",
+		"check": {
+			"chain": "Chaîne des écritures",
+			"numbers": "Numéros des écritures",
+			"structure": "Contenu des écritures",
+			"balances": "Totaux mensuels",
+			"reversals": "Extournes",
+			"duplicates": "Double comptabilisation",
+			"closed": "Périodes clôturées",
+			"dimensions": "Axes analytiques des comptes",
+			"queue": "Files de traitement",
+			"documents": "Documents et écritures",
+			"money": "Caisses et comptes bancaires",
+			"settlements": "Comptes de tiers",
+			"stock": "Stocks",
+			"assets": "Immobilisations corporelles et incorporelles"
+		},
+		"chelp": {
+			"chain": "Chaque écriture contient le code de contrôle de la précédente. Une rupture signifie que les données ont été modifiées dans la base en dehors du système.",
+			"numbers": "Les numéros d'écriture de l'année se suivent. Un trou signifie une écriture supprimée ou un numéro modifié manuellement dans la numérotation.",
+			"structure": "Les écritures ont des lignes, les montants et dates concordent, les comptes appartiennent au plan du livre.",
+			"balances": "Les totaux mensuels utilisés dans les rapports sont égaux à la somme des écritures.",
+			"reversals": "Chaque extourne est liée à son écriture et lui est égale avec le signe opposé.",
+			"duplicates": "Un document n'a qu'une seule comptabilisation valide dans le livre.",
+			"closed": "Les périodes clôturées ne contiennent aucune écriture passée après la clôture.",
+			"dimensions": "Les axes obligatoires sont remplis et leurs valeurs existent dans les répertoires.",
+			"queue": "Documents et produits que le système n'a pas pu traiter.",
+			"documents": "Les documents de la période sont comptabilisés exactement avec leurs données actuelles.",
+			"money": "Les soldes des caisses et banques sont égaux aux comptes de trésorerie du livre. Cause fréquente d'écart : soldes d'ouverture absents ou écriture manuelle.",
+			"settlements": "Les soldes clients et fournisseurs sont égaux aux comptes de tiers du livre.",
+			"stock": "La valeur des marchandises en stock est égale aux comptes de stocks. Les écarts d'arrondi sont comptabilisés à la clôture du mois.",
+			"assets": "La valeur des immobilisations sur les fiches est égale aux comptes d'immobilisations du livre."
+		},
+		"status": {
+			"ok": "Conforme",
+			"warning": "Avertissement",
+			"error": "Erreur",
+			"failed": "Non effectué",
+			"skipped": "Ignoré"
+		},
+		"reason": {
+			"no_numbers": "Aucun numéro n'a encore été attribué pour cette période.",
+			"no_accounts": "Aucun compte à vérifier.",
+			"no_assets": "Aucune immobilisation."
+		},
+		"run": {
+			"running": "En cours",
+			"done": "Terminé",
+			"failed": "Interrompu"
+		},
+		"fix": {
+			"balances": "Recalculer les totaux",
+			"documents": "Recomptabiliser les documents",
+			"queue": "Relancer le traitement"
+		},
+		"fixq": {
+			"balances": "Recalculer les totaux du livre à partir des écritures ? Les écritures elles-mêmes ne changeront pas.",
+			"documents": "Recomptabiliser les documents trouvés ? Les anciennes écritures seront extournées et de nouvelles créées avec les données actuelles. Les documents des périodes clôturées seront comptabilisés à une date ouverte.",
+			"queue": "Relancer le traitement de tous les documents et produits en erreur ?"
+		},
+		"fixed": {
+			"balances": "Totaux recalculés. Relancez la vérification.",
+			"documents": "Documents mis en file : {{n}}. Ils seront traités dans quelques minutes.",
+			"queue": "Mis en file : {{n}}. Le traitement prendra quelques minutes."
+		},
+		"kind": {
+			"broken": "La chaîne est rompue à l'écriture",
+			"number": "Numéro attribué, écriture absente",
+			"no_entries": "Écriture sans lignes",
+			"total": "Le montant de l'écriture diffère de la somme de ses lignes",
+			"head": "La date ou le livre des lignes diffère de l'écriture",
+			"account": "Le compte n'est pas dans le plan du livre",
+			"orphan": "Lignes sans écriture comptabilisée",
+			"month": "Total du compte pour le mois",
+			"month_dims": "Axes ou quantité dans le total mensuel",
+			"reversal_none": "Écriture marquée extournée, mais extourne absente",
+			"reversal_sum": "Le montant de l'extourne diffère de l'écriture",
+			"reversal_link": "L'extourne n'est pas liée à l'écriture",
+			"duplicate": "Document comptabilisé plusieurs fois",
+			"after_close": "Comptabilisé après la clôture de la période",
+			"dim_empty": "Axe obligatoire non rempli",
+			"dim_lost": "Valeur d'axe absente du répertoire",
+			"queue": "Document non traité",
+			"valuation": "Coût non calculé",
+			"doc_missing": "Document non comptabilisé",
+			"doc_changed": "Document modifié après comptabilisation",
+			"doc_rules": "Règles modifiées après comptabilisation",
+			"doc_extra": "Comptabilisation sans document",
+			"doc_no_rules": "Aucune règle de comptabilisation",
+			"doc_failed": "Le document n'a pas pu être vérifié",
+			"money": "Le solde diffère",
+			"money_none": "Écritures sans caisse ni compte bancaire",
+			"party_client": "Client",
+			"party_supplier": "Fournisseur",
+			"party_none": "Écritures sans tiers",
+			"stock_unposted": "Mouvement de stock sans écriture",
+			"stock_manual": "Écriture sans mouvement de stock",
+			"stock_different": "Le montant de l'écriture diffère du stock",
+			"asset": "Valeur sur le compte"
+		},
+		"e": {
+			"ledger": "Livre introuvable ou désactivé",
+			"forbidden": "Pas d'accès à ce livre",
+			"chart": "Le livre n'a pas de plan comptable",
+			"range": "Vérifiez les dates : un an au plus, pas après aujourd'hui",
+			"running": "Une vérification de ce livre est déjà en cours",
+			"fix": "Cette correction n'est pas disponible",
+			"server": "Erreur du serveur"
+		},
+		"n_title": "{{org}} : le contrôle d'intégrité a trouvé de nouvelles erreurs ({{n}})"
+	}
+}

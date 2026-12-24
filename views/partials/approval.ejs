@@ -1,0 +1,82 @@
+<% /* Погодження документа в його картці: include після partials/script; показ — gcApproval.show(елемент, тип, id, onChange) */ %>
+<script>
+	(() => {
+		const T = <%- JSON.stringify({
+			title: i18n.__('approvals.title'), required: i18n.__('approvals.w.required'), changed: i18n.__('approvals.w.changed'), submit: i18n.__('approvals.w.submit'), withdraw: i18n.__('approvals.w.withdraw'),
+			withdraw_q: i18n.__('approvals.w.withdraw_q'), approve: i18n.__('approvals.w.approve'), reject: i18n.__('approvals.w.reject'), comment: i18n.__('approvals.w.comment'), reason: i18n.__('approvals.w.reason'),
+			any: i18n.__('approvals.need.any'), all: i18n.__('approvals.need.all'), group: i18n.__('approvals.w.group'), due: i18n.__('approvals.w.due'), server: i18n.__('approvals.e.server'), completed: i18n.__('approvals.w.completed'),
+			done: i18n.__('approvals.w.done'), step: i18n.__('approvals.w.step'),
+			status: Object.fromEntries(['pending', 'approved', 'rejected', 'withdrawn', 'stale'].map((k) => [k, i18n.__('approvals.status.' + k)]))
+		}).replace(/</g, '\\u003c') %>;
+		const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		const COLOR = { pending: "warning", approved: "success", rejected: "danger", withdrawn: "secondary", stale: "secondary" };
+		async function post(url, body) {
+			const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+			const d = await r.json().catch(() => ({}));
+			if (!r.ok || !d.ok) throw new Error(d.message || T.server);
+			return d;
+		}
+		const day = (v) => (v ? String(v).slice(0, 16).replace("T", " ") : "");
+		const badge = (s) => `<span class="badge rounded-0 text-bg-${COLOR[s]}">${esc(T.status[s])}</span>`;
+		/** Кроки з погоджувачами і рішеннями */
+		function steps(a) {
+			const icon = { done: '<i class="fa-solid fa-circle-check text-success"></i>', current: '<i class="fa-solid fa-hourglass-half text-warning"></i>', rejected: '<i class="fa-solid fa-circle-xmark text-danger"></i>', wait: '<i class="fa-regular fa-circle text-muted"></i>' };
+			return a.steps
+				.map(
+					(s, i) => `<div class="d-flex gap-2 small mb-1"><div>${icon[s.state]}</div><div><b>${esc(s.name || T.step.replace("[n]", i + 1))}</b>${s.approvers.length > 1 ? ` <span class="text-muted">(${esc(T[s.need])})</span>` : ""}${s.state === "current" && a.due ? ` <span class="${a.overdue ? "text-danger" : "text-muted"}">${esc(T.due)} ${esc(a.due)}</span>` : ""}
+					${s.approvers.map((x) => `<div>${esc(x.name)}${x.group ? ` <span class="text-muted">(${esc(T.group)})</span>` : ""}${x.decision ? ` — ${x.group ? esc(x.by) + ", " : ""}<span class="${x.decision === "approve" ? "text-success" : "text-danger"}">${esc(day(x.date))}</span>${x.comment ? ` <span class="text-muted">${esc(x.comment)}</span>` : ""}` : ""}</div>`).join("")}</div></div>`
+				)
+				.join("");
+		}
+		async function decide(id, decision) {
+			const comment = await gcDialog.prompt(decision === "reject" ? T.reason : T.comment, "");
+			if (comment === null || comment === undefined || comment === false) return null;
+			const r = await post("/api/approvals/decide/", { id, decision, comment: String(comment) });
+			if (r.complete_message) await gcDialog.alert(r.complete_message);
+			else gcDialog.success(r.completed ? T.completed : T.done);
+			return r;
+		}
+		async function show(el, type, id, onChange) {
+			if (!el) return;
+			let d;
+			try {
+				d = await post("/api/approvals/state/", { doc_type: type, id: Number(id) });
+			} catch (e) {
+				el.innerHTML = "";
+				return;
+			}
+			const a = d.approval;
+			if (!d.required && !a) return void (el.innerHTML = "");
+			const b = [];
+			if (a && a.can_decide) (b.push(`<button type="button" class="btn btn-sm btn-success rounded-0" data-ap="approve"><i class="fa-solid fa-check"></i> ${esc(T.approve)}</button>`), b.push(`<button type="button" class="btn btn-sm btn-danger rounded-0" data-ap="reject">${esc(T.reject)}</button>`));
+			if (d.can_submit) b.push(`<button type="button" class="btn btn-sm btn-primary rounded-0" data-ap="submit"><i class="fa-solid fa-paper-plane"></i> ${esc(T.submit)}</button>`);
+			if (d.can_withdraw) b.push(`<button type="button" class="btn btn-sm btn-secondary rounded-0" data-ap="withdraw">${esc(T.withdraw)}</button>`);
+			el.innerHTML = `<div class="border bg-white p-3 mb-3"><div class="d-flex flex-wrap align-items-center gap-2 mb-2"><b>${esc(T.title)}</b>${a ? badge(d.changed ? "stale" : a.status) : ""}<span class="small text-muted">${esc((a && a.status === "pending" ? a.route : d.route || (a && a.route)) || "")}</span><span class="ms-auto d-flex gap-2">${b.join("")}</span></div>
+				${d.changed ? `<div class="small text-danger mb-2">${esc(T.changed)}</div>` : d.can_submit && !a ? `<div class="small text-muted mb-2">${esc(T.required)}</div>` : ""}${a ? steps(a) : ""}</div>`;
+			el.querySelectorAll("[data-ap]").forEach((x) =>
+				x.addEventListener("click", async () => {
+					try {
+						const act = x.dataset.ap;
+						x.disabled = true;
+						if (act === "submit") {
+							const c = await gcDialog.prompt(T.comment, "");
+							if (c === null || c === undefined || c === false) return;
+							await post("/api/approvals/submit/", { doc_type: type, id: Number(id), comment: String(c) });
+						} else if (act === "withdraw") {
+							if (!(await gcDialog.confirm(T.withdraw_q))) return;
+							await post("/api/approvals/withdraw/", { doc_type: type, id: Number(id) });
+						} else if (!(await decide(a.id, act))) return;
+						if (onChange) await onChange();
+						await show(el, type, id, onChange);
+					} catch (e) {
+						gcDialog.alert(e.message);
+						show(el, type, id, onChange);
+					} finally {
+						x.disabled = false;
+					}
+				})
+			);
+		}
+		window.gcApproval = { show, steps, decide, badge, post, esc };
+	})();
+</script>

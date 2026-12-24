@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('projects.reports') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('projects.reports') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/" aria-label="<%= i18n.__('projects.home') %>"><i class="fas fa-home"></i></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/projects/"><%= i18n.__('projects.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('projects.reports') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/projects/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<main class="container-fluid mt-3 mb-4">
+			<ul class="nav nav-tabs" role="tablist">
+				<li class="nav-item" role="presentation"><button class="nav-link active rounded-0" id="r-tab-portfolio" data-bs-toggle="tab" data-bs-target="#r-portfolio" type="button" role="tab" aria-controls="r-portfolio" aria-selected="true"><%= i18n.__('projects.rp_portfolio') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="r-tab-overdue" data-bs-toggle="tab" data-bs-target="#r-overdue" type="button" role="tab" aria-controls="r-overdue" aria-selected="false"><%= i18n.__('projects.rp_overdue') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="r-tab-time" data-bs-toggle="tab" data-bs-target="#r-time" type="button" role="tab" aria-controls="r-time" aria-selected="false"><%= i18n.__('projects.rp_time') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="r-tab-accuracy" data-bs-toggle="tab" data-bs-target="#r-accuracy" type="button" role="tab" aria-controls="r-accuracy" aria-selected="false"><%= i18n.__('projects.rp_accuracy') %></button></li>
+			</ul>
+			<div class="border border-top-0 p-2 d-flex flex-wrap gap-2 align-items-center">
+				<label class="small" for="f-from"><%= i18n.__('projects.period') %></label>
+				<input type="date" class="form-control form-control-sm rounded-0 w-auto" id="f-from" aria-label="<%= i18n.__('projects.date_start') %>" />
+				<input type="date" class="form-control form-control-sm rounded-0 w-auto" id="f-to" aria-label="<%= i18n.__('projects.date_end') %>" />
+				<div class="form-check form-check-inline mb-0"><input class="form-check-input rounded-0" type="checkbox" id="f-all" /><label class="form-check-label small" for="f-all"><%= i18n.__('projects.include_closed') %></label></div>
+				<button type="button" class="btn btn-sm btn-secondary rounded-0 ms-auto" id="csv"><i class="fa-solid fa-file-csv me-1"></i>CSV</button>
+			</div>
+			<div class="tab-content border border-top-0 p-2">
+				<div class="tab-pane fade show active" id="r-portfolio" role="tabpanel" aria-labelledby="r-tab-portfolio" tabindex="0"><div class="form-text mt-0 mb-2"><%= i18n.__('projects.rp_portfolio_hint') %></div><div class="table-responsive" id="o-portfolio"></div></div>
+				<div class="tab-pane fade" id="r-overdue" role="tabpanel" aria-labelledby="r-tab-overdue" tabindex="0"><div class="table-responsive" id="o-overdue"></div></div>
+				<div class="tab-pane fade" id="r-time" role="tabpanel" aria-labelledby="r-tab-time" tabindex="0"><div class="table-responsive" id="o-time"></div></div>
+				<div class="tab-pane fade" id="r-accuracy" role="tabpanel" aria-labelledby="r-tab-accuracy" tabindex="0"><div class="form-text mt-0 mb-2"><%= i18n.__('projects.rp_accuracy_hint') %></div><div class="table-responsive" id="o-accuracy"></div></div>
+			</div>
+		</main>
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+ <script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('projects')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const MONEY = <%- JSON.stringify(!!finView) %>;
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const fd = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				const nf = (v) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(Number(v) || 0);
+				const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+				const now = new Date();
+				$("f-to").value = local(now);
+				$("f-from").value = local(new Date(now.getFullYear(), now.getMonth(), 1));
+				const HEALTH = { green: ["#198754", L.hl.green], yellow: ["#ffc107", L.hl.yellow], red: ["#dc3545", L.hl.red] };
+				let TAB = "portfolio";
+				let TABLE = { head: [], rows: [] }; // для CSV
+				const table = (head, rows, empty) => {
+					TABLE = { head, rows: rows.map((r) => r.map((c) => (typeof c === "object" && c ? c.text : c))) };
+					if (!rows.length) return `<div class="small text-muted p-2">${esc(empty || L.no_data)}</div>`;
+					return `<table class="table table-sm table-hover align-middle mb-0"><thead><tr>${head.map((h, i) => `<th scope="col"${i ? ' class="text-end"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows
+						.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="text-end"' : ""}>${typeof c === "object" && c ? c.html : esc(c)}</td>`).join("")}</tr>`)
+						.join("")}</tbody></table>`;
+				};
+				const f = () => ({ from: $("f-from").value, to: $("f-to").value, all: $("f-all").checked });
+				const LOAD = {
+					async portfolio() {
+						const rows = (await post("/api/projects/reports/portfolio/", f())).rows;
+						const head = [L.project, L.health, L.status, L.progress, L.overdue, L.hours_plan_fact].concat(MONEY ? [L.revenue, L.cost, L.margin] : []);
+						$("o-portfolio").innerHTML = table(
+							head,
+							rows.map((p) => {
+								const h = HEALTH[p.health];
+								const hours = `${nf(p.hours)} / ${nf(p.hours_plan)}${p.budget_hours !== null ? ` (${L.budget_h.replace("[n]", nf(p.budget_hours))})` : ""}`;
+								return [
+									{ text: `${p.code} ${p.name}`, html: `<a href="/projects/${p.id}/">${esc(p.code)}</a> ${esc(p.name)}<div class="small text-muted">${esc(p.owner_name || "")}${p.date_end ? " · " + esc(fd(p.date_end)) : ""}</div>` },
+									{ text: h[1], html: `<span class="d-inline-block rounded-circle me-1" style="width:10px;height:10px;background:${h[0]}" aria-hidden="true"></span>${esc(h[1])}` },
+									L.st[p.status] || p.status,
+									{ text: p.progress + "%", html: `${p.progress}% <span class="small text-muted">(${p.tasks_done}/${p.tasks_total})</span>` },
+									{ text: String(p.tasks_overdue), html: p.tasks_overdue ? `<span class="text-danger fw-semibold">${p.tasks_overdue}</span>` : "0" },
+									hours,
+								].concat(MONEY ? [nf(p.revenue) + (p.currency ? " " + p.currency : ""), nf(p.cost), { text: nf(p.margin), html: `<span class="${p.margin < 0 ? "text-danger fw-semibold" : ""}">${esc(nf(p.margin))}${p.margin_pct !== null ? ` <span class="small text-muted">${p.margin_pct}%</span>` : ""}</span>` }] : []);
+							}),
+							L.no_projects_rp
+						);
+					},
+					async overdue() {
+						const rows = (await post("/api/projects/reports/overdue/", f())).rows;
+						$("o-overdue").innerHTML = table(
+							[L.task, L.project, L.assignee, L.due, L.days_late],
+							rows.map((t) => [
+								{ text: `${t.code}-${t.number} ${t.title}`, html: `<a href="/projects/${t.id_project}/?task=${t.id}">${esc(t.code + "-" + t.number)}</a> ${esc(t.title)}` },
+								t.project_name,
+								t.assignee_name || (t.department_name ? "👥 " + t.department_name : L.nobody),
+								fd(t.due_date),
+								{ text: String(t.days), html: `<span class="text-danger fw-semibold">${t.days}</span>` },
+							]),
+							L.no_overdue
+						);
+					},
+					async time() {
+						const d = await post("/api/projects/reports/time/", f());
+						const total = d.rows.reduce((a, r) => a + r.hours, 0);
+						$("o-time").innerHTML = table(
+							[L.person, L.project, L.hours, L.billable_hours],
+							d.rows.map((r) => [r.name || "#" + r.id_user, `${r.code} ${r.project_name}`, nf(r.hours), nf(r.billable_hours)]).concat(d.rows.length ? [[{ text: L.total, html: `<strong>${esc(L.total)}</strong>` }, "", { text: nf(total), html: `<strong>${nf(total)}</strong>` }, ""]] : []),
+							L.no_time
+						);
+					},
+					async accuracy() {
+						const d = await post("/api/projects/reports/accuracy/", f());
+						$("o-accuracy").innerHTML = table(
+							[L.person, L.tasks_closed, L.with_estimate, L.est_hours, L.fact_hours, L.accuracy, L.cycle_days],
+							d.rows.map((r) => [
+								r.name || L.nobody,
+								String(r.tasks),
+								String(r.estimated),
+								nf(r.est_hours),
+								nf(r.fact_hours),
+								r.ratio === null ? { text: "", html: "—" } : { text: r.ratio + "%", html: `<span class="${r.ratio > 130 || r.ratio < 70 ? "text-danger fw-semibold" : r.ratio > 110 || r.ratio < 90 ? "text-warning-emphasis" : "text-success"}">${r.ratio}%</span>` },
+								r.cycle_days === null ? "—" : nf(r.cycle_days),
+							]),
+							L.no_closed
+						);
+					},
+				};
+				async function load() {
+					try {
+						await LOAD[TAB]();
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				}
+				document.querySelectorAll('[data-bs-toggle="tab"]').forEach((b) =>
+					b.addEventListener("shown.bs.tab", () => {
+						TAB = b.id.replace("r-tab-", "");
+						load();
+					})
+				);
+				["f-from", "f-to", "f-all"].forEach((id) => $(id).addEventListener("change", load));
+				$("csv").addEventListener("click", () => {
+					const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+					const lines = [TABLE.head.map(q).join(";")].concat(TABLE.rows.map((r) => r.map(q).join(";")));
+					const a = document.createElement("a");
+					a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+					a.download = `projects-${TAB}-${local(new Date())}.csv`;
+					a.click();
+					setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+				});
+				load();
+			})();
+		</script>
+	</body>
+</html>

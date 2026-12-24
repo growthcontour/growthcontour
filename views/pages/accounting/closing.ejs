@@ -1,0 +1,375 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('closing.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.mono { font-family: var(--bs-font-monospace); }
+			.cl-table .tabulator-row[data-id] { cursor: pointer; }
+			.cl-step { border-left: 3px solid var(--bs-border-color); }
+			.cl-step.ok { border-left-color: var(--bs-success); }
+			.cl-step.warn { border-left-color: var(--bs-warning); }
+			.cl-step.error { border-left-color: var(--bs-danger); }
+			.cl-step.skipped { border-left-color: var(--bs-secondary); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('closing.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('closing.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-2"><%= i18n.__('closing.help') %></div>
+				<div class="row g-2 align-items-end mb-2">
+					<div class="col-sm-4 col-lg-3"><label class="form-label small mb-1" for="ledger"><%= i18n.__('closing.f.ledger') %></label><select class="form-select form-select-sm rounded-0" id="ledger"><% ledgers.forEach((l) => { const o = organizations.find((x) => x.id === l.id_organization); %><option value="<%= l.id %>" data-org="<%= l.id_organization %>"><%= o ? o.name_short : '' %> · <%= l.name %> (<%= l.currency %>)</option><% }) %></select></div>
+					<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="period"><%= i18n.__('closing.f.period') %></label><input type="month" class="form-control form-control-sm rounded-0" id="period" /></div>
+				</div>
+				<% if (!ledgers.length) { %><div class="alert alert-warning rounded-0"><%= i18n.__('closing.no_ledgers') %></div><% } %>
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0 active" data-bs-toggle="tab" data-bs-target="#tab-close" data-tab="close" type="button" role="tab"><%= i18n.__('closing.tab.close') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-fx" data-tab="fx" type="button" role="tab"><%= i18n.__('closing.tab.fx') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-settings" data-tab="settings" type="button" role="tab"><%= i18n.__('closing.tab.settings') %></button></li>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="tab-close" role="tabpanel">
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+							<span id="c-status"></span>
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="c-all"><i class="fa-solid fa-play me-1"></i><%= i18n.__('closing.run_all') %></button><% } %>
+							<% if (perm.delete) { %><button type="button" class="btn btn-sm btn-danger rounded-0 d-none" id="c-revert"><%= i18n.__('closing.revert') %></button><% } %>
+						</div>
+						<div id="c-steps"></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('closing.history') %></span></div>
+							<div class="cl-table" id="c-history"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-fx" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('closing.fx_help') %></div>
+						<div class="d-flex gap-2 mb-2">
+							<button type="button" class="btn btn-sm btn-primary rounded-0" id="fx-preview"><%= i18n.__('closing.preview') %></button>
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="fx-run"><%= i18n.__('closing.fx_run') %></button><% } %>
+						</div>
+						<div class="row g-3">
+							<div class="col-12"><div class="card border-primary rounded-0">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('closing.tab.fx') %></span></div>
+								<div class="cl-table" id="fx-runs"></div>
+							</div></div>
+							<div class="col-12"><div id="fx-detail"></div></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="tab-settings" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('closing.settings_help') %></div>
+						<form class="row g-2" id="s-form" novalidate>
+							<div class="col-sm-6 col-xl-3"><label class="form-label small mb-1" for="s-gain"><%= i18n.__('closing.f.account_fx_gain') %></label><input type="text" class="form-control rounded-0 mono" id="s-gain" maxlength="16" required /></div>
+							<div class="col-sm-6 col-xl-3"><label class="form-label small mb-1" for="s-loss"><%= i18n.__('closing.f.account_fx_loss') %></label><input type="text" class="form-control rounded-0 mono" id="s-loss" maxlength="16" required /></div>
+							<div class="col-sm-6 col-xl-3"><label class="form-label small mb-1" for="s-result"><%= i18n.__('closing.f.account_result') %></label><input type="text" class="form-control rounded-0 mono" id="s-result" maxlength="16" required /></div>
+							<div class="col-sm-6 col-xl-3"><label class="form-label small mb-1" for="s-retained"><%= i18n.__('closing.f.account_retained') %></label><input type="text" class="form-control rounded-0 mono" id="s-retained" maxlength="16" required /></div>
+							<div class="col-12 mt-3"><h6 class="mb-0"><%= i18n.__('closing.reserve_title') %></h6><div class="form-text mt-0"><%= i18n.__('closing.reserve_help') %></div></div>
+							<div class="col-sm-6 col-xl-3"><label class="form-label small mb-1" for="s-reserve"><%= i18n.__('closing.f.account_reserve') %></label><input type="text" class="form-control rounded-0 mono" id="s-reserve" maxlength="16" /></div>
+							<div class="col-sm-6 col-xl-3"><label class="form-label small mb-1" for="s-reserve-exp"><%= i18n.__('closing.f.account_reserve_expense') %></label><input type="text" class="form-control rounded-0 mono" id="s-reserve-exp" maxlength="16" /></div>
+							<div class="col-12 mt-3"><h6 class="mb-0"><%= i18n.__('closing.stock_diff_title') %></h6><div class="form-text mt-0"><%= i18n.__('closing.stock_diff_help') %></div></div>
+							<div class="col-sm-6 col-xl-3"><label class="form-label small mb-1" for="s-stock"><%= i18n.__('closing.f.account_stock_diff') %></label><input type="text" class="form-control rounded-0 mono" id="s-stock" maxlength="16" /></div>
+							<div class="col-12"><div class="alert alert-light border rounded-0 small mb-0" id="s-policy"></div></div>
+							<% if (perm.edit) { %><div class="col-12"><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('closing.save') %></button></div><% } %>
+						</form>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="d-modal" tabindex="-1" aria-labelledby="d-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title" id="d-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('closing.d.close') %>"></button></div>
+					<div class="modal-body" id="d-body"></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('closing.d.close') %></button></div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const CAN_POLICY = <%- JSON.stringify(!!canPolicy) %>;
+				const STEPS = <%- JSON.stringify(steps) %>;
+				const $ = (id) => document.getElementById(id);
+				const cHistoryTable = new Tabulator("#c-history", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('closing.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('closing.f.period') %>", field: "period", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('closing.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('closing.f.date_edit') %>", field: "date_edit", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-period"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const fxRunsTable = new Tabulator("#fx-runs", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('closing.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('closing.f.period') %>", field: "period", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('closing.f.status') %>", field: "status", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('closing.f.gain') %>", field: "gain", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('closing.f.loss') %>", field: "loss", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-id"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const m2 = (v) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+				const dtfmt = (d) => (d ? new Date(d).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('closing.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const emptyRow = (n) => `<tr><td colspan="${n}" class="text-muted text-center py-3"><%= i18n.__('closing.empty') %></td></tr>`;
+				const ledger = () => Number($("ledger").value) || null;
+				const org = () => ($("ledger").selectedOptions[0] ? Number($("ledger").selectedOptions[0].dataset.org) : null);
+				const period = () => $("period").value;
+				const prev = new Date();
+				prev.setDate(1);
+				prev.setMonth(prev.getMonth() - 1);
+				$("period").value = prev.toISOString().slice(0, 7);
+				const sbadge = (s) => `<span class="badge rounded-0 ${{ ok: "text-bg-success", warn: "text-bg-warning", error: "text-bg-danger", skipped: "text-bg-secondary" }[s] || "text-bg-light border"}">${esc(<%- JSON.stringify(i18n.__('closing.sstatus')) %>[s] || "<%= i18n.__('closing.sstatus.pending') %>")}</span>`;
+
+				/* ═══ Закриття ═══ */
+				let STATE = null;
+				function renderSteps(steps) {
+					$("c-steps").innerHTML = STEPS.map((c, i) => {
+						const s = (steps || {})[c];
+						return `<div class="cl-step ${s ? esc(s.status) : ""} bg-light px-3 py-2 mb-2 d-flex flex-wrap gap-2 align-items-center">
+							<div class="fw-semibold" style="min-width: 220px">${i + 1}. ${esc(<%- JSON.stringify(i18n.__('closing.step')) %>[c])}</div>
+							<div>${sbadge(s ? s.status : "pending")}</div>
+							<div class="small flex-grow-1">${s ? esc(s.text) : `<span class="text-muted">${esc(<%- JSON.stringify(i18n.__('closing.shelp')) %>[c])}</span>`}${s && s.at ? ` <span class="text-muted">· ${esc(dtfmt(s.at))}</span>` : ""}</div>
+							${s && s.details ? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-details="${c}"><%= i18n.__('closing.d.open') %></button>` : ""}
+							${PERM.edit ? `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-step="${c}">${esc(s ? "<%= i18n.__('closing.repeat') %>" : "<%= i18n.__('closing.run_step') %>")}</button>` : ""}
+						</div>`;
+					}).join("");
+				}
+				async function loadState() {
+					if (!ledger() || !period()) return;
+					const d = await post("/api/finance/closing/state/", { id_ledger: ledger(), period: period() });
+					STATE = d;
+					const st = d.run ? d.run.status : null;
+					$("c-status").innerHTML = `<span class="badge rounded-0 text-bg-light border"><%= i18n.__('closing.f.period_status') %>: ${esc(d.period_status ? <%- JSON.stringify(i18n.__('closing.pstatus')) %>[d.period_status] : "—")}</span> ${st ? `<span class="badge rounded-0 ${st === "done" ? "text-bg-success" : "text-bg-info"}">${esc(<%- JSON.stringify(i18n.__('closing.rstatus')) %>[st])}</span>` : `<span class="badge rounded-0 text-bg-light border"><%= i18n.__('closing.not_started') %></span>`} ${d.year_end ? `<span class="badge rounded-0 text-bg-warning"><%= i18n.__('closing.year_end') %></span>` : ""}`;
+					if ($("c-revert")) $("c-revert").classList.toggle("d-none", !(d.run && d.run.status !== "reverted"));
+					renderSteps(d.run && d.run.status !== "reverted" ? d.run.steps : null);
+					const h = await post("/api/finance/closing/runs/", { id_ledger: ledger() });
+					cHistoryTable.setData(
+						h.rows.map((r) => ({
+							_attr: { "data-period": esc(r.period) },
+							period: esc(r.period),
+							status: esc(<%- JSON.stringify(i18n.__('closing.rstatus')) %>[r.status]),
+							date_edit: esc(dtfmt(r.date_edit)),
+						}))
+					);
+				}
+				async function runClose(code) {
+					try {
+						const r = await post("/api/finance/closing/run/", { id_ledger: ledger(), period: period(), code: code || null });
+						r.done ? notyf.success("<%= i18n.__('closing.done') %>") : r.stopped ? notyf.error("<%= i18n.__('closing.stopped') %>") : notyf.success("<%= i18n.__('finance.saved') %>");
+					} catch (err) {
+						fail(err);
+					}
+					loadState().catch(fail);
+				}
+				/* Переліки кроків: залишки, собівартість */
+				const dModal = new bootstrap.Modal($("d-modal"));
+				const cell = {
+					product: (r) => `<a href="/catalog/products/${r.id_product}/" target="_blank" rel="noopener">${esc(r.name)}</a>${r.sku ? ` <span class="small text-muted">${esc(r.sku)}</span>` : ""}`,
+					warehouse: (r) => esc(r.warehouse), document: (r) => `${r.source ? `${esc(<%- JSON.stringify(i18n.__('closing.dsrc')) %>[r.source] || r.source)} ` : ""}${esc(r.ref)}`, date: (r) => esc(r.date),
+					qty: (r) => esc(Number(r.qty).toLocaleString(LANG, { maximumFractionDigits: 3 })), expected: (r) => esc(Number(r.expected).toLocaleString(LANG, { maximumFractionDigits: 3 })),
+					amount: (r) => m2(r.amount), value: (r) => m2(r.value), ledger: (r) => m2(r.ledger), diff: (r) => m2(r.diff),
+				};
+				const NUM = ["qty", "expected", "amount", "value", "ledger", "diff"];
+				const REC = ["document", "date", "value", "ledger", "diff"];
+				const COLS = {
+					negative: ["product", "warehouse", "qty"], mismatch: ["product", "warehouse", "qty", "expected"], batches: ["product", "warehouse", "qty", "expected"], expired: ["product", "warehouse", "document", "date", "qty"],
+					drafts: ["document", "date", "warehouse"], transit: ["document", "date", "warehouse"], timing: REC, unposted: REC, manual: REC, different: REC,
+					estimated: ["product", "warehouse", "document", "date", "qty", "amount"], zero: ["product", "warehouse", "document", "date", "qty"],
+				};
+				async function openDetails(code) {
+					$("d-title").textContent = <%- JSON.stringify(i18n.__('closing.step')) %>[code];
+					$("d-body").innerHTML = `<div class="text-muted"><%= i18n.__('closing.d.loading') %></div>`;
+					gcGrid.all("d-body");
+					dModal.show();
+					try {
+						const d = await post("/api/finance/closing/details/", { id_ledger: ledger(), period: period(), code });
+						$("d-body").innerHTML =
+							d.sections.map((s) => {
+								const cols = COLS[s.code];
+								return `<h6 class="mt-3 mb-1">${esc(<%- JSON.stringify(i18n.__('closing.dsec')) %>[s.code])} <span class="badge rounded-0 text-bg-secondary">${s.n}</span></h6>${s.n > s.rows.length ? `<div class="small text-muted">${esc("<%= i18n.__('closing.d.shown') %>".replace("{{n}}", s.rows.length))}</div>` : ""}
+									<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>${cols.map((c) => `<th${NUM.includes(c) ? ' class="text-end"' : ""}>${esc(<%- JSON.stringify(i18n.__('closing.d')) %>[c])}</th>`).join("")}</tr></thead><tbody>${s.rows.map((r) => `<tr>${cols.map((c) => `<td${NUM.includes(c) ? ' class="text-end mono"' : ""}>${cell[c](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+							}).join("") || `<div class="text-muted"><%= i18n.__('closing.d.clean') %></div>`;
+						gcGrid.all("d-body");
+					} catch (err) {
+						dModal.hide();
+						fail(err);
+					}
+				}
+				$("c-steps").addEventListener("click", (e) => {
+					const v = e.target.closest("[data-details]");
+					if (v) return openDetails(v.dataset.details);
+					const b = e.target.closest("[data-step]");
+					if (b) ((b.disabled = true), runClose(b.dataset.step));
+				});
+				if ($("c-all"))
+					$("c-all").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('closing.all_confirm') %>".replace("{{period}}", period())))) return;
+						$("c-all").disabled = true;
+						await runClose(null);
+						$("c-all").disabled = false;
+					});
+				if ($("c-revert"))
+					$("c-revert").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('closing.revert_confirm') %>".replace("{{period}}", period()), { danger: true }))) return;
+						try {
+							await post("/api/finance/closing/revert/", { id_ledger: ledger(), period: period() });
+							notyf.success("<%= i18n.__('closing.reverted') %>");
+						} catch (err) {
+							fail(err);
+						}
+						loadState().catch(fail);
+					});
+				$("c-history").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-period]");
+					if (tr) (($("period").value = tr.dataset.period), loadState().catch(fail));
+				});
+
+				/* ═══ Переоцінка ═══ */
+				const fxTable = (rows, gain, loss, note) =>
+					(note ? `<div class="small text-muted mb-1">${esc(note)}</div>` : "") +
+					`<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th><%= i18n.__('closing.f.account') %></th><th><%= i18n.__('closing.f.currency') %></th><th class="text-end"><%= i18n.__('closing.f.cur') %></th><th class="text-end"><%= i18n.__('closing.f.rate') %></th><th class="text-end"><%= i18n.__('closing.f.base') %></th><th class="text-end"><%= i18n.__('closing.f.target') %></th><th class="text-end"><%= i18n.__('closing.f.diff') %></th></tr></thead><tbody>` +
+					(rows.length ? rows.map((x) => `<tr><td class="mono">${esc(x.code)} <span class="small text-muted">${esc(x.name)}</span></td><td>${esc(x.currency)}</td><td class="text-end mono">${m2(x.cur)}</td><td class="text-end mono">${esc(Number(x.rate).toLocaleString(LANG, { maximumFractionDigits: 6 }))}</td><td class="text-end mono">${m2(x.base)}</td><td class="text-end mono">${m2(x.target)}</td><td class="text-end mono ${Number(x.diff) < 0 ? "text-danger" : "text-success"}">${m2(x.diff)}</td></tr>`).join("") : emptyRow(7)) +
+					`<tr class="fw-bold"><td colspan="6"><%= i18n.__('closing.total') %></td><td class="text-end mono">+${m2(gain)} / −${m2(loss)}</td></tr></tbody></table></div>`;
+				async function loadFx() {
+					if (!ledger()) return;
+					const d = await post("/api/finance/closing/fx/", { id_ledger: ledger() });
+					const lastDone = d.rows.find((r) => r.status === "done");
+					fxRunsTable.setData(
+						d.rows.map((r) => ({
+							_attr: { "data-id": r.id, class: r.status === "cancelled" ? "text-muted" : "" },
+							period: esc(r.period),
+							status: `${esc(<%- JSON.stringify(i18n.__('closing.rstatus')) %>[r.status])}${PERM.delete && lastDone && lastDone.id === r.id ? ` <button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1 ms-1" data-fx-cancel="${r.id}"><%= i18n.__('closing.fx_cancel') %></button>` : ""}`,
+							gain: m2(r.gain),
+							loss: m2(r.loss),
+						}))
+					);
+				}
+				$("fx-preview").addEventListener("click", async () => {
+					try {
+						const d = await post("/api/finance/closing/fx/preview/", { id_ledger: ledger(), period: period() });
+						$("fx-detail").innerHTML = (d.missing.length ? `<div class="alert alert-warning rounded-0 py-2 small">${esc("<%= i18n.__('closing.missing') %>".replace("{{currency}}", d.missing.join(", ")))}</div>` : "") + fxTable(d.rows, d.gain, d.loss, `${"<%= i18n.__('closing.preview_note') %>"} · ${d.date}`);
+						gcGrid.all("fx-detail");
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("fx-run"))
+					$("fx-run").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('closing.fx_confirm') %>".replace("{{period}}", period())))) return;
+						try {
+							const r = await post("/api/finance/closing/fx/run/", { id_ledger: ledger(), period: period() });
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							await loadFx();
+							const d = await post("/api/finance/closing/fx/get/", { id: r.id });
+							$("fx-detail").innerHTML = fxTable(d.rows, d.run.gain, d.run.loss, d.run.period);
+							gcGrid.all("fx-detail");
+						} catch (err) {
+							fail(err);
+						}
+					});
+				$("fx-runs").addEventListener("click", async (e) => {
+					const c = e.target.closest("[data-fx-cancel]");
+					try {
+						if (c) {
+							e.stopPropagation();
+							if (!(await gcDialog.confirm("<%= i18n.__('closing.fx_cancel_confirm') %>", { danger: true }))) return;
+							await post("/api/finance/closing/fx/cancel/", { id: Number(c.dataset.fxCancel) });
+							notyf.success("<%= i18n.__('closing.cancelled') %>");
+							$("fx-detail").innerHTML = "";
+							return loadFx();
+						}
+						const tr = e.target.closest(".tabulator-row[data-id]");
+						if (!tr) return;
+						const d = await post("/api/finance/closing/fx/get/", { id: Number(tr.dataset.id) });
+						$("fx-detail").innerHTML = fxTable(d.rows, d.run.gain, d.run.loss, `${d.run.period} · ${<%- JSON.stringify(i18n.__('closing.rstatus')) %>[d.run.status]}`);
+						gcGrid.all("fx-detail");
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Налаштування ═══ */
+				async function loadSettings() {
+					if (!org()) return;
+					const d = await post("/api/finance/closing/settings/", { id_organization: org() });
+					const s = d.settings;
+					$("s-gain").value = s.account_fx_gain;
+					$("s-loss").value = s.account_fx_loss;
+					$("s-result").value = s.account_result;
+					$("s-retained").value = s.account_retained;
+					$("s-reserve").value = s.account_reserve || "";
+					$("s-reserve-exp").value = s.account_reserve_expense || "";
+					$("s-stock").value = s.account_stock_diff || "";
+					const p = d.policy;
+					$("s-policy").innerHTML = `<%= i18n.__('closing.policy_note') %> <%= i18n.__('closing.f.rate_type') %>: <b>${esc(p.rate_type || "<%= i18n.__('closing.default_rate') %>")}</b> · <%= i18n.__('closing.f.close_status') %>: <b>${esc(<%- JSON.stringify(i18n.__('closing.pstatus')) %>[p.close_status] || p.close_status)}</b> · <%= i18n.__('closing.reserve_title') %>: <b>${esc(p.reserve)}</b>${CAN_POLICY ? ` · <a href="/finance/policy/?org=${org()}"><%= i18n.__('closing.policy_link') %></a>` : ""}`;
+				}
+				$("s-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("s-form").checkValidity()) return $("s-form").reportValidity();
+					try {
+						await post("/api/finance/closing/settings/save/", { id_organization: org(), account_fx_gain: $("s-gain").value.trim(), account_fx_loss: $("s-loss").value.trim(), account_result: $("s-result").value.trim(), account_retained: $("s-retained").value.trim(), account_reserve: $("s-reserve").value.trim(), account_reserve_expense: $("s-reserve-exp").value.trim(), account_stock_diff: $("s-stock").value.trim() });
+						notyf.success("<%= i18n.__('finance.saved') %>");
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				const reload = () => {
+					$("fx-detail").innerHTML = "";
+					loadState().catch(fail);
+					loadFx().catch(fail);
+					loadSettings().catch(fail);
+				};
+				$("ledger").addEventListener("change", reload);
+				$("period").addEventListener("change", () => loadState().catch(fail));
+				reload();
+			})();
+		</script>
+	</body>
+</html>

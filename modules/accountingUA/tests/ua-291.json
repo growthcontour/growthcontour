@@ -1,0 +1,2064 @@
+[
+	{
+		"name": "Продаж з ПДВ і собівартістю",
+		"chart": "ua_291",
+		"doc_type": "order_sale",
+		"vars": {
+			"order": {
+				"id": 1,
+				"reference": "R1",
+				"client": 5,
+				"contract": 0,
+				"warehouse": 2,
+				"net_base": "1000",
+				"tax_base": "200",
+				"cogs": "600",
+				"fees_base": "30",
+				"net_services_base": "0",
+				"tax_services_base": "0",
+				"goods_by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"net": "1000",
+						"tax": "200"
+					}
+				],
+				"cogs_by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "600"
+					}
+				],
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			}
+		},
+		"expect": [
+			{
+				"dt": "361",
+				"ct": "702",
+				"amount": "1200"
+			},
+			{
+				"dt": "702",
+				"ct": "643",
+				"amount": "200"
+			},
+			{
+				"dt": "902",
+				"ct": "281",
+				"amount": "600"
+			},
+			{
+				"dt": "93",
+				"ct": "361",
+				"amount": "30"
+			}
+		]
+	},
+	{
+		"name": "Продаж товарів і послуг: дохід 702 і 703",
+		"chart": "ua_291",
+		"doc_type": "order_sale",
+		"vars": {
+			"order": {
+				"id": 2,
+				"reference": "R2",
+				"client": 5,
+				"contract": 0,
+				"warehouse": 2,
+				"net_base": "1000",
+				"tax_base": "200",
+				"net_services_base": "300",
+				"tax_services_base": "60",
+				"cogs": "0",
+				"fees_base": "0",
+				"goods_by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"net": "700",
+						"tax": "140"
+					}
+				],
+				"cogs_by": [],
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			}
+		},
+		"expect": [
+			{
+				"dt": "361",
+				"ct": "702",
+				"amount": "840"
+			},
+			{
+				"dt": "702",
+				"ct": "643",
+				"amount": "140"
+			},
+			{
+				"dt": "361",
+				"ct": "703",
+				"amount": "360"
+			},
+			{
+				"dt": "703",
+				"ct": "643",
+				"amount": "60"
+			}
+		]
+	},
+	{
+		"name": "Повернення покупцю",
+		"chart": "ua_291",
+		"doc_type": "order_refund",
+		"vars": {
+			"order": {
+				"id": 1,
+				"reference": "R1",
+				"client": 5,
+				"contract": 0,
+				"warehouse": 2,
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			},
+			"refund": {
+				"net_base": "500",
+				"tax_base": "100",
+				"cogs": "300",
+				"cogs_by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "300"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "704",
+				"ct": "361",
+				"amount": "600"
+			},
+			{
+				"dt": "643",
+				"ct": "704",
+				"amount": "100"
+			},
+			{
+				"dt": "281",
+				"ct": "902",
+				"amount": "300"
+			}
+		]
+	},
+	{
+		"name": "Оплата покупця на банківський рахунок у гривні",
+		"chart": "ua_291",
+		"doc_type": "money_receipt",
+		"vars": {
+			"op": {
+				"amount": "1200",
+				"amount_base": "1200",
+				"currency": "UAH",
+				"account_type": "bank",
+				"account_type_to": "cash",
+				"item": "sales",
+				"party_type": "client",
+				"client": 5,
+				"supplier": 0,
+				"employee": 0,
+				"contract": 0,
+				"order": 0,
+				"money_account": 1,
+				"money_account_to": 0,
+				"number": "OP-1"
+			}
+		},
+		"expect": [
+			{
+				"dt": "311",
+				"ct": "361",
+				"amount": "1200"
+			}
+		]
+	},
+	{
+		"name": "Оплата постачальнику з валютного рахунку",
+		"chart": "ua_291",
+		"doc_type": "money_payment",
+		"vars": {
+			"op": {
+				"amount": "100",
+				"amount_base": "4150",
+				"currency": "EUR",
+				"account_type": "bank",
+				"account_type_to": "cash",
+				"item": "goods",
+				"party_type": "supplier",
+				"client": 0,
+				"supplier": 3,
+				"employee": 0,
+				"contract": 0,
+				"order": 0,
+				"money_account": 2,
+				"money_account_to": 0,
+				"number": "OP-1",
+				"source": "manual"
+			}
+		},
+		"expect": [
+			{
+				"dt": "632",
+				"ct": "312",
+				"amount": "4150"
+			}
+		]
+	},
+	{
+		"name": "Виплата зарплати з каси",
+		"chart": "ua_291",
+		"doc_type": "money_payment",
+		"vars": {
+			"op": {
+				"amount": "8000",
+				"amount_base": "8000",
+				"currency": "UAH",
+				"account_type": "cash",
+				"account_type_to": "cash",
+				"item": "salary",
+				"party_type": "employee",
+				"client": 0,
+				"supplier": 0,
+				"employee": 7,
+				"contract": 0,
+				"order": 0,
+				"money_account": 3,
+				"money_account_to": 0,
+				"number": "OP-1",
+				"source": "manual"
+			}
+		},
+		"expect": [
+			{
+				"dt": "661",
+				"ct": "301",
+				"amount": "8000"
+			}
+		]
+	},
+	{
+		"name": "Інкасація каси на рахунок",
+		"chart": "ua_291",
+		"doc_type": "money_transfer",
+		"vars": {
+			"op": {
+				"amount": "5000",
+				"amount_base": "5000",
+				"currency": "UAH",
+				"account_type": "cash",
+				"account_type_to": "bank",
+				"item": "",
+				"party_type": "",
+				"client": 0,
+				"supplier": 0,
+				"employee": 0,
+				"contract": 0,
+				"order": 0,
+				"money_account": 3,
+				"money_account_to": 1,
+				"number": "OP-1"
+			}
+		},
+		"expect": [
+			{
+				"dt": "311",
+				"ct": "301",
+				"amount": "5000"
+			}
+		]
+	},
+	{
+		"name": "Надходження товарів від постачальника",
+		"chart": "ua_291",
+		"doc_type": "stock_receipt",
+		"vars": {
+			"doc": {
+				"id": 10,
+				"number": "RCV-1",
+				"warehouse": 2,
+				"supplier": 3,
+				"amount": "2500",
+				"surplus": "0",
+				"shortage": "0",
+				"transit": false,
+				"by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "2500",
+						"surplus": "0",
+						"shortage": "0"
+					}
+				],
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			}
+		},
+		"expect": [
+			{
+				"dt": "281",
+				"ct": "631",
+				"amount": "2500"
+			}
+		]
+	},
+	{
+		"name": "Інвентаризація з надлишком і нестачею",
+		"chart": "ua_291",
+		"doc_type": "stock_inventory",
+		"vars": {
+			"doc": {
+				"id": 11,
+				"number": "INV-1",
+				"warehouse": 2,
+				"amount": "0",
+				"surplus": "40",
+				"shortage": "15",
+				"by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "0",
+						"surplus": "40",
+						"shortage": "15"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "281",
+				"ct": "719",
+				"amount": "40"
+			},
+			{
+				"dt": "947",
+				"ct": "281",
+				"amount": "15"
+			}
+		]
+	},
+	{
+		"name": "Амортизація ОЗ",
+		"chart": "ua_291",
+		"doc_type": "fa_depreciation",
+		"vars": {
+			"dep": {
+				"amount": "1000",
+				"period": "2026-03",
+				"intangible": false,
+				"department": 1,
+				"assets": 3,
+				"low_value": false,
+				"purpose": "admin",
+				"account_dep": ""
+			}
+		},
+		"expect": [
+			{
+				"dt": "92",
+				"ct": "131",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Ліквідація НМА",
+		"chart": "ua_291",
+		"doc_type": "fa_disposal",
+		"vars": {
+			"asset": {
+				"id": 1,
+				"code": "FA-1",
+				"name": "Ліцензія",
+				"intangible": true,
+				"department": 0,
+				"supplier": 0,
+				"cost": "12000",
+				"low_value": false,
+				"purpose": "admin",
+				"account": "",
+				"account_dep": ""
+			},
+			"event": {
+				"amount": "0",
+				"accumulated": "9000",
+				"book": "3000",
+				"cost": "12000",
+				"final_depreciation": "0"
+			}
+		},
+		"expect": [
+			{
+				"dt": "133",
+				"ct": "127",
+				"amount": "9000"
+			},
+			{
+				"dt": "976",
+				"ct": "127",
+				"amount": "3000"
+			}
+		]
+	},
+	{
+		"name": "Вхідна ПН: ПДВ постачальника на 644",
+		"chart": "ua_291",
+		"doc_type": "vat_in_credit",
+		"vars": {
+			"doc": {
+				"id": 7,
+				"number": "15",
+				"kind": "pn",
+				"supplier": 3,
+				"receipt": 11,
+				"vat": "200",
+				"sign": 1,
+				"total": "1200"
+			}
+		},
+		"expect": [
+			{
+				"dt": "644",
+				"ct": "631",
+				"amount": "200"
+			}
+		]
+	},
+	{
+		"name": "Вхідний РК зі зменшенням",
+		"chart": "ua_291",
+		"doc_type": "vat_in_credit",
+		"vars": {
+			"doc": {
+				"id": 7,
+				"number": "15",
+				"kind": "rk",
+				"supplier": 3,
+				"receipt": 0,
+				"vat": "200",
+				"sign": -1,
+				"total": "1200"
+			}
+		},
+		"expect": [
+			{
+				"dt": "631",
+				"ct": "644",
+				"amount": "200"
+			}
+		]
+	},
+	{
+		"name": "Реєстрація вхідної ПН: податковий кредит",
+		"chart": "ua_291",
+		"doc_type": "vat_in_confirm",
+		"vars": {
+			"doc": {
+				"id": 7,
+				"number": "15",
+				"kind": "pn",
+				"supplier": 3,
+				"receipt": 11,
+				"vat": "200",
+				"sign": 1,
+				"total": "1200"
+			}
+		},
+		"expect": [
+			{
+				"dt": "6412",
+				"ct": "644",
+				"amount": "200"
+			}
+		]
+	},
+	{
+		"name": "Реєстрація вхідного РК зі зменшенням",
+		"chart": "ua_291",
+		"doc_type": "vat_in_confirm",
+		"vars": {
+			"doc": {
+				"id": 7,
+				"number": "15",
+				"kind": "rk",
+				"supplier": 3,
+				"receipt": 0,
+				"vat": "200",
+				"sign": -1,
+				"total": "1200"
+			}
+		},
+		"expect": [
+			{
+				"dt": "644",
+				"ct": "6412",
+				"amount": "200"
+			}
+		]
+	},
+	{
+		"name": "Зведена ПН за ст. 199",
+		"chart": "ua_291",
+		"doc_type": "vat_comp",
+		"vars": {
+			"doc": {
+				"id": 9,
+				"number": "40",
+				"vat": "120",
+				"sign": 1
+			}
+		},
+		"expect": [
+			{
+				"dt": "949",
+				"ct": "6412",
+				"amount": "120"
+			}
+		]
+	},
+	{
+		"name": "Річний перерахунок: зменшення зобов'язань",
+		"chart": "ua_291",
+		"doc_type": "vat_comp",
+		"vars": {
+			"doc": {
+				"id": 9,
+				"number": "40",
+				"vat": "120",
+				"sign": -1
+			}
+		},
+		"expect": [
+			{
+				"dt": "6412",
+				"ct": "949",
+				"amount": "120"
+			}
+		]
+	},
+	{
+		"name": "Видана ПН: податкові зобов'язання",
+		"chart": "ua_291",
+		"doc_type": "vat_out",
+		"vars": {
+			"doc": {
+				"id": 9,
+				"number": "40",
+				"vat": "120",
+				"sign": 1,
+				"flow": "sale"
+			}
+		},
+		"expect": [
+			{
+				"dt": "643",
+				"ct": "6412",
+				"amount": "120"
+			}
+		]
+	},
+	{
+		"name": "Перевищення ціни придбання над ціною постачання (п. 188.1)",
+		"chart": "ua_291",
+		"doc_type": "vat_out",
+		"vars": {
+			"doc": {
+				"id": 9,
+				"number": "40",
+				"vat": "120",
+				"sign": 1,
+				"flow": "excess"
+			}
+		},
+		"expect": [
+			{
+				"dt": "949",
+				"ct": "6412",
+				"amount": "120"
+			}
+		]
+	},
+	{
+		"name": "Послуги нерезидента: податкові зобов'язання",
+		"chart": "ua_291",
+		"doc_type": "vat_out",
+		"vars": {
+			"doc": {
+				"id": 9,
+				"number": "40",
+				"vat": "120",
+				"sign": 1,
+				"flow": "nonresident"
+			}
+		},
+		"expect": [
+			{
+				"dt": "644",
+				"ct": "6412",
+				"amount": "120"
+			}
+		]
+	},
+	{
+		"name": "Послуги нерезидента: податковий кредит",
+		"chart": "ua_291",
+		"doc_type": "vat_out",
+		"vars": {
+			"doc": {
+				"id": 9,
+				"number": "40",
+				"vat": "120",
+				"sign": 1,
+				"flow": "nonresident_credit"
+			}
+		},
+		"expect": [
+			{
+				"dt": "6412",
+				"ct": "644",
+				"amount": "120"
+			}
+		]
+	},
+	{
+		"name": "РК на зменшення після реєстрації",
+		"chart": "ua_291",
+		"doc_type": "vat_out",
+		"vars": {
+			"doc": {
+				"id": 9,
+				"number": "40",
+				"vat": "120",
+				"sign": -1,
+				"flow": "sale"
+			}
+		},
+		"expect": [
+			{
+				"dt": "6412",
+				"ct": "643",
+				"amount": "120"
+			}
+		]
+	},
+	{
+		"name": "Продаж за групами: товари, готова продукція, матеріали",
+		"chart": "ua_291",
+		"doc_type": "order_sale",
+		"vars": {
+			"order": {
+				"id": 3,
+				"reference": "R3",
+				"client": 5,
+				"contract": 0,
+				"warehouse": 2,
+				"net_base": "1000",
+				"tax_base": "200",
+				"net_services_base": "0",
+				"tax_services_base": "0",
+				"fees_base": "0",
+				"cogs": "600",
+				"goods_by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"net": "500",
+						"tax": "100"
+					},
+					{
+						"type": "product",
+						"acc_stock": "26",
+						"acc_cogs": "901",
+						"acc_revenue": "701",
+						"net": "300",
+						"tax": "60"
+					},
+					{
+						"type": "material",
+						"acc_stock": "201",
+						"acc_cogs": "943",
+						"acc_revenue": "712",
+						"net": "200",
+						"tax": "40"
+					}
+				],
+				"cogs_by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "300"
+					},
+					{
+						"type": "product",
+						"acc_stock": "26",
+						"acc_cogs": "901",
+						"acc_revenue": "701",
+						"amount": "200"
+					},
+					{
+						"type": "material",
+						"acc_stock": "201",
+						"acc_cogs": "943",
+						"acc_revenue": "712",
+						"amount": "100"
+					}
+				],
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			}
+		},
+		"expect": [
+			{
+				"dt": "361",
+				"ct": "702",
+				"amount": "600"
+			},
+			{
+				"dt": "702",
+				"ct": "643",
+				"amount": "100"
+			},
+			{
+				"dt": "361",
+				"ct": "701",
+				"amount": "360"
+			},
+			{
+				"dt": "701",
+				"ct": "643",
+				"amount": "60"
+			},
+			{
+				"dt": "361",
+				"ct": "712",
+				"amount": "240"
+			},
+			{
+				"dt": "712",
+				"ct": "643",
+				"amount": "40"
+			},
+			{
+				"dt": "902",
+				"ct": "281",
+				"amount": "300"
+			},
+			{
+				"dt": "901",
+				"ct": "26",
+				"amount": "200"
+			},
+			{
+				"dt": "943",
+				"ct": "201",
+				"amount": "100"
+			}
+		]
+	},
+	{
+		"name": "Уцінка запасів і відновлення вартості",
+		"chart": "ua_291",
+		"doc_type": "stock_revaluation",
+		"vars": {
+			"doc": {
+				"id": 12,
+				"number": "D-1",
+				"warehouse": 2,
+				"supplier": 3,
+				"main_stock": "",
+				"by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "-150",
+						"surplus": "0",
+						"shortage": "150"
+					},
+					{
+						"type": "material",
+						"acc_stock": "201",
+						"acc_cogs": "943",
+						"acc_revenue": "712",
+						"amount": "40",
+						"surplus": "40",
+						"shortage": "0"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "946",
+				"ct": "281",
+				"amount": "150"
+			},
+			{
+				"dt": "201",
+				"ct": "719",
+				"amount": "40"
+			}
+		]
+	},
+	{
+		"name": "Комплектація: складові з рахунку матеріалів",
+		"chart": "ua_291",
+		"doc_type": "stock_assembly",
+		"vars": {
+			"doc": {
+				"id": 12,
+				"number": "D-1",
+				"warehouse": 2,
+				"supplier": 3,
+				"main_stock": "281",
+				"surplus": "100",
+				"shortage": "100",
+				"by": [
+					{
+						"type": "goods",
+						"acc_stock": "281",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"surplus": "100",
+						"shortage": "0",
+						"matched": "0"
+					},
+					{
+						"type": "material",
+						"acc_stock": "201",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"surplus": "0",
+						"shortage": "100",
+						"matched": "100"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "281",
+				"ct": "201",
+				"amount": "100"
+			}
+		]
+	},
+	{
+		"name": "Комісія еквайрингу з рахунку платіжної системи",
+		"chart": "ua_291",
+		"doc_type": "money_fee",
+		"vars": {
+			"op": {
+				"id": 1,
+				"number": "MO-1",
+				"amount": "15",
+				"amount_base": "15",
+				"currency": "UAH",
+				"account_type": "payment_system",
+				"money_account": 4,
+				"item": "acquiring",
+				"party_type": ""
+			}
+		},
+		"expect": [
+			{
+				"dt": "93",
+				"ct": "333",
+				"amount": "15"
+			}
+		]
+	},
+	{
+		"name": "Комісія банку",
+		"chart": "ua_291",
+		"doc_type": "money_fee",
+		"vars": {
+			"op": {
+				"id": 1,
+				"number": "MO-1",
+				"amount": "15",
+				"amount_base": "15",
+				"currency": "UAH",
+				"account_type": "bank",
+				"money_account": 4,
+				"item": "bank_fees",
+				"party_type": ""
+			}
+		},
+		"expect": [
+			{
+				"dt": "92",
+				"ct": "311",
+				"amount": "15"
+			}
+		]
+	},
+	{
+		"name": "МНМА: введення в експлуатацію",
+		"chart": "ua_291",
+		"doc_type": "fa_in_service",
+		"vars": {
+			"asset": {
+				"id": 2,
+				"code": "FA-2",
+				"name": "Крісло",
+				"intangible": false,
+				"low_value": true,
+				"purpose": "selling",
+				"department": 1,
+				"supplier": 3,
+				"cost": "6000",
+				"account": "",
+				"account_dep": ""
+			}
+		},
+		"expect": [
+			{
+				"dt": "112",
+				"ct": "631",
+				"amount": "6000"
+			}
+		]
+	},
+	{
+		"name": "МНМА 50 / 50: амортизація першого місяця на витрати збуту",
+		"chart": "ua_291",
+		"doc_type": "fa_depreciation",
+		"vars": {
+			"dep": {
+				"amount": "3000",
+				"period": "2026-03",
+				"intangible": false,
+				"low_value": true,
+				"purpose": "selling",
+				"department": 1,
+				"assets": 1,
+				"account_dep": ""
+			}
+		},
+		"expect": [
+			{
+				"dt": "93",
+				"ct": "132",
+				"amount": "3000"
+			}
+		]
+	},
+	{
+		"name": "МНМА 50 / 50: друга половина під час списання",
+		"chart": "ua_291",
+		"doc_type": "fa_disposal",
+		"vars": {
+			"asset": {
+				"id": 2,
+				"code": "FA-2",
+				"name": "Крісло",
+				"intangible": false,
+				"low_value": true,
+				"purpose": "selling",
+				"department": 1,
+				"supplier": 3,
+				"cost": "6000",
+				"account": "",
+				"account_dep": ""
+			},
+			"event": {
+				"amount": "0",
+				"accumulated": "6000",
+				"book": "0",
+				"cost": "6000",
+				"final_depreciation": "3000"
+			}
+		},
+		"expect": [
+			{
+				"dt": "93",
+				"ct": "132",
+				"amount": "3000"
+			},
+			{
+				"dt": "132",
+				"ct": "112",
+				"amount": "6000"
+			}
+		]
+	},
+	{
+		"name": "Ремонт виробничого обладнання",
+		"chart": "ua_291",
+		"doc_type": "fa_repair",
+		"vars": {
+			"asset": {
+				"id": 2,
+				"code": "FA-2",
+				"name": "Крісло",
+				"intangible": false,
+				"low_value": false,
+				"purpose": "overhead",
+				"department": 1,
+				"supplier": 3,
+				"cost": "6000",
+				"account": "",
+				"account_dep": ""
+			},
+			"repair": {
+				"id": 1,
+				"kind": "repair",
+				"title": "Заміна підшипника",
+				"amount": "1500",
+				"supplier": 4
+			}
+		},
+		"expect": [
+			{
+				"dt": "91",
+				"ct": "631",
+				"amount": "1500"
+			}
+		]
+	},
+	{
+		"name": "Видача МШП і матеріалів у використання",
+		"chart": "ua_291",
+		"doc_type": "stock_issue",
+		"vars": {
+			"doc": {
+				"id": 1,
+				"number": "ISS-1",
+				"purpose": "admin",
+				"department": 1,
+				"warehouse": 2,
+				"by": [
+					{
+						"acc_stock": "22",
+						"amount": "400"
+					},
+					{
+						"acc_stock": "201",
+						"amount": "100"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "92",
+				"ct": "22",
+				"amount": "400"
+			},
+			{
+				"dt": "92",
+				"ct": "201",
+				"amount": "100"
+			}
+		]
+	},
+	{
+		"name": "Списання безнадійного боргу: частина за рахунок резерву",
+		"chart": "ua_291",
+		"doc_type": "debt_writeoff",
+		"vars": {
+			"debt": {
+				"party_type": "client",
+				"party_client": 5,
+				"party_supplier": 0,
+				"party_contract": 0,
+				"document": "Н-1",
+				"amount": "1000",
+				"reserve": "600",
+				"expense": "400",
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			}
+		},
+		"expect": [
+			{
+				"dt": "38",
+				"ct": "361",
+				"amount": "600"
+			},
+			{
+				"dt": "944",
+				"ct": "361",
+				"amount": "400"
+			},
+			{
+				"dt": "071",
+				"ct": "00",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Списання кредиторської заборгованості",
+		"chart": "ua_291",
+		"doc_type": "payable_writeoff",
+		"vars": {
+			"debt": {
+				"party_type": "supplier",
+				"party_client": 0,
+				"party_supplier": 7,
+				"party_contract": 0,
+				"document": "",
+				"amount": "250",
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			}
+		},
+		"expect": [
+			{
+				"dt": "631",
+				"ct": "717",
+				"amount": "250"
+			}
+		]
+	},
+	{
+		"name": "Взаємозалік постачальника і покупця",
+		"chart": "ua_291",
+		"doc_type": "debt_offset",
+		"vars": {
+			"debt": {
+				"dt_type": "supplier",
+				"dt_client": 0,
+				"dt_supplier": 7,
+				"dt_contract": 0,
+				"ct_type": "client",
+				"ct_client": 5,
+				"ct_supplier": 0,
+				"ct_contract": 0,
+				"document": "",
+				"amount": "300",
+				"foreign": false,
+				"rate": "1",
+				"currency": "UAH"
+			}
+		},
+		"expect": [
+			{
+				"dt": "631",
+				"ct": "361",
+				"amount": "300"
+			}
+		]
+	},
+	{
+		"name": "Претензія постачальнику",
+		"chart": "ua_291",
+		"doc_type": "claim_issued",
+		"vars": {
+			"debt": {
+				"party_type": "supplier",
+				"party_client": 0,
+				"party_supplier": 7,
+				"party_contract": 0,
+				"document": "",
+				"amount": "90"
+			}
+		},
+		"expect": [
+			{
+				"dt": "374",
+				"ct": "715",
+				"amount": "90"
+			}
+		]
+	},
+	{
+		"name": "Визнаний штраф",
+		"chart": "ua_291",
+		"doc_type": "claim_received",
+		"vars": {
+			"debt": {
+				"party_type": "client",
+				"party_client": 5,
+				"party_supplier": 0,
+				"party_contract": 0,
+				"document": "",
+				"amount": "70"
+			}
+		},
+		"expect": [
+			{
+				"dt": "948",
+				"ct": "685",
+				"amount": "70"
+			}
+		]
+	},
+	{
+		"name": "Імпорт товарів: борг нерезиденту у валюті",
+		"chart": "ua_291",
+		"doc_type": "stock_receipt",
+		"vars": {
+			"doc": {
+				"id": 11,
+				"number": "RCV-2",
+				"warehouse": 2,
+				"supplier": 3,
+				"amount": "4050",
+				"foreign": true,
+				"currency": "USD",
+				"rate": "40.5",
+				"transit": false,
+				"by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "4050"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "281",
+				"ct": "632",
+				"amount": "4050"
+			}
+		]
+	},
+	{
+		"name": "Мито за митною декларацією",
+		"chart": "ua_291",
+		"doc_type": "stock_landed_cost",
+		"vars": {
+			"cost": {
+				"number": "RCV-2",
+				"description": "Мито",
+				"warehouse": 2,
+				"supplier": 0,
+				"document": 11,
+				"customs": true,
+				"foreign": false,
+				"currency": "UAH",
+				"rate": "1",
+				"transit": false,
+				"by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"amount": "405"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "281",
+				"ct": "377",
+				"amount": "405"
+			}
+		]
+	},
+	{
+		"name": "ПДВ на митниці",
+		"chart": "ua_291",
+		"doc_type": "customs_vat",
+		"vars": {
+			"customs": {
+				"id": 1,
+				"number": "UA100/2026/1",
+				"vat": "891"
+			}
+		},
+		"expect": [
+			{
+				"dt": "6412",
+				"ct": "377",
+				"amount": "891"
+			}
+		]
+	},
+	{
+		"name": "Експорт: розрахунки у валюті",
+		"chart": "ua_291",
+		"doc_type": "order_sale",
+		"vars": {
+			"order": {
+				"id": 9,
+				"reference": "R9",
+				"client": 5,
+				"contract": 0,
+				"warehouse": 2,
+				"foreign": true,
+				"currency": "EUR",
+				"rate": "45",
+				"net_base": "4500",
+				"tax_base": "0",
+				"net_services_base": "0",
+				"tax_services_base": "0",
+				"fees_base": "0",
+				"cogs": "0",
+				"goods_by": [
+					{
+						"type": "goods",
+						"acc_stock": "",
+						"acc_cogs": "",
+						"acc_revenue": "",
+						"net": "4500",
+						"tax": "0"
+					}
+				],
+				"cogs_by": []
+			}
+		},
+		"expect": [
+			{
+				"dt": "362",
+				"ct": "702",
+				"amount": "4500"
+			}
+		]
+	},
+	{
+		"name": "Передача товарів комісіонеру: 283 / 281",
+		"chart": "ua_291",
+		"doc_type": "stock_transfer",
+		"vars": {
+			"doc": {
+				"id": 1,
+				"number": "D-1",
+				"warehouse": 2,
+				"warehouse_to": 3,
+				"supplier": 4,
+				"by": [
+					{
+						"acc_stock": "",
+						"acc_from": "",
+						"acc_to": "283",
+						"amount": "500"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "283",
+				"ct": "281",
+				"amount": "500"
+			}
+		]
+	},
+	{
+		"name": "Переробка: матеріали 206, послуги переробника, продукція 26 і 201",
+		"chart": "ua_291",
+		"doc_type": "stock_processing",
+		"vars": {
+			"doc": {
+				"id": 1,
+				"number": "D-1",
+				"warehouse": 2,
+				"warehouse_to": 3,
+				"supplier": 4,
+				"fee": "200",
+				"inputs": [
+					{
+						"acc_stock": "206",
+						"amount": "1000"
+					}
+				],
+				"outputs": [
+					{
+						"acc_stock": "26",
+						"amount": "900"
+					},
+					{
+						"acc_stock": "201",
+						"amount": "300"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "23",
+				"ct": "206",
+				"amount": "1000"
+			},
+			{
+				"dt": "23",
+				"ct": "631",
+				"amount": "200"
+			},
+			{
+				"dt": "26",
+				"ct": "23",
+				"amount": "900"
+			},
+			{
+				"dt": "201",
+				"ct": "23",
+				"amount": "300"
+			}
+		]
+	},
+	{
+		"name": "Товари, прийняті на комісію: надходження і вибуття поза балансом",
+		"chart": "ua_291",
+		"doc_type": "stock_foreign",
+		"vars": {
+			"doc": {
+				"id": 1,
+				"number": "D-1",
+				"by": [
+					{
+						"account": "024",
+						"supplier": 4,
+						"warehouse": 2,
+						"in": "700",
+						"out": "0"
+					},
+					{
+						"account": "023",
+						"supplier": 4,
+						"warehouse": 3,
+						"in": "0",
+						"out": "50"
+					}
+				]
+			}
+		},
+		"expect": [
+			{
+				"dt": "024",
+				"ct": "00",
+				"amount": "700"
+			},
+			{
+				"dt": "00",
+				"ct": "023",
+				"amount": "50"
+			}
+		]
+	},
+	{
+		"name": "Звіт комісіонера: борг комітенту і винагорода",
+		"chart": "ua_291",
+		"doc_type": "commission_issued",
+		"vars": {
+			"report": {
+				"id": 1,
+				"number": "CMR-1",
+				"supplier": 4,
+				"client": 5,
+				"warehouse": 2,
+				"gross": "1200",
+				"vat": "200",
+				"net": "1000",
+				"commission": "120",
+				"commission_vat": "20",
+				"commission_net": "100"
+			}
+		},
+		"expect": [
+			{
+				"dt": "704",
+				"ct": "631",
+				"amount": "1000"
+			},
+			{
+				"dt": "631",
+				"ct": "703",
+				"amount": "120"
+			},
+			{
+				"dt": "703",
+				"ct": "643",
+				"amount": "20"
+			}
+		]
+	},
+	{
+		"name": "Звіт отримано від комісіонера: винагорода",
+		"chart": "ua_291",
+		"doc_type": "commission_received",
+		"vars": {
+			"report": {
+				"id": 1,
+				"number": "CMR-1",
+				"supplier": 4,
+				"client": 5,
+				"warehouse": 2,
+				"gross": "1200",
+				"vat": "200",
+				"net": "1000",
+				"commission": "120",
+				"commission_vat": "20",
+				"commission_net": "100"
+			}
+		},
+		"expect": [
+			{
+				"dt": "93",
+				"ct": "361",
+				"amount": "100"
+			},
+			{
+				"dt": "631",
+				"ct": "361",
+				"amount": "20"
+			}
+		]
+	},
+	{
+		"name": "Введення будівлі: рахунок з картки",
+		"chart": "ua_291",
+		"doc_type": "fa_in_service",
+		"vars": {
+			"asset": {
+				"id": 2,
+				"code": "FA-2",
+				"name": "Крісло",
+				"intangible": false,
+				"low_value": false,
+				"purpose": "selling",
+				"department": 1,
+				"supplier": 3,
+				"cost": "6000",
+				"account": "103",
+				"account_dep": ""
+			}
+		},
+		"expect": [
+			{
+				"dt": "103",
+				"ct": "631",
+				"amount": "6000"
+			}
+		]
+	},
+	{
+		"name": "Амортизація інвестиційної нерухомості",
+		"chart": "ua_291",
+		"doc_type": "fa_depreciation",
+		"vars": {
+			"dep": {
+				"amount": "1000",
+				"period": "2026-03",
+				"intangible": false,
+				"department": 1,
+				"assets": 3,
+				"low_value": false,
+				"purpose": "admin",
+				"account_dep": "135"
+			}
+		},
+		"expect": [
+			{
+				"dt": "92",
+				"ct": "135",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Зарплата відділу продажів",
+		"chart": "ua_291",
+		"doc_type": "payroll_accrual",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "accrual",
+				"source": "cost",
+				"cost": "sales",
+				"department": 1,
+				"amount": "1000",
+				"negative": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "93",
+				"ct": "661",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Відпустка за рахунок забезпечення",
+		"chart": "ua_291",
+		"doc_type": "payroll_accrual",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "accrual",
+				"source": "reserve",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "471",
+				"ct": "661",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Лікарняні фонду",
+		"chart": "ua_291",
+		"doc_type": "payroll_accrual",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "accrual",
+				"source": "fund",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "378",
+				"ct": "661",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Утримання за використану наперед відпустку",
+		"chart": "ua_291",
+		"doc_type": "payroll_accrual",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "accrual",
+				"source": "cost",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": true
+			}
+		},
+		"expect": [
+			{
+				"dt": "661",
+				"ct": "92",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "ПДФО із зарплати",
+		"chart": "ua_291",
+		"doc_type": "payroll_deduction",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "income_tax",
+				"source": "cost",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "661",
+				"ct": "6411",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Військовий збір із зарплати",
+		"chart": "ua_291",
+		"doc_type": "payroll_deduction",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "levy",
+				"source": "cost",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "661",
+				"ct": "6415",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Аліменти",
+		"chart": "ua_291",
+		"doc_type": "payroll_deduction",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "garnish",
+				"source": "cost",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "661",
+				"ct": "685",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "ЄСВ на лікарняні",
+		"chart": "ua_291",
+		"doc_type": "payroll_charge",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "social",
+				"source": "other",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "949",
+				"ct": "651",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Зменшення забезпечення відпусток",
+		"chart": "ua_291",
+		"doc_type": "payroll_reserve",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"type": "reserve",
+				"source": "cost",
+				"cost": "admin",
+				"department": 1,
+				"amount": "1000",
+				"negative": true
+			}
+		},
+		"expect": [
+			{
+				"dt": "471",
+				"ct": "92",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Депонована зарплата",
+		"chart": "ua_291",
+		"doc_type": "payroll_deposit",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"amount": "1000",
+				"release": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "661",
+				"ct": "662",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Видача депонованої",
+		"chart": "ua_291",
+		"doc_type": "payroll_deposit",
+		"vars": {
+			"pay": {
+				"period": "2026-12",
+				"amount": "1000",
+				"release": true
+			}
+		},
+		"expect": [
+			{
+				"dt": "662",
+				"ct": "661",
+				"amount": "1000"
+			}
+		]
+	},
+	{
+		"name": "Винагорода за цивільно-правовим договором",
+		"chart": "ua_291",
+		"doc_type": "person_income",
+		"vars": {
+			"inc": {
+				"id": 1,
+				"kind": "civil",
+				"cost": "admin",
+				"dt": "",
+				"ct": "685",
+				"amount": "10000",
+				"pit": "1800",
+				"mil": "500",
+				"esv": "2200",
+				"taxes_only": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "92",
+				"ct": "685",
+				"amount": "10000"
+			},
+			{
+				"dt": "685",
+				"ct": "6411",
+				"amount": "1800"
+			},
+			{
+				"dt": "685",
+				"ct": "6415",
+				"amount": "500"
+			},
+			{
+				"dt": "92",
+				"ct": "651",
+				"amount": "2200"
+			}
+		]
+	},
+	{
+		"name": "Дивіденди фізичній особі",
+		"chart": "ua_291",
+		"doc_type": "person_income",
+		"vars": {
+			"inc": {
+				"id": 1,
+				"kind": "dividends",
+				"cost": "admin",
+				"dt": "443",
+				"ct": "671",
+				"amount": "10000",
+				"pit": "500",
+				"mil": "500",
+				"esv": "0",
+				"taxes_only": false
+			}
+		},
+		"expect": [
+			{
+				"dt": "443",
+				"ct": "671",
+				"amount": "10000"
+			},
+			{
+				"dt": "671",
+				"ct": "6411",
+				"amount": "500"
+			},
+			{
+				"dt": "671",
+				"ct": "6415",
+				"amount": "500"
+			}
+		]
+	},
+	{
+		"name": "Додаткове благо в негрошовій формі: лише податки",
+		"chart": "ua_291",
+		"doc_type": "person_income",
+		"vars": {
+			"inc": {
+				"id": 1,
+				"kind": "benefit",
+				"cost": "other",
+				"dt": "",
+				"ct": "685",
+				"amount": "10000",
+				"pit": "2195.12",
+				"mil": "500",
+				"esv": "0",
+				"taxes_only": true
+			}
+		},
+		"expect": [
+			{
+				"dt": "949",
+				"ct": "6411",
+				"amount": "2195.12"
+			},
+			{
+				"dt": "949",
+				"ct": "6415",
+				"amount": "500"
+			}
+		]
+	},
+	{
+		"name": "Податок нерезидента утримано з доходу",
+		"chart": "ua_291",
+		"doc_type": "nonresident_tax",
+		"vars": {
+			"nr": {
+				"id": 1,
+				"tax": "1500",
+				"own_cost": false,
+				"supplier": 3
+			}
+		},
+		"expect": [
+			{
+				"dt": "632",
+				"ct": "6413",
+				"amount": "1500"
+			}
+		]
+	},
+	{
+		"name": "Податок нерезидента за рахунок підприємства",
+		"chart": "ua_291",
+		"doc_type": "nonresident_tax",
+		"vars": {
+			"nr": {
+				"id": 1,
+				"tax": "1764.71",
+				"own_cost": true,
+				"supplier": 3
+			}
+		},
+		"expect": [
+			{
+				"dt": "949",
+				"ct": "6413",
+				"amount": "1764.71"
+			}
+		]
+	},
+	{
+		"name": "Виплата винагороди фізичній особі",
+		"chart": "ua_291",
+		"doc_type": "money_payment",
+		"vars": {
+			"op": {
+				"amount": "100",
+				"amount_base": "4150",
+				"currency": "UAH",
+				"account_type": "bank",
+				"account_type_to": "cash",
+				"item": "salary",
+				"party_type": "",
+				"client": 0,
+				"supplier": 3,
+				"employee": 0,
+				"contract": 0,
+				"order": 0,
+				"money_account": 2,
+				"money_account_to": 0,
+				"number": "OP-1",
+				"source": "ua_person"
+			}
+		},
+		"expect": [
+			{
+				"dt": "685",
+				"ct": "311",
+				"amount": "4150"
+			}
+		]
+	},
+	{
+		"name": "Плата за землю — адміністративні витрати",
+		"chart": "ua_291",
+		"doc_type": "other_tax",
+		"vars": {
+			"ot": {
+				"id": 1,
+				"kind": "land",
+				"cost": "admin",
+				"amount": "833.33"
+			}
+		},
+		"expect": [
+			{
+				"dt": "92",
+				"ct": "6416",
+				"amount": "833.33"
+			}
+		]
+	},
+	{
+		"name": "Роздрібний акциз зменшує дохід",
+		"chart": "ua_291",
+		"doc_type": "other_tax",
+		"vars": {
+			"ot": {
+				"id": 1,
+				"kind": "land",
+				"cost": "revenue",
+				"amount": "833.33"
+			}
+		},
+		"expect": [
+			{
+				"dt": "704",
+				"ct": "6416",
+				"amount": "833.33"
+			}
+		]
+	}
+]

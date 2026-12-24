@@ -1,0 +1,154 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('purchasing.one') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span id="page-title"><%= i18n.__('purchasing.one') %></span>
+						<div><ul class="list-inline mb-0"><li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li><li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/catalog/stock/requisitions/"><%= i18n.__('purchasing.title') %></a></li><li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('purchasing.one') %></li></ul></div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2"><a href="/catalog/stock/requisitions/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('purchasing.back') %>"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3"><div class="d-flex flex-wrap align-items-center gap-2" id="toolbar"><% if (docId ? perm.edit : perm.add) { %><button type="button" class="btn btn-primary rounded-0" id="b-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.save') %></button><% } %><% if (docId && perm.edit) { %><button type="button" class="btn btn-success rounded-0" id="b-approve"><i class="fa-solid fa-check me-1"></i><%= i18n.__('purchasing.approve') %></button><button type="button" class="btn btn-primary rounded-0" id="b-needs"><i class="fa-solid fa-list-check me-1"></i><%= i18n.__('purchasing.open_needs') %></button><button type="button" class="btn btn-secondary rounded-0" id="b-close"><i class="fa-solid fa-box-archive me-1"></i><%= i18n.__('purchasing.close_req') %></button><button type="button" class="btn btn-secondary rounded-0" id="b-reopen"><i class="fa-solid fa-rotate-left me-1"></i><%= i18n.__('purchasing.reopen') %></button><button type="button" class="btn btn-secondary rounded-0" id="b-draft"><i class="fa-solid fa-pen me-1"></i><%= i18n.__('purchasing.to_draft') %></button><button type="button" class="btn btn-danger rounded-0" id="b-cancel"><i class="fa-solid fa-ban me-1"></i><%= i18n.__('purchasing.cancel') %></button><% } %><% if (docId && perm.delete) { %><button type="button" class="btn btn-danger rounded-0" id="b-delete"><i class="fa-solid fa-trash me-1"></i><%= i18n.__('purchasing.remove') %></button><% } %></div></div>
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div id="approval"></div>
+				<div class="row g-3">
+					<div class="col-xl-9">
+						<div>
+							<div class="d-flex align-items-center gap-2 mb-3"><span id="r-status"></span><span class="small text-muted" id="r-author"></span></div>
+							<div class="row g-2 mb-3">
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-org"><%= i18n.__('purchasing.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="r-org"><% organizations.forEach((x) => { %><option value="<%= x.id %>"<%= x.is_default ? ' selected' : '' %>><%= x.name %></option><% }) %></select></div>
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-dep"><%= i18n.__('purchasing.f.department') %></label><select class="form-select form-select-sm rounded-0" id="r-dep"><option value="">—</option><% departments.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></select></div>
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-wh"><%= i18n.__('purchasing.f.warehouse') %></label><select class="form-select form-select-sm rounded-0" id="r-wh"></select></div>
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-item"><%= i18n.__('purchasing.f.item') %></label><select class="form-select form-select-sm rounded-0" id="r-item"><option value="">—</option><% items.forEach((x) => { %><option value="<%= x.id %>"><%= x.name %></option><% }) %></select></div>
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-need"><%= i18n.__('purchasing.f.need_date') %></label><input class="form-control form-control-sm rounded-0" id="r-need" type="date" required /></div>
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-cur"><%= i18n.__('purchasing.f.currency') %></label><select class="form-select form-select-sm rounded-0" id="r-cur"><% currencies.forEach((x) => { %><option value="<%= x %>"><%= x %></option><% }) %></select></div>
+							<div class="col-lg-6"><label class="form-label small mb-1" for="r-purpose"><%= i18n.__('purchasing.f.purpose') %></label><input class="form-control form-control-sm rounded-0" id="r-purpose" maxlength="1000" /></div>
+						</div>
+							<div class="d-flex flex-wrap gap-2 mb-2 position-relative" id="line-tools"><div class="position-relative" style="width: 360px; max-width: 100%"><input type="search" class="form-control form-control-sm rounded-0" id="p-search" placeholder="<%= i18n.__('purchasing.search_product') %>" aria-label="<%= i18n.__('purchasing.search_product') %>" autocomplete="off" /><div class="list-group position-absolute w-100 shadow" style="z-index: 20; max-height: 300px; overflow: auto" id="p-list"></div></div><button type="button" class="btn btn-sm btn-primary rounded-0" id="p-free"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('purchasing.add_free') %></button></div>
+							<div class="card border-primary rounded-0 mb-3">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('purchasing.lines') %></span></div>
+								<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th><%= i18n.__('purchasing.f.name') %></th><th><%= i18n.__('purchasing.f.qty') %></th><th><%= i18n.__('purchasing.f.unit') %></th><th><%= i18n.__('purchasing.f.price') %></th><th class="text-end"><%= i18n.__('purchasing.f.sum') %></th><th><%= i18n.__('purchasing.f.supplier') %></th><th><%= i18n.__('purchasing.f.note') %></th><th></th></tr></thead><tbody id="lines"></tbody></table></div><div class="d-flex justify-content-end gap-2 p-2 border-top fw-semibold"><span><%= i18n.__('purchasing.f.total') %></span><span class="font-monospace text-nowrap" id="sum"></span></div>
+							</div>
+							<div class="form-text mt-0"><%= i18n.__('purchasing.lines_help') %></div>
+						</div>
+					</div>
+					<div class="col-xl-3">
+						<div class="border bg-white p-3 mb-3"><h6><%= i18n.__('purchasing.budget') %></h6><div id="budget"></div></div>
+						<div class="border bg-white p-3"><h6><%= i18n.__('purchasing.ordered') %></h6><div id="links"></div></div>
+					</div>
+				</div>
+			</div>
+		</main>
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<% if (docId) { %><%- include('../../partials/approval'); %><% } %>
+		<%- include('../../partials/purchase-lines'); %>
+		<script>
+			(() => {
+				"use strict";
+				const { esc, fmt, dt, fill, post, safe, busy, badge } = gcPur;
+				const ID = <%= docId %>;
+				const D = <%- JSON.stringify({ organizations, warehouses, suppliers: suppliers.map((s) => ({ id: s.id, name: s.name })), today, perm }).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const COLOR = { draft: "secondary", approved: "success", closed: "dark", cancelled: "danger" };
+				const FIELDS = { "r-dep": "id_department", "r-wh": "id_warehouse", "r-item": "id_cashflow_item", "r-need": "need_date", "r-cur": "currency", "r-purpose": "purpose" };
+				let row = null;
+				const editor = gcPur.lines($("lines"), { url: "requisitions/products/", price: true, suppliers: D.suppliers, currency: () => $("r-cur").value, search: $("p-search"), list: $("p-list"), addFree: $("p-free"), onChange: (t) => ($("sum").textContent = fmt(t.toFixed(2), $("r-cur").value)) });
+				const orgChanged = (v) => gcPur.warehouses($("r-wh"), D.warehouses, $("r-org").value, v);
+				$("r-org").addEventListener("change", () => {
+					orgChanged(null);
+					const o = D.organizations.find((x) => x.id === Number($("r-org").value));
+					if (o && !row) $("r-cur").value = o.currency;
+				});
+				const show = (id, on) => $(id) && $(id).classList.toggle("d-none", !on);
+				function budget(b) {
+					if (!b) return `<div class="small text-muted"><%= i18n.__('purchasing.no_item') %></div>`;
+					if (b.error) return `<div class="small text-danger"><%= i18n.__('purchasing.no_rate') %></div>`;
+					const line = (k, v, cls) => `<div class="d-flex justify-content-between small${cls || ""}"><span>${esc(<%- JSON.stringify(i18n.__('purchasing.b')) %>[k])}</span><span class="font-monospace">${esc(fmt(v, b.currency))}</span></div>`;
+					return `<div class="small mb-1"><b>${esc(b.item)}</b>, ${esc(b.month)}</div>${b.set ? "" : `<div class="small text-warning-emphasis mb-1"><%= i18n.__('purchasing.b.not_set') %></div>`}${line("planned", b.planned)}${line("fact", b.fact)}${line("reserved", b.reserved)}${line("free", b.free, " fw-bold border-top mt-1 pt-1")}${line("amount", b.amount)}${b.exceeded ? `<div class="alert alert-danger rounded-0 small py-1 px-2 mt-2 mb-0">${esc(fill("<%= i18n.__('purchasing.b.over') %>", { sum: fmt(b.over, b.currency) }))}</div>` : ""}`;
+				}
+				async function load() {
+					row = (await post("requisitions/get/", { id: ID })).row;
+					$("page-title").textContent = `${"<%= i18n.__('purchasing.one') %>"} ${row.number}`;
+					document.title = row.number;
+					$("r-org").value = row.id_organization;
+					orgChanged(row.id_warehouse);
+					for (const [id, k] of Object.entries(FIELDS)) $(id).value = row[k] === null ? "" : row[k];
+					$("r-status").innerHTML = badge(<%- JSON.stringify(i18n.__('purchasing.status')) %>[row.status], COLOR[row.status]);
+					$("r-author").textContent = row.author;
+					editor.set(row.items);
+					const draft = row.status === "draft";
+					const edit = draft && D.perm.edit;
+					const working = row.links.some((l) => l.po_status !== "cancelled") || row.items.some((i) => i.rfq);
+					document.querySelectorAll("[id^='r-']:is(input, select), #lines input, #lines select, #line-tools input, #line-tools button").forEach((x) => (x.disabled = !edit));
+					$("lines").querySelectorAll("[data-del]").forEach((x) => x.classList.toggle("d-none", !edit));
+					show("line-tools", edit);
+					show("b-save", edit);
+					show("b-approve", draft);
+					show("b-needs", row.status === "approved");
+					show("b-close", row.status === "approved");
+					show("b-draft", row.status === "approved" && !working);
+					show("b-reopen", row.status === "closed");
+					show("b-cancel", draft || (row.status === "approved" && !working));
+					show("b-delete", draft || row.status === "cancelled");
+					$("budget").innerHTML = budget(row.budget);
+					const name = new Map(row.items.map((i) => [i.id, i]));
+					$("links").innerHTML = row.links.length
+						? row.links.map((l) => `<div class="small mb-2"><div>${esc(name.get(l.id_item).name)}: <b>${esc(fmt(l.qty))} ${esc(name.get(l.id_item).unit)}</b></div>${l.id_po ? `<a href="/catalog/stock/purchase-orders/${l.id_po}/">${esc(l.po_number)}</a> ${badge(<%- JSON.stringify(i18n.__('purchasing.po_status')) %>[l.po_status], l.po_status === "cancelled" ? "danger" : "secondary")}` : ""}${l.id_rfq ? ` <a href="/catalog/stock/rfq/${l.id_rfq}/">${esc(l.rfq_number)}</a>` : ""}<div class="text-muted">${esc(l.supplier)}</div></div>`).join("")
+						: `<div class="small text-muted"><%= i18n.__('purchasing.not_ordered') %></div>`;
+					if (row.links.some((l) => !l.id_po)) $("links").insertAdjacentHTML("beforeend", `<a class="btn btn-sm btn-primary rounded-0" href="/finance/bills/?requisition=${ID}"><%= i18n.__('purchasing.bill.add') %></a>`);
+					gcApproval.show($("approval"), "purchase_requisition", ID, load);
+				}
+				if ($("b-save"))
+					$("b-save").addEventListener("click", busy($("b-save"), async () => {
+						const body = { id: ID || null, version: row ? row.version : 0, id_organization: Number($("r-org").value), items: editor.get().map(({ id, ...x }) => x) };
+						for (const [id, k] of Object.entries(FIELDS)) body[k] = k.startsWith("id_") ? Number($(id).value) || null : $(id).value;
+						const r = await post("requisitions/save/", body);
+						if (!ID) return void (location.href = `/catalog/stock/requisitions/${r.id}/`);
+						gcDialog.success("<%= i18n.__('purchasing.saved') %>");
+						await load();
+					}));
+				const act = (id, fn) => $(id) && $(id).addEventListener("click", busy($(id), fn));
+				act("b-approve", async () => {
+					const r = await post("requisitions/approve/", { id: ID });
+					if (r.warning) await gcDialog.alert(fill("<%= i18n.__('purchasing.b.over') %>", { sum: fmt(r.warning.over, r.warning.currency) }));
+					else gcDialog.success("<%= i18n.__('purchasing.status.approved') %>");
+					await load();
+				});
+				act("b-needs", () => void (location.href = `/catalog/stock/requisitions/?requisition=${ID}`));
+				for (const [b, s, q] of [["b-close", "closed", "<%= i18n.__('purchasing.q_close') %>"], ["b-reopen", "approved", null], ["b-draft", "draft", null], ["b-cancel", "cancelled", "<%= i18n.__('purchasing.q_cancel') %>"]])
+					act(b, async () => {
+						if (q && !(await gcDialog.confirm(q, { danger: s === "cancelled" }))) return;
+						await post("requisitions/status/", { id: ID, status: s });
+						await load();
+					});
+				act("b-delete", async () => {
+					if (!(await gcDialog.confirm("<%= i18n.__('purchasing.q_delete') %>", { danger: true }))) return;
+					await post("requisitions/delete/", { id: ID });
+					location.href = "/catalog/stock/requisitions/";
+				});
+				if (ID) safe(load)();
+				else {
+					$("r-org").dispatchEvent(new Event("change"));
+					$("r-need").value = D.today;
+					$("budget").innerHTML = `<div class="small text-muted"><%= i18n.__('purchasing.after_save') %></div>`;
+					$("links").innerHTML = `<div class="small text-muted"><%= i18n.__('purchasing.not_ordered') %></div>`;
+					editor.set([]);
+				}
+			})();
+		</script>
+	</body>
+</html>

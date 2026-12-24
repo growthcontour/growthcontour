@@ -1,0 +1,686 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('charts.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#acc-body .tabulator-row { cursor: pointer; }
+			#acc-body .tabulator-row.inactive .tabulator-cell { color: var(--bs-secondary-color); text-decoration: line-through; }
+			#acc-body .tabulator-row.group .tabulator-cell { font-weight: 600; }
+			#chart-list .list-group-item { cursor: pointer; }
+			#dim-body .tabulator-row.selectable { cursor: pointer; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('charts.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('charts.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<% if (perm.add) { %>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+					<% } %>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<div class="dropdown">
+					<button type="button" class="btn btn-primary rounded-0" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-file-import me-1"></i><%= i18n.__('charts.from_template') %> <i class="fa-solid fa-angle-down"></i></button>
+					<ul class="dropdown-menu dropdown-menu-start rounded-0" id="tpl-menu"></ul>
+				</div>
+				<button type="button" class="btn btn-primary rounded-0" id="chart-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('charts.chart_new') %></button>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="row g-3">
+					<div class="col-lg-3">
+						<div class="list-group rounded-0" id="chart-list"><div class="list-group-item text-muted"><%= i18n.__('charts.loading') %></div></div>
+						<div class="form-text"><%= i18n.__('charts.help') %></div>
+					</div>
+					<div class="col-lg-9">
+						<div class="alert alert-info rounded-0 d-none" id="no-chart"><%= i18n.__('charts.no_chart') %></div>
+						<div id="chart-pane" class="d-none">
+							<div class="d-flex align-items-center gap-2 mb-2">
+								<h5 class="mb-0" id="chart-title"></h5>
+								<span class="small text-muted" id="chart-meta"></span>
+								<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-secondary rounded-0 ms-auto" id="chart-edit"><i class="fa-solid fa-gear me-1"></i><%= i18n.__('charts.chart_settings') %></button><% } %>
+							</div>
+							<ul class="nav nav-tabs" role="tablist">
+								<li class="nav-item" role="presentation"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#tab-acc" type="button" role="tab"><%= i18n.__('charts.tab.accounts') %></button></li>
+								<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-cor" type="button" role="tab"><%= i18n.__('charts.tab.correspondences') %></button></li>
+								<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-dim" type="button" role="tab"><%= i18n.__('charts.tab.dimensions') %></button></li>
+							</ul>
+							<div class="tab-content bg-white border border-top-0 p-2">
+								<div class="tab-pane fade show active" id="tab-acc" role="tabpanel">
+									<% if (perm.add) { %>
+									<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+										<button type="button" class="btn btn-primary rounded-0" id="acc-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('charts.account_new') %></button>
+									</div>
+									<% } %>
+									<div class="card border-primary rounded-0">
+										<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('charts.tab.accounts') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#tab-acc-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+										<div class="collapse" id="tab-acc-panel">
+											<div class="card-body border-bottom bg-light table-filter">
+												<div class="d-flex flex-wrap gap-2 align-items-center">
+													<input type="search" class="form-control form-control-sm rounded-0 w-auto" id="acc-q" placeholder="<%= i18n.__('charts.search') %>" aria-label="<%= i18n.__('charts.search') %>" />
+													<div class="form-check mb-0">
+														<input class="form-check-input rounded-0" type="checkbox" id="acc-inactive" />
+														<label class="form-check-label small" for="acc-inactive"><%= i18n.__('charts.show_inactive') %></label>
+													</div>
+												</div>
+											</div>
+										</div>
+										<div id="acc-body"></div>
+									</div>
+								</div>
+
+								<div class="tab-pane fade" id="tab-cor" role="tabpanel">
+									<div class="small mb-2" id="cor-state"></div>
+									<div class="form-text mt-0 mb-2"><%= i18n.__('charts.cor_help') %></div>
+									<div id="cor-body"></div>
+									<% if (perm.edit) { %>
+									<form class="row g-2 align-items-end" id="cor-form" novalidate>
+										<div class="col-4 col-sm-2"><label class="form-label small mb-1" for="cor-dt"><%= i18n.__('charts.f.dt') %></label><input type="text" class="form-control form-control-sm rounded-0 font-monospace" id="cor-dt" maxlength="16" required pattern="^[0-9A-Za-z._*?\-]{1,16}$" /></div>
+										<div class="col-4 col-sm-2"><label class="form-label small mb-1" for="cor-ct"><%= i18n.__('charts.f.ct') %></label><input type="text" class="form-control form-control-sm rounded-0 font-monospace" id="cor-ct" maxlength="16" required pattern="^[0-9A-Za-z._*?\-]{1,16}$" /></div>
+										<div class="col-sm-5"><label class="form-label small mb-1" for="cor-note"><%= i18n.__('charts.f.note') %></label><input type="text" class="form-control form-control-sm rounded-0" id="cor-note" maxlength="255" /></div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('charts.add') %></button></div>
+									</form>
+									<% } %>
+								</div>
+
+								<div class="tab-pane fade" id="tab-dim" role="tabpanel">
+									<div class="form-text mt-0 mb-2"><%= i18n.__('charts.dim_help') %></div>
+									<div class="row g-3">
+										<div class="col-12">
+											<div id="dim-body"></div>
+											<% if (perm.add) { %>
+											<form class="row g-2 align-items-end" id="dim-form" novalidate>
+												<div class="col-5"><label class="form-label small mb-1" for="dim-code"><%= i18n.__('charts.f.code') %></label><input type="text" class="form-control form-control-sm rounded-0 font-monospace" id="dim-code" maxlength="32" required pattern="^[a-z][a-z0-9_]{1,31}$" /></div>
+												<div class="col-7"><label class="form-label small mb-1" for="dim-name"><%= i18n.__('charts.f.name') %></label><input type="text" class="form-control form-control-sm rounded-0" id="dim-name" maxlength="255" required /></div>
+												<div class="col-12"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('charts.dim_new') %></button></div>
+											</form>
+											<% } %>
+										</div>
+										<div class="col-12 d-none" id="dv-pane">
+											<h6 id="dv-title"></h6>
+											<div id="dv-body"></div>
+											<% if (perm.edit) { %>
+											<form class="row g-2 align-items-end" id="dv-form" novalidate>
+												<div class="col-4"><input type="text" class="form-control form-control-sm rounded-0" id="dv-code" maxlength="64" placeholder="<%= i18n.__('charts.f.code') %>" aria-label="<%= i18n.__('charts.f.code') %>" /></div>
+												<div class="col-8"><input type="text" class="form-control form-control-sm rounded-0" id="dv-name" maxlength="255" required placeholder="<%= i18n.__('charts.f.name') %>" aria-label="<%= i18n.__('charts.f.name') %>" /></div>
+												<div class="col-12"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('charts.add') %></button></div>
+											</form>
+											<% } %>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- План -->
+		<div class="modal fade" id="chart-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="chart-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="chart-modal-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('charts.close') %>"></button>
+					</div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-5">
+							<label class="form-label small mb-1" for="c-code"><%= i18n.__('charts.f.code') %></label>
+							<input type="text" class="form-control rounded-0 font-monospace" id="c-code" maxlength="32" required pattern="^[a-z][a-z0-9_]{1,31}$" />
+						</div>
+						<div class="col-sm-7">
+							<label class="form-label small mb-1" for="c-name"><%= i18n.__('charts.f.name') %></label>
+							<input type="text" class="form-control rounded-0" id="c-name" maxlength="255" required />
+						</div>
+						<div class="col-6">
+							<label class="form-label small mb-1" for="c-country"><%= i18n.__('charts.f.country') %></label>
+							<input type="text" class="form-control rounded-0 text-uppercase" id="c-country" maxlength="2" pattern="^[A-Za-z]{2}$|^$" placeholder="—" />
+						</div>
+						<div class="col-6">
+							<label class="form-label small mb-1" for="c-standard"><%= i18n.__('charts.f.standard') %></label>
+							<input type="text" class="form-control rounded-0" id="c-standard" maxlength="32" placeholder="IFRS" />
+						</div>
+						<div class="col-12">
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="c-cor" /><label class="form-check-label" for="c-cor"><%= i18n.__('charts.f.check_correspondence') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="c-active" checked /><label class="form-check-label" for="c-active"><%= i18n.__('charts.f.active') %></label></div>
+						</div>
+						<div class="col-12">
+							<div class="small mb-1"><%= i18n.__('charts.f.organizations') %></div>
+							<div id="c-orgs"></div>
+							<div class="form-text"><%= i18n.__('charts.orgs_help') %></div>
+						</div>
+						<div class="col-12 small text-muted d-none" id="c-package"></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="chart-delete"><%= i18n.__('charts.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('charts.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('charts.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Рахунок -->
+		<div class="modal fade" id="acc-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="acc-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="acc-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('charts.close') %>"></button>
+					</div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-3">
+							<label class="form-label small mb-1" for="a-code"><%= i18n.__('charts.f.code') %></label>
+							<input type="text" class="form-control rounded-0 font-monospace" id="a-code" maxlength="16" required pattern="^[0-9A-Za-z][0-9A-Za-z._\-]{0,15}$" />
+						</div>
+						<div class="col-sm-9">
+							<label class="form-label small mb-1" for="a-name"><%= i18n.__('charts.f.name') %></label>
+							<input type="text" class="form-control rounded-0" id="a-name" maxlength="255" required />
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label small mb-1" for="a-parent"><%= i18n.__('charts.f.parent') %></label>
+							<select class="form-select rounded-0" id="a-parent"></select>
+						</div>
+						<div class="col-6 col-sm-3">
+							<label class="form-label small mb-1" for="a-type"><%= i18n.__('charts.f.type') %></label>
+							<select class="form-select rounded-0" id="a-type">
+								<% types.forEach((t) => { %><option value="<%= t %>"><%= i18n.__('charts.type.' + t) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-6 col-sm-3">
+							<label class="form-label small mb-1" for="a-kind"><%= i18n.__('charts.f.kind') %></label>
+							<select class="form-select rounded-0" id="a-kind">
+								<% kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('charts.kind.' + k) %></option><% }) %>
+							</select>
+						</div>
+						<div class="col-12 d-flex flex-wrap gap-3">
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="a-currency" /><label class="form-check-label" for="a-currency"><%= i18n.__('charts.f.currency') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="a-quantity" /><label class="form-check-label" for="a-quantity"><%= i18n.__('charts.f.quantity') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="a-active" checked /><label class="form-check-label" for="a-active"><%= i18n.__('charts.f.active') %></label></div>
+						</div>
+						<div class="col-12">
+							<div class="small mb-1"><%= i18n.__('charts.f.dims') %> <span class="text-muted">(<%= i18n.__('charts.dims_max', { n: maxDims }) %>)</span></div>
+							<div id="a-dims"></div>
+						</div>
+						<div class="col-12">
+							<label class="form-label small mb-1" for="a-note"><%= i18n.__('charts.f.note') %></label>
+							<textarea class="form-control rounded-0" id="a-note" rows="2" maxlength="1000"></textarea>
+						</div>
+						<div class="col-12 small text-muted d-none" id="a-package"></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="acc-delete"><%= i18n.__('charts.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('charts.cancel') %></button>
+						<% if (perm.add || perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('charts.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const MAX_DIMS = <%- JSON.stringify(maxDims) %>;
+				const KIND_OF_TYPE = { asset: "active", liability: "passive", equity: "passive", income: "passive", expense: "active", off_balance: "active" };
+				const $ = (id) => document.getElementById(id);
+				const accBodyTable = new Tabulator("#acc-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('charts.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('charts.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('charts.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('charts.f.type') %>", field: "type", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('charts.f.kind') %>", field: "kind", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('charts.f.flags') %>", field: "flags", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('charts.f.dims') %>", field: "dims", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-acc"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const corBodyTable = new Tabulator("#cor-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('charts.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('charts.f.dt') %>", field: "dt", formatter: "html", headerSort: false, cssClass: "font-monospace", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('charts.f.ct') %>", field: "ct", formatter: "html", headerSort: false, cssClass: "font-monospace", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('charts.f.note') %>", field: "note", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const dimBodyTable = new Tabulator("#dim-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('charts.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('charts.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "font-monospace small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('charts.f.dim_kind') %>", field: "dim_kind", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const dvBodyTable = new Tabulator("#dv-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('charts.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('charts.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "small font-monospace", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('charts.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('charts.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+
+				let CHARTS = null;
+				let SEL = null;
+				let ACC = null;
+				let DIMS = [];
+				const dimName = (id) => (DIMS.find((d) => d.id === id) || {}).name || "#" + id;
+
+				/* ═══ Плани ═══ */
+				async function loadCharts(selectId) {
+					CHARTS = await post("/api/finance/charts/");
+					if ($("tpl-menu"))
+						$("tpl-menu").innerHTML = CHARTS.templates
+							.map((t) => `<li><button type="button" class="dropdown-item" data-tpl="${esc(t.code)}">${esc(t.name)} <span class="small text-muted">${esc(t.standard)}${t.country ? " · " + esc(t.country) : ""} · ${esc(tpl("<%= i18n.__('charts.accounts_n') %>", { n: t.accounts }))}</span></button></li>`)
+							.join("");
+					$("chart-list").innerHTML = CHARTS.rows.length
+						? CHARTS.rows
+								.map(
+									(c) => `<div class="list-group-item rounded-0${c.active ? "" : " text-muted"}" data-chart="${c.id}"><div class="fw-semibold">${esc(c.name)}</div>
+						<div class="small text-muted">${esc(c.standard || "")}${c.country ? " · " + esc(c.country) : ""} · ${esc(tpl("<%= i18n.__('charts.accounts_n') %>", { n: c.n_accounts }))}</div>
+						${c.organizations.length ? `<div class="small">${c.organizations.map((o) => esc(o.name)).join(", ")}</div>` : ""}</div>`
+								)
+								.join("")
+						: `<div class="list-group-item text-muted rounded-0"><%= i18n.__('charts.empty') %></div>`;
+					$("no-chart").classList.toggle("d-none", CHARTS.rows.length > 0);
+					const id = selectId || (SEL && SEL.id) || (CHARTS.rows[0] && CHARTS.rows[0].id);
+					if (id) await selectChart(id);
+					else $("chart-pane").classList.add("d-none");
+				}
+				async function selectChart(id) {
+					SEL = CHARTS.rows.find((c) => c.id === id) || null;
+					document.querySelectorAll("#chart-list [data-chart]").forEach((el) => el.classList.toggle("active", Number(el.dataset.chart) === id));
+					if (!SEL) return;
+					$("chart-pane").classList.remove("d-none");
+					$("chart-title").textContent = SEL.name;
+					$("chart-meta").textContent = [SEL.code, SEL.package ? tpl(<%- JSON.stringify(i18n.__('charts.package')) %>, { name: SEL.package }) : ""].filter(Boolean).join(" · ");
+					ACC = await post("/api/finance/charts/accounts/", { id_chart: id });
+					renderAccounts();
+					renderCor();
+				}
+				$("chart-list").addEventListener("click", (e) => {
+					const el = e.target.closest("[data-chart]");
+					if (el) selectChart(Number(el.dataset.chart)).catch(fail);
+				});
+				if ($("tpl-menu"))
+					$("tpl-menu").addEventListener("click", async (e) => {
+						const b = e.target.closest("[data-tpl]");
+						if (!b || !(await gcDialog.confirm("<%= i18n.__('charts.install_confirm') %>"))) return;
+						try {
+							const r = await post("/api/finance/charts/install/", { code: b.dataset.tpl });
+							notyf.success(tpl("<%= i18n.__('charts.installed') %>", { n: r.accounts }));
+							await loadCharts(r.id);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				const chartModal = new bootstrap.Modal($("chart-modal"));
+				let CEDIT = null;
+				function openChart(c) {
+					CEDIT = c;
+					$("chart-modal-title").textContent = c ? "<%= i18n.__('charts.chart_settings') %>" : "<%= i18n.__('charts.chart_new') %>";
+					$("c-code").value = c ? c.code : "";
+					$("c-code").disabled = !!c;
+					$("c-name").value = c ? c.name : "";
+					$("c-country").value = c ? c.country : "";
+					$("c-standard").value = c ? c.standard : "";
+					$("c-cor").checked = c ? c.check_correspondence : false;
+					$("c-active").checked = c ? c.active : true;
+					$("c-orgs").innerHTML = CHARTS.organizations
+						.map((o) => {
+							const other = o.id_chart && (!c || o.id_chart !== c.id) ? CHARTS.rows.find((x) => x.id === o.id_chart) : null;
+							return `<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="c-org-${o.id}" value="${o.id}"${c && o.id_chart === c.id ? " checked" : ""} />
+							<label class="form-check-label" for="c-org-${o.id}">${esc(o.name)}${other ? ` <span class="small text-muted">(${esc(other.name)})</span>` : ""}</label></div>`;
+						})
+						.join("");
+					$("c-package").textContent = c && c.package ? tpl(<%- JSON.stringify(i18n.__('charts.package')) %>, { name: c.package }) : "";
+					$("c-package").classList.toggle("d-none", !(c && c.package));
+					if ($("chart-delete")) $("chart-delete").classList.toggle("d-none", !c);
+					chartModal.show();
+				}
+				if ($("chart-new")) $("chart-new").addEventListener("click", () => openChart(null));
+				if ($("chart-edit")) $("chart-edit").addEventListener("click", () => SEL && openChart(SEL));
+				$("chart-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("chart-form").checkValidity()) return $("chart-form").reportValidity();
+					try {
+						const r = await post("/api/finance/charts/save/", {
+							id: CEDIT ? CEDIT.id : null,
+							code: $("c-code").value.trim(),
+							name: $("c-name").value.trim(),
+							country: $("c-country").value.trim().toUpperCase(),
+							standard: $("c-standard").value.trim(),
+							check_correspondence: $("c-cor").checked,
+							active: $("c-active").checked,
+							organizations: [...$("c-orgs").querySelectorAll("input:checked")].map((x) => Number(x.value)),
+						});
+						chartModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						await loadCharts(r.id);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("chart-delete"))
+					$("chart-delete").addEventListener("click", async () => {
+						if (!CEDIT || !(await gcDialog.confirm("<%= i18n.__('charts.delete_chart_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/charts/delete/", { id: CEDIT.id });
+							chartModal.hide();
+							SEL = null;
+							notyf.success("<%= i18n.__('charts.deleted') %>");
+							await loadCharts();
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Рахунки ═══ */
+				function depthOf(a, byId) {
+					let d = 0;
+					for (let x = a; x && x.id_parent && d < 20; d++) x = byId.get(x.id_parent);
+					return d;
+				}
+				function ordered() {
+					// Дерево: діти одразу після батька, за кодом
+					const byParent = new Map();
+					ACC.rows.forEach((a) => {
+						const k = a.id_parent || 0;
+						if (!byParent.has(k)) byParent.set(k, []);
+						byParent.get(k).push(a);
+					});
+					const out = [];
+					const ids = new Set(ACC.rows.map((a) => a.id));
+					const walk = (k) => (byParent.get(k) || []).sort((x, y) => x.code.localeCompare(y.code, undefined, { numeric: true })).forEach((a) => (out.push(a), walk(a.id)));
+					walk(0);
+					ACC.rows.filter((a) => a.id_parent && !ids.has(a.id_parent)).forEach((a) => out.push(a));
+					return out;
+				}
+				function renderAccounts() {
+					const q = $("acc-q").value.trim().toLowerCase();
+					const showInactive = $("acc-inactive").checked;
+					const byId = new Map(ACC.rows.map((a) => [a.id, a]));
+					const list = ordered().filter((a) => (showInactive || a.active) && (!q || a.code.toLowerCase().startsWith(q) || a.name.toLowerCase().includes(q)));
+					accBodyTable.setData(
+						list.map((a) => {
+							const pad = q ? 0 : depthOf(a, byId) * 1.25;
+							const flags = [a.currency ? `<span class="badge text-bg-light border rounded-0" title="<%= i18n.__('charts.flag.currency') %>"><%= i18n.__('charts.flag.currency') %></span>` : "", a.quantity ? `<span class="badge text-bg-light border rounded-0"><%= i18n.__('charts.flag.quantity') %></span>` : "", a.group ? `<span class="badge text-bg-secondary rounded-0"><%= i18n.__('charts.flag.group') %></span>` : ""].join(" ");
+							return {
+								_attr: { "data-acc": a.id, class: `${a.active ? "" : "inactive"}${a.group ? " group" : ""}` },
+								code: `<span class="d-inline-block" style="width:${pad}rem"></span>${esc(a.code)}`,
+								name: esc(a.name),
+								type: esc(<%- JSON.stringify(i18n.__('charts.type')) %>[a.type]),
+								kind: esc(<%- JSON.stringify(i18n.__('charts.kind_short')) %>[a.kind]),
+								flags: flags,
+								dims: a.dims.map((d) => esc(dimName(d.id_type)) + (d.required ? "*" : "")).join(", "),
+							};
+						})
+					);
+				}
+				$("acc-q").addEventListener("input", renderAccounts);
+				$("acc-inactive").addEventListener("change", renderAccounts);
+
+				const accModal = new bootstrap.Modal($("acc-modal"));
+				let AEDIT = null;
+				function dimRow(i, d) {
+					const opts = DIMS.filter((t) => t.active || (d && d.id_type === t.id)).map((t) => `<option value="${t.id}"${d && d.id_type === t.id ? " selected" : ""}>${esc(t.name)}</option>`).join("");
+					return `<div class="input-group input-group-sm mb-1"><span class="input-group-text rounded-0">${i + 1}</span>
+						<select class="form-select rounded-0" data-dim aria-label="${i + 1}"><option value=""><%= i18n.__('charts.none') %></option>${opts}</select>
+						<div class="input-group-text rounded-0"><input class="form-check-input rounded-0 mt-0 me-1" type="checkbox" data-req id="a-req-${i}"${d && d.required ? " checked" : ""} /><label class="small" for="a-req-${i}"><%= i18n.__('charts.f.required') %></label></div></div>`;
+				}
+				function openAccount(a, parentId) {
+					AEDIT = a;
+					$("acc-title").textContent = a ? `${a.code} · ${a.name}` : "<%= i18n.__('charts.account_new') %>";
+					$("a-code").value = a ? a.code : "";
+					$("a-name").value = a ? a.name : "";
+					const exclude = new Set();
+					if (a) {
+						// сам рахунок і його нащадки не можуть бути батьком
+						const stack = [a.id];
+						while (stack.length) {
+							const x = stack.pop();
+							exclude.add(x);
+							ACC.rows.filter((r) => r.id_parent === x).forEach((r) => stack.push(r.id));
+						}
+					}
+					$("a-parent").innerHTML = `<option value=""><%= i18n.__('charts.no_parent') %></option>` + ordered().filter((r) => !exclude.has(r.id)).map((r) => `<option value="${r.id}">${esc(r.code)} ${esc(r.name)}</option>`).join("");
+					$("a-parent").value = a ? a.id_parent || "" : parentId || "";
+					const parent = !a && parentId ? ACC.rows.find((r) => r.id === parentId) : null;
+					$("a-type").value = a ? a.type : parent ? parent.type : "asset";
+					$("a-kind").value = a ? a.kind : parent ? parent.kind : KIND_OF_TYPE[$("a-type").value];
+					$("a-currency").checked = a ? a.currency : parent ? parent.currency : false;
+					$("a-quantity").checked = a ? a.quantity : parent ? parent.quantity : false;
+					$("a-active").checked = a ? a.active : true;
+					$("a-note").value = a ? a.note : "";
+					const dims = a ? a.dims : parent ? parent.dims : [];
+					$("a-dims").innerHTML = Array.from({ length: MAX_DIMS }, (_, i) => dimRow(i, dims[i])).join("");
+					$("a-code").disabled = !!(a && a.package);
+					$("a-package").textContent = a && a.package ? tpl(<%- JSON.stringify(i18n.__('charts.package')) %>, { name: a.package }) : "";
+					$("a-package").classList.toggle("d-none", !(a && a.package));
+					if ($("acc-delete")) $("acc-delete").classList.toggle("d-none", !a || !!a.package);
+					accModal.show();
+				}
+				$("a-type").addEventListener("change", () => ($("a-kind").value = KIND_OF_TYPE[$("a-type").value]));
+				$("acc-body").addEventListener("click", (e) => {
+					const tr = e.target.closest("[data-acc]");
+					if (tr) openAccount(ACC.rows.find((a) => a.id === Number(tr.dataset.acc)));
+				});
+				if ($("acc-new")) $("acc-new").addEventListener("click", () => openAccount(null, null));
+				$("acc-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("acc-form").checkValidity()) return $("acc-form").reportValidity();
+					const dims = [...$("a-dims").querySelectorAll(".input-group")].map((g) => ({ id_type: Number(g.querySelector("[data-dim]").value), required: g.querySelector("[data-req]").checked })).filter((d) => d.id_type);
+					try {
+						await post("/api/finance/charts/accounts/save/", {
+							id: AEDIT ? AEDIT.id : null,
+							id_chart: SEL.id,
+							code: $("a-code").value.trim(),
+							name: $("a-name").value.trim(),
+							id_parent: Number($("a-parent").value) || null,
+							type: $("a-type").value,
+							kind: $("a-kind").value,
+							currency: $("a-currency").checked,
+							quantity: $("a-quantity").checked,
+							active: $("a-active").checked,
+							note: $("a-note").value,
+							dims,
+						});
+						accModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						await loadCharts(SEL.id);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("acc-delete"))
+					$("acc-delete").addEventListener("click", async () => {
+						if (!AEDIT || !(await gcDialog.confirm("<%= i18n.__('charts.delete_account_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/charts/accounts/delete/", { id: AEDIT.id });
+							accModal.hide();
+							notyf.success("<%= i18n.__('charts.deleted') %>");
+							await loadCharts(SEL.id);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Кореспонденції ═══ */
+				function renderCor() {
+					$("cor-state").innerHTML = `<span class="badge rounded-0 text-bg-${ACC.chart.check_correspondence ? "success" : "secondary"}">${esc(ACC.chart.check_correspondence ? "<%= i18n.__('charts.cor_on') %>" : "<%= i18n.__('charts.cor_off') %>")}</span>`;
+					corBodyTable.setData(
+						ACC.correspondences.map((c) => ({
+							dt: esc(c.dt),
+							ct: esc(c.ct),
+							note: esc(c.note),
+							actions: PERM.edit ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-cor-del="${c.id}" aria-label="<%= i18n.__('charts.delete') %>"><i class="fa-solid fa-trash"></i></button>` : "",
+						}))
+					);
+				}
+				if ($("cor-form"))
+					$("cor-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("cor-form").checkValidity()) return $("cor-form").reportValidity();
+						try {
+							await post("/api/finance/charts/correspondences/save/", { id_chart: SEL.id, dt: $("cor-dt").value.trim(), ct: $("cor-ct").value.trim(), note: $("cor-note").value });
+							$("cor-dt").value = $("cor-ct").value = $("cor-note").value = "";
+							await selectChart(SEL.id);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				$("cor-body").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-cor-del]");
+					if (!b) return;
+					try {
+						await post("/api/finance/charts/correspondences/delete/", { id: Number(b.dataset.corDel) });
+						await selectChart(SEL.id);
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Виміри ═══ */
+				let DV = null;
+				async function loadDims() {
+					DIMS = (await post("/api/finance/charts/dimensions/")).rows;
+					dimBodyTable.setData(
+						DIMS.map((d) => ({
+							_attr: { class: `${d.kind === "list" ? "selectable" : ""}${d.active ? "" : " text-muted"}`, "data-dim-row": d.id },
+							name: `${esc(d.name)}${d.is_system ? ` <span class="badge text-bg-light border rounded-0"><%= i18n.__('charts.system') %></span>` : ""}`,
+							code: esc(d.code),
+							dim_kind: `${esc(<%- JSON.stringify(i18n.__('charts.dim_kind')) %>[d.kind])}${d.kind === "list" ? ` · ${esc(tpl("<%= i18n.__('charts.values') %>", { n: d.n_values }))}` : ""}`,
+							actions: !d.is_system && PERM.delete ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-dim-del="${d.id}" aria-label="<%= i18n.__('charts.delete') %>"><i class="fa-solid fa-trash"></i></button>` : "",
+						}))
+					);
+				}
+				async function openValues(d) {
+					DV = d;
+					$("dv-title").textContent = d.name;
+					const r = await post("/api/finance/charts/dimensions/values/", { id_type: d.id });
+					dvBodyTable.setData(
+						r.rows.map((v) => ({
+							code: esc(v.code),
+							name: esc(v.name),
+							actions: PERM.edit ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-dv-del="${v.id}" aria-label="<%= i18n.__('charts.delete') %>"><i class="fa-solid fa-xmark"></i></button>` : "",
+						}))
+					);
+					$("dv-pane").classList.remove("d-none");
+				}
+				$("dim-body").addEventListener("click", async (e) => {
+					const del = e.target.closest("[data-dim-del]");
+					if (del) {
+						e.stopPropagation();
+						if (!(await gcDialog.confirm("<%= i18n.__('charts.delete_dim_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/charts/dimensions/delete/", { id: Number(del.dataset.dimDel) });
+							$("dv-pane").classList.add("d-none");
+							await loadDims();
+						} catch (err) {
+							fail(err);
+						}
+						return;
+					}
+					const tr = e.target.closest("[data-dim-row]");
+					const d = tr && DIMS.find((x) => x.id === Number(tr.dataset.dimRow));
+					if (d && d.kind === "list") openValues(d).catch(fail);
+				});
+				if ($("dim-form"))
+					$("dim-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("dim-form").checkValidity()) return $("dim-form").reportValidity();
+						try {
+							await post("/api/finance/charts/dimensions/save/", { code: $("dim-code").value.trim(), name: $("dim-name").value.trim() });
+							$("dim-code").value = $("dim-name").value = "";
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							await loadDims();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("dv-form"))
+					$("dv-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("dv-form").checkValidity()) return $("dv-form").reportValidity();
+						try {
+							await post("/api/finance/charts/dimensions/values/save/", { id_type: DV.id, code: $("dv-code").value.trim(), name: $("dv-name").value.trim() });
+							$("dv-code").value = $("dv-name").value = "";
+							await openValues(DV);
+							await loadDims();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				$("dv-body").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-dv-del]");
+					if (!b) return;
+					try {
+						await post("/api/finance/charts/dimensions/values/delete/", { id: Number(b.dataset.dvDel) });
+						await openValues(DV);
+						await loadDims();
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				loadDims()
+					.then(() => loadCharts())
+					.catch(fail);
+			})();
+		</script>
+	</body>
+</html>

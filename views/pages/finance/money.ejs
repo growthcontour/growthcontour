@@ -1,0 +1,527 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('finance.money.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.acc-card { min-width: 13rem; cursor: pointer; }
+			.acc-card.active { outline: 2px solid var(--bs-primary); }
+			.op-void .tabulator-cell { text-decoration: line-through; color: var(--bs-secondary-color); }
+			.op-void .tabulator-cell:last-child, .op-void .tabulator-cell:first-child { text-decoration: none; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('finance.money.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('finance.money.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<% if (perm.add) { %>
+				<button type="button" class="btn btn-success rounded-0" data-new="receipt"><i class="fa-solid fa-arrow-down me-1"></i><%= i18n.__('finance.op_type.receipt') %></button>
+				<button type="button" class="btn btn-danger rounded-0" data-new="payment"><i class="fa-solid fa-arrow-up me-1"></i><%= i18n.__('finance.op_type.payment') %></button>
+				<button type="button" class="btn btn-primary rounded-0" data-new="transfer"><i class="fa-solid fa-right-left me-1"></i><%= i18n.__('finance.op_type.transfer') %></button>
+				<button type="button" class="btn btn-secondary rounded-0" data-new="fee"><i class="fa-solid fa-percent me-1"></i><%= i18n.__('finance.op_type.fee') %></button>
+				<% } %>
+				<% if (perm.accounts) { %><a href="/finance/accounts/" class="btn btn-primary rounded-0" title="<%= i18n.__('finance.accounts.title') %>" aria-label="<%= i18n.__('finance.accounts.title') %>"><i class="fa-solid fa-gear"></i></a><% } %>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<!-- Залишки -->
+				<div class="d-flex flex-wrap gap-2 mb-3" id="acc-cards"></div>
+				<div class="alert alert-warning rounded-0 d-none d-flex align-items-center gap-2" id="unassigned">
+					<i class="fa-solid fa-triangle-exclamation"></i>
+					<span class="flex-grow-1" id="unassigned-text"></span>
+					<button type="button" class="btn btn-sm btn-warning rounded-0" id="unassigned-show"><%= i18n.__('finance.money.show_unassigned') %></button>
+				</div>
+
+				<!-- Фільтр -->
+
+				<!-- Призначити рахунок -->
+				<div class="d-none align-items-center gap-2 mb-2" id="assign-bar">
+					<span class="small"><%= i18n.__('finance.money.assign_to') %></span>
+					<select class="form-select form-select-sm rounded-0 w-auto" id="assign-account" aria-label="<%= i18n.__('finance.f.account') %>"></select>
+					<button type="button" class="btn btn-sm btn-primary rounded-0" id="assign-go"><%= i18n.__('finance.money.assign') %></button>
+				</div>
+
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('finance.money.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<% if (organizations.length > 1) { %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-org"><%= i18n.__('finance.f.organization') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-org"><option value=""><%= i18n.__('finance.all') %></option><% organizations.forEach(function (o) { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select>
+								</div>
+								<% } %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-account"><%= i18n.__('finance.f.account') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-account"></select>
+								</div>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-type"><%= i18n.__('finance.f.op_type') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-type"><option value=""><%= i18n.__('finance.all') %></option><% opTypes.forEach(function (t) { %><option value="<%= t %>"><%= i18n.__('finance.op_type.' + t) %></option><% }) %></select>
+								</div>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-item"><%= i18n.__('finance.f.item') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-item"><option value=""><%= i18n.__('finance.all') %></option><% items.forEach(function (i) { %><option value="<%= i.id %>"><%= i.name %></option><% }) %></select>
+								</div>
+								<div class="col-6 col-lg-1">
+									<label class="form-label small mb-1" for="f-from"><%= i18n.__('finance.f.from') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="f-from" />
+								</div>
+								<div class="col-6 col-lg-1">
+									<label class="form-label small mb-1" for="f-to"><%= i18n.__('finance.f.to') %></label>
+									<input type="date" class="form-control form-control-sm rounded-0" id="f-to" />
+								</div>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-q"><%= i18n.__('finance.f.search') %></label>
+									<input class="form-control form-control-sm rounded-0" id="f-q" maxlength="64" />
+								</div>
+								<div class="col-auto">
+									<div class="form-check small mb-1"><input class="form-check-input rounded-0" type="checkbox" id="f-void" /><label class="form-check-label" for="f-void"><%= i18n.__('finance.money.with_void') %></label></div>
+									<button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('finance.show') %></button>
+								</div>
+							</form>
+						</div>
+					</div>
+					<div id="ops-body"></div>
+					<div class="table-responsive border-top"><table class="table table-sm mb-0"><tbody id="ops-foot"></tbody></table></div>
+				</div>
+				<div class="d-flex align-items-center gap-2 mt-2">
+					<span class="small text-muted" id="ops-total"></span>
+					<div class="ms-auto btn-group">
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="prev" aria-label="<%= i18n.__('finance.prev') %>"><i class="fa-solid fa-angle-left"></i></button>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="next" aria-label="<%= i18n.__('finance.next') %>"><i class="fa-solid fa-angle-right"></i></button>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Операція -->
+		<div class="modal fade" id="op-modal" tabindex="-1" aria-labelledby="op-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="op-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="op-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="small text-muted mb-2" id="op-info"></div>
+						<div class="row g-2">
+							<div class="col-6">
+								<label class="form-label" for="o-date"><%= i18n.__('finance.f.date') %></label>
+								<input type="datetime-local" class="form-control rounded-0" id="o-date" required />
+							</div>
+							<div class="col-6">
+								<label class="form-label" for="o-amount"><%= i18n.__('finance.f.amount') %> <span class="text-muted" id="o-cur"></span></label>
+								<input class="form-control rounded-0 font-monospace" id="o-amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,4})?" required />
+							</div>
+							<div class="col-12">
+								<label class="form-label" for="o-account" id="o-account-label"><%= i18n.__('finance.f.account') %></label>
+								<select class="form-select rounded-0" id="o-account" required></select>
+							</div>
+							<div class="col-8 op-transfer">
+								<label class="form-label" for="o-account-to"><%= i18n.__('finance.f.account_to') %></label>
+								<select class="form-select rounded-0" id="o-account-to"></select>
+							</div>
+							<div class="col-4 op-transfer">
+								<label class="form-label" for="o-amount-to"><%= i18n.__('finance.f.amount_to') %> <span class="text-muted" id="o-cur-to"></span></label>
+								<input class="form-control rounded-0 font-monospace" id="o-amount-to" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,4})?" />
+							</div>
+							<div class="col-12">
+								<label class="form-label" for="o-item"><%= i18n.__('finance.f.item') %></label>
+								<select class="form-select rounded-0" id="o-item"></select>
+							</div>
+							<div class="col-12 op-counterparty">
+								<label class="form-label" for="o-counterparty"><%= i18n.__('finance.f.counterparty') %></label>
+								<input class="form-control rounded-0" id="o-counterparty" maxlength="255" />
+							</div>
+							<div class="col-12 op-contract d-none">
+								<label class="form-label" for="o-contract"><%= i18n.__('contracts.record_label') %></label>
+								<select class="form-select rounded-0" id="o-contract"></select>
+							</div>
+							<div class="col-12">
+								<label class="form-label" for="o-description"><%= i18n.__('finance.f.description') %></label>
+								<textarea class="form-control rounded-0" id="o-description" rows="2" maxlength="1000"></textarea>
+							</div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="op-void"><%= i18n.__('finance.money.void') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0" id="op-save"><%= i18n.__('finance.save') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Анулювання -->
+		<div class="modal fade" id="void-modal" tabindex="-1" aria-labelledby="void-title" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-sm">
+				<form class="modal-content rounded-0" id="void-form">
+					<div class="modal-header">
+						<h5 class="modal-title" id="void-title"><%= i18n.__('finance.money.void') %></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('finance.money.void_help') %></div>
+						<label class="form-label" for="void-reason"><%= i18n.__('finance.f.reason') %></label>
+						<input class="form-control rounded-0" id="void-reason" maxlength="255" required />
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button>
+						<button type="submit" class="btn btn-danger rounded-0"><%= i18n.__('finance.money.void') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const CAN_CONTRACTS = <%- JSON.stringify(typeof can === 'function' ? can('finance.contracts') : false) %>;
+				const ITEMS = <%- JSON.stringify(items.map(function (i) { return { id: i.id, name: i.name, direction: i.direction, code: i.code }; })).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const opsFootGrid = gcGrid("ops-foot");
+				const opsBodyTable = new Tabulator("#ops-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('finance.money.empty') %>",
+					columns: [
+						{ title: "<input class='form-check-input rounded-0 d-none' type='checkbox' id='check-all' aria-label='<%= i18n.__('finance.all') %>' />", field: "all", formatter: "html", headerSort: false, width: 44, hozAlign: "center", headerHozAlign: "center" },
+						{ title: "<%= i18n.__('finance.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('finance.f.number') %>", field: "number", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('finance.f.account') %>", field: "account", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('finance.f.item') %>", field: "item", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('finance.f.counterparty') %>", field: "counterparty", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('finance.f.inflow') %>", field: "inflow", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-success text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('finance.f.outflow') %>", field: "outflow", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-danger text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (tpl, vars) => String(tpl).replace(/\[(\w+)\]/g, (m, k) => (k in vars ? vars[k] : m));
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v, cur) => {
+					if (v === null || v === undefined || v === "") return "";
+					const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+					return Number(v).toLocaleString(LANG, { minimumFractionDigits: dp, maximumFractionDigits: dp }) + (cur ? " " + cur : "");
+				};
+				const dt = (s) => (s ? String(s).slice(0, 16).replace("T", " ") : "");
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('finance.e.server') %>");
+					return d;
+				}
+
+				/* ─── Рахунки і залишки ─── */
+				let ACCS = [];
+				let accountFilter = 0; // -1 — без рахунку
+				async function loadAccounts() {
+					ACCS = (await post("/api/finance/accounts/list/", {})).rows;
+					const org = $("f-org") ? Number($("f-org").value) : 0;
+					const shown = ACCS.filter((a) => a.active && (!org || a.id_organization === org));
+					$("acc-cards").innerHTML = shown.length
+						? shown
+								.map(
+									(a) => `<div class="card rounded-0 acc-card${accountFilter === a.id ? " active" : ""}" data-acc="${a.id}" role="button" tabindex="0">
+							<div class="card-body py-2"><div class="small text-muted text-truncate">${esc(a.name)}${ACCS.some((x) => x.id_organization !== a.id_organization) ? " · " + esc(a.organization) : ""}</div>
+							<div class="fs-5 font-monospace${Number(a.balance) < 0 ? " text-danger" : ""}">${esc(fmt(a.balance, a.currency))}</div></div></div>`
+								)
+								.join("")
+						: `<div class="text-muted small"><%= i18n.__('finance.none') %>${PERM.accounts ? ` — <a href="/finance/accounts/"><%= i18n.__('finance.edit') %></a>` : ""}</div>`;
+					const opts = (list) => list.map((a) => `<option value="${a.id}">${esc(a.name)} (${esc(a.currency)})${ACCS.some((x) => x.id_organization !== a.id_organization) ? " · " + esc(a.organization) : ""}</option>`).join("");
+					$("f-account").innerHTML = `<option value="0"><%= i18n.__('finance.all') %></option><option value="-1"><%= i18n.__('finance.money.unassigned_account') %></option>` + opts(ACCS);
+					$("f-account").value = String(accountFilter);
+				}
+				document.addEventListener("click", (e) => {
+					const c = e.target.closest("[data-acc]");
+					if (!c) return;
+					accountFilter = accountFilter === Number(c.dataset.acc) ? 0 : Number(c.dataset.acc);
+					$("f-account").value = String(accountFilter);
+					page = 1;
+					refresh();
+				});
+
+				/* ─── Журнал ─── */
+				let page = 1;
+				// Посилання на операцію зі сповіщення: ?q=номер — за весь час
+				const byLink = (new URLSearchParams(location.search).get("q") || "").trim().slice(0, 64);
+				if (byLink) ($("f-q").value = byLink), ($("f-from").value = ""), ($("f-to").value = ""), ($("f-void").checked = true);
+				let ROWS = [];
+				async function loadOps() {
+					accountFilter = Number($("f-account").value) || 0;
+					const d = await post("/api/finance/operations/list/", {
+						id_organization: $("f-org") ? Number($("f-org").value) || null : null,
+						id_account: accountFilter,
+						type: $("f-type").value || null,
+						id_cashflow_item: Number($("f-item").value) || null,
+						from: $("f-from").value,
+						to: $("f-to").value,
+						q: $("f-q").value.trim() || null,
+						status: $("f-void").checked ? null : "posted",
+						page,
+						limit: 50,
+					});
+					ROWS = d.rows;
+					const assigning = accountFilter === -1 && PERM.edit;
+					if ($("check-all")) {
+						$("check-all").classList.toggle("d-none", !assigning);
+						$("check-all").checked = false;
+					}
+					$("assign-bar").classList.toggle("d-none", !assigning);
+					$("assign-bar").classList.toggle("d-flex", assigning);
+					opsBodyTable.setData(
+						ROWS.map((o) => {
+							const isIn = o.type === "receipt";
+							const isOut = o.type === "payment" || o.type === "fee";
+							const acc = o.type === "transfer" ? `${esc(o.account || "<%= i18n.__('finance.money.unassigned_account') %>")} → ${esc(o.account_to)}` : esc(o.account || "") || `<span class="badge text-bg-warning rounded-0"><%= i18n.__('finance.money.unassigned_account') %></span>`;
+							const who = [o.client, o.supplier, o.employee, o.counterparty].filter(Boolean).join(", ");
+							const ref =
+							(o.entity === "order" && o.id_entity ? `<a href="/orders/${o.id_entity}/" class="small"><%= i18n.__('finance.money.order') %> ${esc(o.order_reference || "#" + o.id_entity)}</a>` : "") +
+							(o.id_contract ? ` <a href="/finance/contracts/${o.id_contract}/" class="small text-nowrap"><i class="fa-solid fa-file-signature me-1"></i>${esc(o.contract_number)}</a>` : "");
+							// Номер фіскального чека оплати чи повернення
+							const receipt = (o.receipts || []).map((r) => (r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" class="small text-nowrap"><i class="fa-solid fa-receipt me-1"></i>${esc(r.fiscal_code)}</a>` : `<span class="small text-nowrap"><i class="fa-solid fa-receipt me-1"></i>${esc(r.fiscal_code)}</span>`)).join(" ");
+							return {
+								_attr: { class: o.status === "void" ? "op-void" : "", "data-op": o.id },
+								all: assigning && !o.id_account ? `<input class="form-check-input rounded-0" type="checkbox" data-check="${o.id}" data-currency="${esc(o.currency)}" data-org="${o.id_organization}" aria-label="${esc(o.number)}" />` : "",
+								date: esc(dt(o.op_date)),
+								number: `<a href="#" data-open="${o.id}">${esc(o.number)}</a>${o.status === "void" ? ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('finance.money.void_badge') %></span>` : ""}<div class="small text-muted">${esc(<%- JSON.stringify(i18n.__('finance.op_type')) %>[o.type])}${o.source !== "manual" ? " · " + "<%= i18n.__('finance.money.auto') %>" : ""}</div>`,
+								account: acc,
+								item: esc(o.item || ""),
+								counterparty: `${esc(who)}${who && ref ? "<br>" : ""}${ref}${receipt ? ` ${receipt}` : ""}${o.description ? `<div class="text-muted text-truncate" style="max-width:22rem">${esc(o.description)}</div>` : ""}`,
+								inflow: isIn ? esc(fmt(o.amount, o.currency)) : o.type === "transfer" ? esc(fmt(o.amount_to, o.currency_to)) : "",
+								outflow: isOut || o.type === "transfer" ? esc(fmt(o.amount, o.currency)) : "",
+								actions: PERM.edit && o.status !== "void" ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-open="${o.id}" aria-label="<%= i18n.__('finance.edit') %>"><i class="fa-solid fa-pen"></i></button>` : "",
+							};
+						})
+					);
+					opsFootGrid.set(d.totals
+						.map((t) => `<tr class="table-light"><td colspan="6" class="text-end small"><%= i18n.__('finance.money.sum') %> ${esc(t.currency)}</td><td class="text-end font-monospace text-success">${esc(fmt(t.inflow, t.currency))}</td><td class="text-end font-monospace text-danger">${esc(fmt(t.outflow, t.currency))}</td><td></td></tr>`)
+						.join(""));
+					$("ops-total").textContent = fill("<%= i18n.__('finance.money.total') %>", { n: d.total });
+					$("prev").disabled = page <= 1;
+					$("next").disabled = page * d.limit >= d.total;
+					$("unassigned").classList.toggle("d-none", !d.unassigned);
+					$("unassigned-text").textContent = fill("<%= i18n.__('finance.money.unassigned') %>", { n: d.unassigned });
+					const assignAccs = ACCS.filter((a) => a.active);
+					$("assign-account").innerHTML = assignAccs.map((a) => `<option value="${a.id}" data-currency="${esc(a.currency)}" data-org="${a.id_organization}">${esc(a.name)} (${esc(a.currency)})</option>`).join("");
+				}
+				async function refresh() {
+					try {
+						await loadAccounts();
+						await loadOps();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				}
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					page = 1;
+					refresh();
+				});
+				$("prev").addEventListener("click", () => {
+					page = Math.max(1, page - 1);
+					loadOps().catch((err) => gcDialog.alert(err.message));
+				});
+				$("next").addEventListener("click", () => {
+					page++;
+					loadOps().catch((err) => gcDialog.alert(err.message));
+				});
+				$("unassigned-show").addEventListener("click", () => {
+					$("f-account").value = "-1";
+					page = 1;
+					refresh();
+				});
+				$("ops-body").addEventListener("change", (e) => e.target.id === "check-all" && document.querySelectorAll("[data-check]").forEach((el) => (el.checked = e.target.checked)));
+				$("assign-go").addEventListener("click", async () => {
+					const ids = [...document.querySelectorAll("[data-check]:checked")].map((el) => Number(el.dataset.check));
+					if (!ids.length) return gcDialog.alert("<%= i18n.__('finance.money.select') %>");
+					try {
+						const r = await post("/api/finance/operations/assign/", { ids, id_account: Number($("assign-account").value) });
+						notyf.success(fill("<%= i18n.__('finance.money.assigned') %>", { n: r.updated }));
+						refresh();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* ─── Операція: створення / зміна ─── */
+				const opModal = new bootstrap.Modal($("op-modal"));
+				let cur = null; // { id, type, source, ... } або { type } для нової
+				const nowLocal = () => {
+					const d = new Date();
+					d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+					return d.toISOString().slice(0, 16);
+				};
+				function accOptions(sel, filterFn) {
+					return ACCS.filter((a) => (a.active || a.id === sel) && (!filterFn || filterFn(a)))
+						.map((a) => `<option value="${a.id}" data-currency="${esc(a.currency)}"${a.id === sel ? " selected" : ""}>${esc(a.name)} (${esc(a.currency)})${ACCS.some((x) => x.id_organization !== a.id_organization) ? " · " + esc(a.organization) : ""}</option>`)
+						.join("");
+				}
+				function syncCurrencies() {
+					const a = ACCS.find((x) => x.id === Number($("o-account").value));
+					$("o-cur").textContent = a ? a.currency : "";
+					if (cur.type === "transfer") {
+						const keep = Number($("o-account-to").value);
+						$("o-account-to").innerHTML = accOptions(keep, (x) => a && x.id_organization === a.id_organization && x.id !== a.id);
+						const to = ACCS.find((x) => x.id === Number($("o-account-to").value));
+						$("o-cur-to").textContent = to ? to.currency : "";
+						const same = !to || !a || to.currency === a.currency;
+						$("o-amount-to").disabled = same;
+						if (same) $("o-amount-to").value = "";
+					}
+				}
+				function openOp(o) {
+					cur = o;
+					const isNew = !o.id;
+					const auto = !isNew && o.source !== "manual";
+					$("op-title").textContent = isNew ? <%- JSON.stringify(i18n.__('finance.op_type')) %>[o.type] : `${<%- JSON.stringify(i18n.__('finance.op_type')) %>[o.type]} ${o.number}`;
+					$("op-info").innerHTML = isNew ? "" : esc([o.organization, o.user_name, auto ? "<%= i18n.__('finance.money.auto') %>" : ""].filter(Boolean).join(" · ")) + (o.entity === "order" ? ` · <a href="/orders/${o.id_entity}/"><%= i18n.__('finance.money.order') %> ${esc(o.order_reference || "#" + o.id_entity)}</a>` : "");
+					$("o-account-label").textContent = o.type === "receipt" ? "<%= i18n.__('finance.f.account_into') %>" : o.type === "transfer" ? "<%= i18n.__('finance.f.account_from') %>" : "<%= i18n.__('finance.f.account') %>";
+					$("o-account").innerHTML = (isNew || !o.id_account ? `<option value="">—</option>` : "") + accOptions(o.id_account || 0, isNew || !o.id_account ? (a) => !o.currency || (a.currency === o.currency && a.id_organization === o.id_organization) : (a) => a.currency === o.currency && a.id_organization === o.id_organization);
+					$("o-account").value = o.id_account || "";
+					document.querySelectorAll(".op-transfer").forEach((el) => el.classList.toggle("d-none", o.type !== "transfer"));
+					document.querySelectorAll(".op-counterparty").forEach((el) => el.classList.toggle("d-none", o.type === "transfer"));
+					const dir = o.type === "receipt" ? "in" : o.type === "transfer" ? null : "out";
+					$("o-item").innerHTML = `<option value="">—</option>` + ITEMS.filter((i) => !dir || i.direction === dir || i.direction === "both" || i.id === o.id_cashflow_item).map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join("");
+					$("o-item").value = o.id_cashflow_item || (isNew ? (ITEMS.find((i) => i.code === (o.type === "fee" ? "bank_fees" : o.type === "transfer" ? "transfer" : "")) || {}).id || "" : "");
+					$("o-date").value = isNew ? nowLocal() : String(o.op_date).slice(0, 16).replace(" ", "T");
+					$("o-amount").value = isNew ? "" : o.amount;
+					$("o-amount-to").value = isNew ? "" : o.amount_to || "";
+					$("o-counterparty").value = isNew ? "" : o.counterparty || "";
+					$("o-description").value = isNew ? "" : o.description || "";
+					// Автоматичні операції (оплати замовлень): суму й дату змінюють у замовленні
+					["o-date", "o-amount", "o-amount-to"].forEach((id) => ($(id).readOnly = auto));
+					$("o-account-to").disabled = !isNew;
+					if (o.type === "transfer" && !isNew) $("o-account-to").innerHTML = accOptions(o.id_account_to);
+					loadContracts();
+					$("op-void").classList.toggle("d-none", isNew || auto || !PERM.delete || o.status === "void");
+					$("op-save").classList.toggle("d-none", !isNew && !PERM.edit);
+					if (isNew || o.type === "transfer") syncCurrencies();
+					else $("o-cur").textContent = o.currency;
+					opModal.show();
+				}
+				// Договір: діючі договори організації рахунку (у автоматичної операції — договір замовлення, лише показ)
+				async function loadContracts() {
+					const box = document.querySelector(".op-contract");
+					const auto = cur.id && cur.source !== "manual";
+					const a = ACCS.find((x) => x.id === Number($("o-account").value)) || ACCS.find((x) => x.id_organization === cur.id_organization);
+					const show = CAN_CONTRACTS && cur.type !== "transfer" && (a || cur.id_contract);
+					box.classList.toggle("d-none", !show);
+					if (!show) return;
+					$("o-contract").disabled = auto;
+					try {
+						const d = auto ? { rows: [] } : await post("/api/finance/contracts/options/", { id_organization: a ? a.id_organization : cur.id_organization, include: cur.id_contract || null });
+						const rows = d.rows.slice();
+						if (cur.id_contract && !rows.some((r) => r.id === cur.id_contract)) rows.unshift({ id: cur.id_contract, number: cur.contract_number, currency: cur.currency });
+						$("o-contract").innerHTML = `<option value="">—</option>` + rows.map((c) => `<option value="${c.id}">${esc(c.number)}${c.title ? " · " + esc(c.title) : ""}</option>`).join("");
+						$("o-contract").value = cur.id_contract || "";
+					} catch (err) {
+						box.classList.add("d-none");
+					}
+				}
+				$("o-account").addEventListener("change", () => cur && (syncCurrencies(), cur.source === "manual" || !cur.id ? loadContracts() : null));
+				$("o-account-to").addEventListener("change", () => cur && syncCurrencies());
+				document.querySelectorAll("[data-new]").forEach((b) =>
+					b.addEventListener("click", () => {
+						if (!ACCS.some((a) => a.active)) return gcDialog.alert("<%= i18n.__('finance.none') %>");
+						openOp({ type: b.dataset.new });
+					})
+				);
+				document.addEventListener("click", async (e) => {
+					const a = e.target.closest("[data-open]");
+					if (!a) return;
+					e.preventDefault();
+					try {
+						openOp((await post("/api/finance/operations/get/", { id: Number(a.dataset.open) })).row);
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+				$("op-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("op-form").checkValidity()) return $("op-form").reportValidity();
+					const num = (id) => $(id).value.trim().replace(",", ".");
+					const body = {
+						op_date: $("o-date").value.replace("T", " "),
+						id_account: Number($("o-account").value) || null,
+						id_cashflow_item: Number($("o-item").value) || null,
+						...(!document.querySelector(".op-contract").classList.contains("d-none") && !$("o-contract").disabled ? { id_contract: Number($("o-contract").value) || null } : {}),
+						counterparty: $("o-counterparty").value.trim() || null,
+						description: $("o-description").value.trim() || null,
+					};
+					try {
+						if (!cur.id) {
+							Object.assign(body, { type: cur.type, amount: num("o-amount") });
+							if (cur.type === "transfer") Object.assign(body, { id_account_to: Number($("o-account-to").value) || null, amount_to: $("o-amount-to").disabled ? null : num("o-amount-to") });
+							const r = await post("/api/finance/operations/create/", body);
+							notyf.success(`${"<%= i18n.__('finance.saved') %>"}: ${r.number}`);
+						} else {
+							body.id = cur.id;
+							if (cur.source === "manual") {
+								body.amount = num("o-amount");
+								if (cur.type === "transfer" && !$("o-amount-to").disabled) body.amount_to = num("o-amount-to");
+							} else delete body.op_date;
+							await post("/api/finance/operations/update/", body);
+							notyf.success("<%= i18n.__('finance.saved') %>");
+						}
+						opModal.hide();
+						refresh();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				/* ─── Анулювання ─── */
+				const voidModal = new bootstrap.Modal($("void-modal"));
+				$("op-void").addEventListener("click", () => {
+					$("void-reason").value = "";
+					opModal.hide();
+					voidModal.show();
+				});
+				$("void-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("void-form").checkValidity()) return $("void-form").reportValidity();
+					try {
+						await post("/api/finance/operations/void/", { id: cur.id, reason: $("void-reason").value.trim() });
+						voidModal.hide();
+						notyf.success("<%= i18n.__('finance.money.voided') %>");
+						refresh();
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				refresh();
+			})();
+		</script>
+	</body>
+</html>

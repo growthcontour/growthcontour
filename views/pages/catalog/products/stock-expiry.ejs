@@ -1,0 +1,157 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('catalog.stock.expiry.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('catalog.stock.expiry.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('catalog.stock.reorder.breadcrumb.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/catalog/stock/documents/"><%= i18n.__('catalog.stock.reorder.breadcrumb.documents') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('catalog.stock.expiry.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2"><a href="/catalog/stock/documents/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid pb-5">
+				<h1 class="h4 mb-2"><%= i18n.__('catalog.stock.expiry.title') %></h1>
+				<p class="small text-muted"><%= i18n.__('catalog.stock.expiry.hint') %></p>
+				<% if (!stockCfg.track_batches) { %><div class="alert alert-warning rounded-0"><%= i18n.__('catalog.stock.expiry.no_batches') %> <a href="/catalog/settings/"><%= i18n.__('catalog.stock.expiry.settings') %></a></div><% } %>
+				<div class="small mb-2" id="summary"></div>
+				<% if (perms.add) { %>
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<button type="button" class="btn btn-danger rounded-0" id="btn-writeoff"><i class="fa-solid fa-trash-can me-1"></i><%= i18n.__('catalog.stock.expiry.writeoff') %></button>
+				</div>
+				<% } %>
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('catalog.stock.expiry.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#list-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="list-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<div class="row g-2 align-items-end">
+								<div class="col-md-3">
+									<label class="form-label small mb-1" for="f-warehouse"><%= i18n.__('catalog.stock.f.warehouse') %></label>
+									<select class="form-select rounded-0" id="f-warehouse">
+										<option value=""><%= i18n.__('catalog.stock.documents.all_warehouses') %></option>
+										<% warehouses.filter((w) => Number(w.status)).forEach((w) => { %><option value="<%= w.id %>"><%= w.code %> — <%= w.name %></option><% }) %>
+									</select>
+								</div>
+								<div class="col-md-2">
+									<label class="form-label small mb-1" for="f-state"><%= i18n.__('catalog.stock.expiry.state') %></label>
+									<select class="form-select rounded-0" id="f-state">
+										<option value=""><%= i18n.__('catalog.stock.expiry.state_all') %></option>
+										<option value="expired"><%= i18n.__('catalog.stock.expiry.state_expired') %></option>
+										<option value="soon"><%= i18n.__('catalog.stock.expiry.state_soon') %></option>
+									</select>
+								</div>
+								<div class="col-md-2">
+									<label class="form-label small mb-1" for="f-days"><%= i18n.__('catalog.stock.expiry.days') %></label>
+									<input type="number" min="0" max="3650" class="form-control rounded-0" id="f-days" value="<%= stockCfg.expiry_warn_days %>" />
+								</div>
+								<div class="col-md-3">
+									<label class="form-label small mb-1" for="f-search"><%= i18n.__('catalog.stock.expiry.search') %></label>
+									<input class="form-control rounded-0" id="f-search" maxlength="100" />
+								</div>
+							</div>
+						</div>
+					</div>
+					<div class="table-responsive">
+						<table class="table table-sm align-middle">
+							<thead>
+								<tr>
+									<% if (perms.add) { %><th style="width: 30px"><input class="form-check-input rounded-0" type="checkbox" id="sel-all" /></th><% } %>
+									<th><%= i18n.__('catalog.stock.reorder.product') %></th>
+									<th><%= i18n.__('catalog.stock.f.batch_no') %></th>
+									<th><%= i18n.__('catalog.stock.f.warehouse') %></th>
+									<th class="text-end"><%= i18n.__('catalog.stock.f.qty') %></th>
+									<th><%= i18n.__('catalog.stock.f.expiry_date') %></th>
+									<th class="text-end"><%= i18n.__('catalog.stock.expiry.days_left') %></th>
+									<% if (perms.cost) { %><th class="text-end"><%= i18n.__('catalog.stock.expiry.value') %></th><% } %>
+								</tr>
+							</thead>
+							<tbody id="rows"><tr><td colspan="8" class="text-muted"><%= i18n.__('catalog.stock.reorder.loading') %></td></tr></tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const CAN_ADD = <%= !!perms.add %>;
+				const CAN_COST = <%= !!perms.cost %>;
+				const T = <%- JSON.stringify(i18n.__('catalog.stock.expiry')).replace(/</g, '\\u003c') %>;
+				const LANG = document.documentElement.lang || undefined;
+				const $ = (id) => document.getElementById(id);
+				const rowsGrid = gcGrid("rows");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+				const num = (v, d = 3) => (v === null || v === undefined ? "—" : Number(v).toLocaleString(LANG, { maximumFractionDigits: d }));
+				const dt = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const tpl = (s, v) => String(s).replace(/\{\{(\w+)\}\}/g, (_, k) => (v[k] !== undefined ? v[k] : ""));
+				let rows = [];
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.error || "Error");
+					return d;
+				}
+				async function load() {
+					try {
+						const d = await post("/api/catalog/products/stock/expiry/list/", { id_warehouse: $("f-warehouse").value || null, state: $("f-state").value, days: $("f-days").value === "" ? null : Number($("f-days").value), search: $("f-search").value.trim() });
+						rows = d.rows;
+						$("summary").innerHTML = `<span class="badge text-bg-danger rounded-0">${esc(tpl(T.n_expired, { n: d.expired }))}</span> <span class="badge text-bg-warning rounded-0">${esc(tpl(T.n_soon, { n: d.soon, days: d.days }))}</span>`;
+						rowsGrid.set(rows.length
+							? rows
+									.map(
+										(r) => `<tr class="${r.expired ? "table-danger" : r.days_left <= 7 ? "table-warning" : ""}">
+								${CAN_ADD ? `<td>${r.expired ? `<input class="form-check-input rounded-0 js-sel" type="checkbox" value="${r.id}">` : ""}</td>` : ""}
+								<td><a href="/catalog/products/${r.id_product}/" target="_blank">${esc(r.name)}</a><div class="small text-muted">${esc(r.sku)}</div></td>
+								<td>${esc(r.batch_no)}</td><td class="small">${esc(r.warehouse)}</td><td class="text-end">${num(r.qty)}</td><td>${dt(r.expiry)}</td>
+								<td class="text-end ${r.expired ? "text-danger fw-semibold" : ""}">${r.days_left}</td>
+								${CAN_COST ? `<td class="text-end">${num(r.value, 2)}</td>` : ""}</tr>`
+									)
+									.join("")
+							: `<tr><td colspan="8" class="text-muted">${esc(T.empty)}</td></tr>`);
+					} catch (e) {
+						rowsGrid.set(`<tr><td colspan="8" class="text-danger">${esc(e.message)}</td></tr>`);
+					}
+				}
+				if ($("sel-all")) $("sel-all").addEventListener("change", (e) => document.querySelectorAll(".js-sel").forEach((c) => (c.checked = e.target.checked)));
+				if ($("btn-writeoff"))
+					$("btn-writeoff").addEventListener("click", async () => {
+						const ids = [...document.querySelectorAll(".js-sel:checked")].map((c) => Number(c.value));
+						if (!(await gcDialog.confirm(ids.length ? tpl(T.writeoff_selected_q, { n: ids.length }) : T.writeoff_all_q))) return;
+						try {
+							const r = await post("/api/catalog/products/stock/expiry/writeoff/", { ids, id_warehouse: $("f-warehouse").value || null });
+							if (!r.created.length) return gcDialog.alert(T.nothing);
+							$("summary").insertAdjacentHTML("beforeend", ` <span class="ms-2">${esc(T.created)}: ${r.created.map((id) => `<a href="/catalog/stock/documents/${id}/" target="_blank">#${id}</a>`).join(", ")}</span>`);
+						} catch (e) {
+							gcDialog.alert(e.message);
+						}
+					});
+				["f-warehouse", "f-state", "f-days"].forEach((id) => $(id).addEventListener("change", load));
+				let timer = null;
+				$("f-search").addEventListener("input", () => (clearTimeout(timer), (timer = setTimeout(load, 300))));
+				load();
+			})();
+		</script>
+	</body>
+</html>

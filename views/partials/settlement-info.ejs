@@ -1,0 +1,21 @@
+<%#
+  Стан розрахунків клієнта в картці замовлення / угоди (controllers/finance/settlements.infoFor):
+  борг або аванс, прострочене, кредитний ліміт. null — нічого не показується.
+%>
+<% const _si = locals.settlementInfo; %>
+<% if (_si) { %>
+<% const _bal = Number(_si.balance), _over = Number(_si.overdue) > 0; %>
+<div class="small mt-1 <%= _si.exceeded || _over ? 'text-danger' : 'text-secondary' %>">
+	<i class="fa-solid fa-scale-balanced me-1"></i>
+	<a class="<%= _si.exceeded || _over ? 'text-danger' : '' %>" href="/finance/settlements/client/<%= _si.id_client %>/">
+		<%= _bal >= 0 ? i18n.__('settlements.info.debt', { amount: _si.debt + ' ' + _si.currency }) : i18n.__('settlements.info.advance', { amount: (-_bal).toFixed(String(_si.balance).split('.')[1] ? String(_si.balance).split('.')[1].length : 0) + ' ' + _si.currency }) %></a><% if (_over) { %>, <b><%= i18n.__('settlements.info.overdue', { amount: _si.overdue + ' ' + _si.currency, date: _si.oldest_due }) %></b><% } %><% if (_si.limit) { %> · <%= i18n.__('settlements.info.limit', { limit: _si.limit + ' ' + _si.currency, available: _si.available + ' ' + _si.currency }) %><% } %><% if (_si.exceeded) { %> · <b><%= i18n.__('settlements.info.exceeded') %></b><% } %>
+</div>
+<% } %>
+<%# Податковий статус і ризикові ознаки покупця (controllers/clients/sale-check.infoFor) %>
+<% const _sc = locals.saleCheck; %>
+<% if (_sc) { %>
+<div class="small mt-1 <%= _sc.level === 'danger' ? 'text-danger' : 'text-secondary' %>">
+	<i class="fa-solid fa-triangle-exclamation me-1"></i>
+	<a class="<%= _sc.level === 'danger' ? 'text-danger' : '' %>" href="/clients/<%= _sc.id_client %>/"><%= i18n.__('settlements.tax.title') %></a>: <%= _sc.texts.join('; ') %>
+</div>
+<% } %>

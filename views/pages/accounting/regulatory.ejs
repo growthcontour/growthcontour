@@ -1,0 +1,409 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('regulatory.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.mono { font-family: var(--bs-font-monospace); }
+			#c-body .tabulator-row { cursor: pointer; }
+			.pre { white-space: pre-wrap; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('regulatory.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/params/"><%= i18n.__('regparams.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('regulatory.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/params/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<% if (perm.add) { %><button type="button" class="btn btn-success rounded-0" id="add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('regulatory.add') %></button><% } %>
+					<% if (perm.edit) { %><button type="button" class="btn btn-primary rounded-0 d-none" id="r-save"><i class="fa-solid fa-check me-1"></i><%= i18n.__('regulatory.mark') %></button><% } %>
+				</div>
+				<div class="btn-group mb-3" role="group" id="tabs">
+					<button type="button" class="btn btn-primary rounded-0" data-tab="changes"><%= i18n.__('regulatory.tab.changes') %></button>
+					<button type="button" class="btn btn-secondary rounded-0" data-tab="reviews"><%= i18n.__('regulatory.tab.reviews') %> <span class="badge text-bg-warning d-none" id="r-badge"></span></button>
+					<button type="button" class="btn btn-secondary rounded-0" data-tab="timeline"><%= i18n.__('regulatory.tab.timeline') %></button>
+				</div>
+
+				<div data-pane="changes">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('regulatory.help') %></div>
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('regulatory.tab.changes') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#changes-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+						<div class="collapse" id="changes-panel">
+							<div class="card-body border-bottom bg-light table-filter">
+								<div class="row g-2">
+									<div class="col-6 col-md-2"><select class="form-select form-select-sm rounded-0 js-country" id="c-country" aria-label="<%= i18n.__('regulatory.f.country') %>"><option value=""><%= i18n.__('regulatory.all_countries') %></option></select></div>
+									<div class="col-6 col-md-2"><select class="form-select form-select-sm rounded-0" id="c-status" aria-label="<%= i18n.__('regulatory.f.status') %>"><option value=""><%= i18n.__('regulatory.all_statuses') %></option><option value="open"><%= i18n.__('regulatory.open') %></option><% statuses.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('regulatory.status.' + s) %></option><% }) %></select></div>
+									<div class="col-6 col-md-3"><select class="form-select form-select-sm rounded-0" id="c-area" aria-label="<%= i18n.__('regulatory.f.areas') %>"><option value=""><%= i18n.__('regulatory.all_areas') %></option><% areas.forEach((a) => { %><option value="<%= a %>"><%= i18n.__('regulatory.area.' + a) %></option><% }) %></select></div>
+									<div class="col-6 col-md-3"><input type="search" class="form-control form-control-sm rounded-0" id="c-q" maxlength="100" placeholder="<%= i18n.__('regulatory.search') %>" aria-label="<%= i18n.__('regulatory.search') %>" /></div>
+								</div>
+							</div>
+						</div>
+						<div id="c-body"></div>
+					</div>
+				</div>
+
+				<div class="d-none" data-pane="reviews">
+					<div class="form-text mt-0 mb-2" id="r-help"></div>
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('regulatory.tab.reviews') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#reviews-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+						<div class="collapse" id="reviews-panel">
+							<div class="card-body border-bottom bg-light table-filter">
+								<div class="row g-2">
+									<div class="col-6 col-md-2"><select class="form-select form-select-sm rounded-0 js-country" id="r-country" aria-label="<%= i18n.__('regulatory.f.country') %>"><option value=""><%= i18n.__('regulatory.all_countries') %></option></select></div>
+									<div class="col-6 col-md-3"><select class="form-select form-select-sm rounded-0" id="r-state" aria-label="<%= i18n.__('regulatory.f.status') %>"><option value="todo"><%= i18n.__('regulatory.todo') %></option><option value=""><%= i18n.__('regulatory.all_params') %></option></select></div>
+									<div class="col-12 col-md-3"><input type="search" class="form-control form-control-sm rounded-0" id="r-q" maxlength="100" placeholder="<%= i18n.__('regulatory.search') %>" aria-label="<%= i18n.__('regulatory.search') %>" /></div>
+								</div>
+							</div>
+						</div>
+						<div id="r-body"></div>
+					</div>
+				</div>
+
+				<div class="d-none" data-pane="timeline">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('regulatory.timeline_help') %></div>
+					<div class="card border-primary rounded-0">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('regulatory.tab.timeline') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#timeline-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+						<div class="collapse" id="timeline-panel">
+							<div class="card-body border-bottom bg-light table-filter">
+								<div class="row g-2">
+									<div class="col-6 col-md-2"><select class="form-select form-select-sm rounded-0 js-country" id="t-country" aria-label="<%= i18n.__('regulatory.f.country') %>"><option value=""><%= i18n.__('regulatory.all_countries') %></option></select></div>
+								</div>
+							</div>
+						</div>
+						<div id="t-body"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Картка зміни -->
+		<div class="modal fade" id="m-card" tabindex="-1">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header text-bg-primary rounded-0"><h5 class="modal-title" id="k-title"></h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body" id="k-body"></div>
+					<div class="modal-footer flex-wrap" id="k-foot"></div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Редагування -->
+		<div class="modal fade" id="m-edit" tabindex="-1">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="e-form">
+					<div class="modal-header text-bg-primary rounded-0"><h5 class="modal-title" id="e-head"></h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-12"><label class="form-label small mb-1" for="e-title"><%= i18n.__('regulatory.f.title') %> *</label><input class="form-control rounded-0" id="e-title" maxlength="255" required /></div>
+							<div class="col-md-6"><label class="form-label small mb-1" for="e-source_name"><%= i18n.__('regulatory.f.source_name') %></label><input class="form-control rounded-0" id="e-source_name" maxlength="255" /></div>
+							<div class="col-md-6"><label class="form-label small mb-1" for="e-source_url"><%= i18n.__('regulatory.f.source_url') %></label><input type="url" class="form-control rounded-0" id="e-source_url" maxlength="500" placeholder="https://" /></div>
+							<div class="col-6 col-md-2"><label class="form-label small mb-1" for="e-country"><%= i18n.__('regulatory.f.country') %></label><input class="form-control rounded-0 text-uppercase" id="e-country" maxlength="2" /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-date_published"><%= i18n.__('regulatory.f.date_published') %></label><input type="date" class="form-control rounded-0" id="e-date_published" /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="e-date_effective"><%= i18n.__('regulatory.f.date_effective') %></label><input type="date" class="form-control rounded-0" id="e-date_effective" /></div>
+							<div class="col-6 col-md-4"><label class="form-label small mb-1" for="e-id_responsible"><%= i18n.__('regulatory.f.responsible') %></label><select class="form-select rounded-0" id="e-id_responsible"><option value=""></option><% people.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %></select></div>
+							<div class="col-12"><div class="small mb-1"><%= i18n.__('regulatory.f.areas') %></div><div class="row g-1"><% areas.forEach((a) => { %><div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input rounded-0 js-area" type="checkbox" value="<%= a %>" id="e-area-<%= a %>" /><label class="form-check-label" for="e-area-<%= a %>"><%= i18n.__('regulatory.area.' + a) %></label></div></div><% }) %></div></div>
+							<div class="col-md-6"><label class="form-label small mb-1" for="e-params"><%= i18n.__('regulatory.f.params') %></label><textarea class="form-control rounded-0 mono" id="e-params" rows="2"></textarea><div class="form-text"><%= i18n.__('regulatory.params_hint') %></div></div>
+							<div class="col-md-6"><label class="form-label small mb-1" for="e-forms"><%= i18n.__('regulatory.f.forms') %></label><textarea class="form-control rounded-0 mono" id="e-forms" rows="2"></textarea><div class="form-text"><%= i18n.__('regulatory.forms_hint') %></div></div>
+							<div class="col-12"><label class="form-label small mb-1" for="e-impact"><%= i18n.__('regulatory.f.impact') %></label><textarea class="form-control rounded-0" id="e-impact" rows="5" maxlength="10000"></textarea><div class="form-text"><%= i18n.__('regulatory.impact_hint') %></div></div>
+						</div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('regulatory.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('regulatory.save') %></button></div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm).replace(/</g, '\\u003c') %>;
+				const LANG = document.documentElement.lang || "en";
+				const COLOR = { new: "secondary", analysis: "info", development: "primary", testing: "warning", ready: "success", published: "success", rejected: "dark" };
+				const NEXT = { new: "btn-secondary", analysis: "btn-primary", development: "btn-primary", testing: "btn-primary", ready: "btn-success", published: "btn-success", rejected: "btn-danger" };
+				const $ = (id) => document.getElementById(id);
+				const cBodyTable = new Tabulator("#c-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('regulatory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('regulatory.f.date_effective') %>", field: "date_effective", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.title') %>", field: "title", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('regulatory.f.areas') %>", field: "areas", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.source') %>", field: "source", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.responsible') %>", field: "responsible", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-id"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const rBodyTable = new Tabulator("#r-body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('regulatory.empty') %>",
+					columns: [
+						{ title: "<% if (perm.edit) { %><input type='checkbox' class='form-check-input rounded-0' id='r-all' aria-label='<%= i18n.__('regulatory.all_params') %>' /><% } %>", field: "all_params", formatter: "html", headerSort: false, width: 40 },
+						{ title: "<%= i18n.__('regulatory.f.param') %>", field: "param", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.value') %>", field: "value", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.since') %>", field: "since", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.next') %>", field: "next", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.review') %>", field: "review", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.source') %>", field: "source", formatter: "html", headerSort: false, cssClass: "small text-break", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const tBodyTable = new Tabulator("#t-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('regulatory.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('regulatory.f.since') %>", field: "since", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.param') %>", field: "param", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('regulatory.f.was') %>", field: "was", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "text-muted", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('regulatory.f.value') %>", field: "value", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "fw-semibold", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('regulatory.f.change') %>", field: "change", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (s, v) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => (v[k] === undefined ? "" : v[k]));
+				const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "—");
+				const time = (d) => (d ? new Date(d).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				async function post(url, body) {
+					const r = await fetch("/api/finance/regulatory/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('regulatory.server') %>");
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				const badge = (s) => `<span class="badge rounded-0 text-bg-${COLOR[s]}">${esc(<%- JSON.stringify(i18n.__('regulatory.status')) %>[s])}</span>`;
+				const link = (url, name) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name || url)} <i class="fa-solid fa-arrow-up-right-from-square small"></i></a>` : esc(name));
+				const when = (r) => (r.days === null ? "" : r.late ? `<div class="small text-danger"><%= i18n.__('regulatory.late') %></div>` : r.days > 0 ? `<div class="small text-muted">${esc(fill("<%= i18n.__('regulatory.days_left') %>", { n: r.days }))}</div>` : "");
+				/** Значення параметра: шкали й структури — скорочено */
+				const val = (v, type, cur) => (v === null || v === undefined ? "—" : ["scale", "json"].includes(type) ? `<span class="mono small">${esc(String(v).slice(0, 60))}</span>` : esc(v) + (type === "percent" ? " %" : cur ? " " + esc(cur) : ""));
+				let countries = false;
+				function setCountries(list) {
+					if (countries) return;
+					countries = true;
+					document.querySelectorAll(".js-country").forEach((s) => list.forEach((c) => s.add(new Option(c, c))));
+				}
+
+				/* ─── Зміни ─── */
+				async function changes() {
+					const d = await post("", { country: $("c-country").value, status: $("c-status").value, area: $("c-area").value, q: $("c-q").value });
+					setCountries(d.countries);
+					cBodyTable.setData(
+						d.rows.map((r) => ({
+							_attr: { "data-id": r.id },
+							date_effective: `${day(r.date_effective)}${when(r)}`,
+							title: `${r.country ? `<span class="badge rounded-0 text-bg-secondary me-1">${esc(r.country)}</span>` : ""}<a href="?id=${r.id}">${esc(r.title)}</a>`,
+							areas: r.areas.map((a) => esc(<%- JSON.stringify(i18n.__('regulatory.area')) %>[a] || a)).join(", "),
+							source: esc(r.source_name),
+							responsible: esc(r.package ? "<%= i18n.__('regulatory.from_pack') %>" : r.responsible),
+							status: badge(r.status),
+						}))
+					);
+				}
+				let card = null;
+				const mCard = new bootstrap.Modal($("m-card"));
+				const mEdit = new bootstrap.Modal($("m-edit"));
+				function draw(d) {
+					card = d.row;
+					const r = d.row;
+					const line = (k, html) => (html ? `<div class="row mb-2"><div class="col-md-3 text-muted small">${esc(k)}</div><div class="col-md-9">${html}</div></div>` : "");
+					const chips = (l) => l.map((x) => `<span class="badge rounded-0 text-bg-secondary mono me-1">${esc(x)}</span>`).join("");
+					$("k-title").textContent = r.title;
+					$("k-body").innerHTML =
+						`<div class="mb-3">${badge(r.status)} ${r.package ? `<span class="small text-muted ms-2"><%= i18n.__('regulatory.from_pack') %> ${esc(r.package)} ${esc(r.pack_version || "")}</span>` : ""}</div>` +
+						line("<%= i18n.__('regulatory.f.source') %>", link(r.source_url, r.source_name)) + line("<%= i18n.__('regulatory.f.country') %>", esc(r.country)) + line("<%= i18n.__('regulatory.f.date_published') %>", r.date_published ? day(r.date_published) : "") + line("<%= i18n.__('regulatory.f.date_effective') %>", day(r.date_effective) + when(r)) +
+						line("<%= i18n.__('regulatory.f.areas') %>", r.areas.map((a) => esc(<%- JSON.stringify(i18n.__('regulatory.area')) %>[a] || a)).join(", ")) + line("<%= i18n.__('regulatory.f.params') %>", chips(r.params)) + line("<%= i18n.__('regulatory.f.forms') %>", chips(r.forms)) + line("<%= i18n.__('regulatory.f.responsible') %>", esc(r.responsible)) + line("<%= i18n.__('regulatory.f.impact') %>", r.impact ? `<div class="pre">${esc(r.impact)}</div>` : "") +
+						(r.missing.length && !r.package ? `<div class="alert alert-warning rounded-0 small py-2">${esc(fill("<%= i18n.__('regulatory.missing') %>", { codes: r.missing.join(", "), date: day(r.date_effective) }))} <a href="/finance/params/"><%= i18n.__('regulatory.open_params') %></a></div>` : "") +
+						(r.package ? "" : `<div class="alert alert-${r.check ? (r.check.ok ? "success" : "danger") : "secondary"} rounded-0 small py-2">${esc(!r.has_pack ? "<%= i18n.__('regulatory.check_none') %>" : r.check ? fill(r.check.ok ? "<%= i18n.__('regulatory.check_ok') %>" : "<%= i18n.__('regulatory.check_bad') %>", { n: r.check.ok ? r.check.tests : r.check.errors.length, date: time(r.date_check) }) : fill("<%= i18n.__('regulatory.tests') %>", {}))}${r.check && !r.check.ok ? `<ul class="mb-0 mt-1">${r.check.errors.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`) +
+						`<h6 class="mt-3"><%= i18n.__('regulatory.history') %></h6><ul class="small mb-0">${d.log.map((l) => `<li>${esc(time(l.date))} ${l.from ? esc(<%- JSON.stringify(i18n.__('regulatory.status')) %>[l.from]) + " → " : ""}<strong>${esc(<%- JSON.stringify(i18n.__('regulatory.status')) %>[l.to])}</strong> ${esc(l.user)}${l.comment ? `<div class="text-muted">${esc(l.comment)}</div>` : ""}</li>`).join("")}</ul>`;
+					const own = !r.package;
+					const open = own && !["published", "rejected"].includes(r.status);
+					$("k-foot").innerHTML =
+						(own && PERM.delete && ["new", "rejected"].includes(r.status) ? `<button type="button" class="btn btn-danger rounded-0 me-auto" data-act="delete"><%= i18n.__('regulatory.delete') %></button>` : "") +
+						(open && PERM.edit ? `<button type="button" class="btn btn-secondary rounded-0" data-act="edit"><%= i18n.__('regulatory.edit') %></button>` + (r.has_pack ? `<button type="button" class="btn btn-secondary rounded-0" data-act="check"><%= i18n.__('regulatory.check') %></button>` : "") : "") +
+						(PERM.edit ? r.next.map((n) => { const why = n.blocked && n.blocked.split(".").pop(); return `<button type="button" class="btn ${NEXT[n.to]} rounded-0" data-to="${n.to}" ${n.blocked ? `disabled title="${esc(fill(<%- JSON.stringify(i18n.__('regulatory.e')) %>[why] || "", { codes: r.missing.join(", ") }))}"` : ""}>${esc(<%- JSON.stringify(i18n.__('regulatory.to')) %>[n.to])}</button>`; }).join("") : "");
+				}
+				async function openCard(id) {
+					draw(await post("get/", { id: Number(id) }));
+					history.replaceState(null, "", "?id=" + id);
+					mCard.show();
+				}
+				$("m-card").addEventListener("hidden.bs.modal", () => history.replaceState(null, "", location.pathname));
+				$("c-body").addEventListener("click", (e) => {
+					const tr = e.target.closest("[data-id]");
+					if (!tr || e.ctrlKey || e.metaKey) return;
+					e.preventDefault();
+					openCard(tr.dataset.id).catch(fail);
+				});
+				$("k-foot").addEventListener("click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					const id = card.id;
+					try {
+						if (b.dataset.act === "edit") return mCard.hide(), form(card);
+						b.disabled = true;
+						if (b.dataset.act === "delete") {
+							if (!(await gcDialog.confirm("<%= i18n.__('regulatory.delete_confirm') %>"))) return void (b.disabled = false);
+							await post("delete/", { id });
+							notyf.success("<%= i18n.__('regulatory.deleted') %>");
+							mCard.hide();
+						} else if (b.dataset.act === "check") {
+							await post("check/", { id });
+							draw(await post("get/", { id }));
+						} else if (b.dataset.to) {
+							const to = b.dataset.to;
+							let comment = "";
+							if (to === "published" && !(await gcDialog.confirm("<%= i18n.__('regulatory.publish_confirm') %>"))) return void (b.disabled = false);
+							if (to === "rejected") {
+								comment = await gcDialog.prompt("<%= i18n.__('regulatory.reason') %>");
+								if (!comment) return void (b.disabled = false);
+							}
+							await post(to === "published" ? "publish/" : "status/", to === "published" ? { id, comment } : { id, status: to, comment });
+							notyf.success("<%= i18n.__('regulatory.saved') %>");
+							draw(await post("get/", { id }));
+						}
+						await changes();
+					} catch (err) {
+						b.disabled = false;
+						fail(err);
+					}
+				});
+
+				/* ─── Форма ─── */
+				const FIELDS = ["title", "source_name", "source_url", "country", "date_published", "date_effective", "id_responsible", "impact"];
+				let editing = null;
+				function form(r) {
+					editing = r;
+					$("e-head").textContent = r ? "<%= i18n.__('regulatory.edit') %>" : "<%= i18n.__('regulatory.add') %>";
+					FIELDS.forEach((k) => ($("e-" + k).value = (r && r[k]) || ""));
+					if (!r) $("e-country").value = $("c-country").value;
+					["params", "forms"].forEach((k) => ($("e-" + k).value = r ? r[k].join(", ") : ""));
+					document.querySelectorAll(".js-area").forEach((x) => (x.checked = !!r && r.areas.includes(x.value)));
+					mEdit.show();
+				}
+				if ($("add")) $("add").addEventListener("click", () => form(null));
+				$("e-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const b = e.submitter || e.target.querySelector("[type=submit]");
+					b.disabled = true;
+					try {
+						const body = Object.fromEntries(FIELDS.map((k) => [k, $("e-" + k).value.trim()]));
+						const r = await post("save/", { ...body, id_responsible: Number(body.id_responsible) || null, areas: [...document.querySelectorAll(".js-area:checked")].map((x) => x.value), params: $("e-params").value, forms: $("e-forms").value, ...(editing ? { id: editing.id, version: editing.version } : {}) });
+						notyf.success("<%= i18n.__('regulatory.saved') %>");
+						mEdit.hide();
+						await changes();
+						await openCard(r.id);
+					} catch (err) {
+						fail(err);
+					}
+					b.disabled = false;
+				});
+
+				/* ─── Перевірка параметрів ─── */
+				const STATE = { never: "danger", changed: "warning", stale: "warning", ok: "success" };
+				async function reviews() {
+					const d = await post("reviews/", { country: $("r-country").value, q: $("r-q").value, state: $("r-state").value });
+					setCountries(d.countries);
+					const todo = d.totals.all - d.totals.ok;
+					$("r-badge").textContent = todo;
+					$("r-badge").classList.toggle("d-none", !todo);
+					$("r-help").textContent = fill("<%= i18n.__('regulatory.reviews_help') %>", { days: d.days });
+					if ($("r-all")) $("r-all").checked = false;
+					rBodyTable.setData(
+						d.rows.map((r) => ({
+							all_params: PERM.edit ? `<input type="checkbox" class="form-check-input rounded-0 js-r" value="${r.id}" aria-label="${esc(r.code)}" />` : "",
+							param: `${esc(r.name)}<div class="small text-muted mono">${esc(r.country)} ${esc(r.code)}</div>`,
+							value: val(r.value, r.type),
+							since: day(r.date_from),
+							next: r.next_from ? day(r.next_from) : "",
+							review: `<span class="badge rounded-0 text-bg-${STATE[r.state]}">${esc(<%- JSON.stringify(i18n.__('regulatory.state')) %>[r.state])}</span> <span class="small text-muted">${r.date_review ? day(r.date_review) + " " + esc(r.user) : ""}</span>${r.note ? `<div class="small">${esc(r.note)}</div>` : ""}`,
+							source: link(r.link, r.link ? new URL(r.link).hostname : r.source),
+						}))
+					);
+				}
+				$("r-body").addEventListener("change", (e) => e.target.id === "r-all" && document.querySelectorAll(".js-r").forEach((x) => (x.checked = e.target.checked)));
+				if ($("r-save"))
+					$("r-save").addEventListener("click", async () => {
+						const ids = [...document.querySelectorAll(".js-r:checked")].map((x) => Number(x.value));
+						if (!ids.length) return notyf.error("<%= i18n.__('regulatory.choose') %>");
+						try {
+							const r = await post("reviews/save/", { ids });
+							notyf.success(fill("<%= i18n.__('regulatory.reviewed') %>", { n: r.n }));
+							await reviews();
+						} catch (e) {
+							fail(e);
+						}
+					});
+
+				/* ─── Календар значень ─── */
+				async function timeline() {
+					const d = await post("timeline/", { country: $("t-country").value });
+					tBodyTable.setData(
+						d.rows.map((r) => ({
+							_attr: { class: r.future ? "table-info" : "" },
+							since: `${day(r.date)}${r.future ? ` <span class="badge rounded-0 text-bg-info"><%= i18n.__('regulatory.future') %></span>` : ""}`,
+							param: `${esc(r.name)}<div class="small text-muted mono">${esc(r.country)} ${esc(r.code)}</div>`,
+							was: val(r.was, r.type, r.currency),
+							value: val(r.value, r.type, r.currency),
+							change: r.change ? `<a href="?id=${r.change.id}" data-open="${r.change.id}">${esc(r.change.title)}</a>` : esc(r.note),
+						}))
+					);
+				}
+				$("t-body").addEventListener("click", (e) => {
+					const a = e.target.closest("[data-open]");
+					if (!a) return;
+					e.preventDefault();
+					openCard(a.dataset.open).catch(fail);
+				});
+
+				/* ─── Вкладки й фільтри ─── */
+				const LOAD = { changes, reviews, timeline };
+				function tab(name) {
+					document.querySelectorAll("[data-tab]").forEach((b) => (b.classList.toggle("btn-primary", b.dataset.tab === name), b.classList.toggle("btn-secondary", b.dataset.tab !== name)));
+					document.querySelectorAll("[data-pane]").forEach((p) => p.classList.toggle("d-none", p.dataset.pane !== name));
+					if ($("add")) $("add").classList.toggle("d-none", name !== "changes");
+					if ($("r-save")) $("r-save").classList.toggle("d-none", name !== "reviews");
+					return LOAD[name]().catch(fail);
+				}
+				$("tabs").addEventListener("click", (e) => e.target.closest("[data-tab]") && tab(e.target.closest("[data-tab]").dataset.tab));
+				const later = (fn) => { let h; return () => (clearTimeout(h), (h = setTimeout(() => fn().catch(fail), 300))); };
+				for (const [ids, fn] of [[["c-country", "c-status", "c-area"], changes], [["r-country", "r-state"], reviews], [["t-country"], timeline]]) ids.forEach((id) => $(id).addEventListener("change", () => fn().catch(fail)));
+				$("c-q").addEventListener("input", later(changes));
+				$("r-q").addEventListener("input", later(reviews));
+				tab("changes").then(() => {
+					const id = new URLSearchParams(location.search).get("id");
+					if (/^\d+$/.test(id || "")) openCard(id).catch(fail);
+					reviews().catch(() => {});
+				});
+			})();
+		</script>
+	</body>
+</html>

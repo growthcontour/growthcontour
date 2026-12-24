@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="uk">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<%
+			const n2 = (v) => Number(v || 0).toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+			const dt = (d) => (d ? d.split('-').reverse().join('.') : '');
+			const tpl = (s, vars) => String(s).replace(/\{\{(\w+)\}\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
+			const titles = { pko: L.pko.title, vko: L.vko.title, ko3: L.ko3.title, ko4: L.ko4.title, receipt: L.receipt.title, advance: L.advance.title };
+			const signLine = (label, name) => `<div class="sign"><span class="lbl">${label}</span><span class="line"></span><span class="nm">${name || ''}</span></div>`;
+			const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+		%>
+		<title><%= titles[kind] %><% if (doc.number) { %> № <%= doc.number %><% } %></title>
+		<style>
+			body { font-family: "Times New Roman", Times, serif; font-size: 13px; color: #000; margin: 20px; }
+			h1 { font-size: 17px; text-align: center; margin: 6px 0 2px; text-transform: uppercase; }
+			.sub { text-align: center; margin-bottom: 12px; }
+			.form { text-align: right; font-size: 11px; }
+			.org { margin-bottom: 8px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+			th, td { border: 1px solid #000; padding: 3px 5px; vertical-align: top; }
+			th { font-weight: normal; background: #f2f2f2; }
+			.num { text-align: right; white-space: nowrap; }
+			.c { text-align: center; }
+			.tot td { font-weight: bold; }
+			.row { margin: 5px 0; }
+			.row b { display: inline-block; min-width: 150px; font-weight: normal; }
+			.u { border-bottom: 1px solid #000; display: inline-block; min-width: 300px; padding: 0 4px; }
+			.sign { display: flex; align-items: flex-end; gap: 8px; margin-top: 18px; }
+			.sign .lbl { min-width: 140px; }
+			.sign .line { flex: 0 0 120px; border-bottom: 1px solid #000; }
+			.sign .nm { border-bottom: 1px solid #000; min-width: 140px; }
+			.cut { border-top: 1px dashed #000; margin: 24px 0 8px; }
+			.pair { display: flex; gap: 24px; }
+			.pair > div { flex: 1; }
+			.stamp-void { color: #b00; font-size: 26px; font-weight: bold; text-align: center; border: 3px solid #b00; margin: 8px 0; }
+			.toolbar { margin-bottom: 14px; }
+			.muted { color: #555; font-size: 11px; }
+			@media print { .toolbar { display: none; } body { margin: 10mm; } }
+		</style>
+	</head>
+	<body>
+		<div class="toolbar"><button type="button" id="print"><%= L.print %></button></div>
+		<% if (doc.void) { %><div class="stamp-void"><%= L.void %></div><% } %>
+
+		<% if (kind === 'pko') { %>
+		<div class="pair">
+			<div>
+				<div class="form"><%= L.pko.form %></div>
+				<div class="org"><%= org.name %><br /><span class="muted"><%= L.code %>: <%= org.code %></span></div>
+				<h1><%= L.pko.title %> № <%= doc.number %></h1>
+				<div class="sub"><%= L.date %>: <%= dt(doc.date) %></div>
+				<table><tr><th><%= L.pko.account %></th><th><%= L.sum %>, <%= doc.currency %></th></tr><tr><td><%= doc.account %></td><td class="num"><%= n2(doc.amount) %></td></tr></table>
+				<div class="row"><b><%= L.pko.from %></b> <span class="u"><%= doc.party %></span></div>
+				<div class="row"><b><%= L.pko.basis %></b> <span class="u"><%= doc.basis %></span></div>
+				<div class="row"><b><%= L.in_words %></b> <span class="u"><%= words(doc.amount, doc.currency) %></span></div>
+				<div class="row"><b><%= L.pko.attachment %></b> <span class="u"><%= doc.attachment %></span></div>
+				<%- signLine(L.accountant, esc(org.accountant)) %>
+				<%- signLine(L.pko.received, '') %>
+			</div>
+			<div style="flex: 0 0 34%; border-left: 1px dashed #000; padding-left: 16px">
+				<div class="org"><%= org.name %></div>
+				<h1 style="font-size: 14px"><%= L.pko.stub %> № <%= doc.number %></h1>
+				<div class="sub"><%= dt(doc.date) %></div>
+				<div class="row"><%= L.pko.from %>: <%= doc.party %></div>
+				<div class="row"><%= L.pko.basis %>: <%= doc.basis %></div>
+				<div class="row"><%= L.sum %>: <b><%= n2(doc.amount) %> <%= doc.currency %></b></div>
+				<div class="row"><%= words(doc.amount, doc.currency) %></div>
+				<%- signLine(L.accountant, esc(org.accountant)) %>
+				<%- signLine(L.cashier, esc(org.cashier)) %>
+			</div>
+		</div>
+
+		<% } else if (kind === 'vko') { %>
+		<div class="form"><%= L.vko.form %></div>
+		<div class="org"><%= org.name %><br /><span class="muted"><%= L.code %>: <%= org.code %></span></div>
+		<h1><%= L.vko.title %> № <%= doc.number %></h1>
+		<div class="sub"><%= L.date %>: <%= dt(doc.date) %></div>
+		<table><tr><th><%= L.pko.account %></th><th><%= L.sum %>, <%= doc.currency %></th></tr><tr><td><%= doc.account %></td><td class="num"><%= n2(doc.amount) %></td></tr></table>
+		<div class="row"><b><%= L.vko.to %></b> <span class="u"><%= doc.party %></span></div>
+		<div class="row"><b><%= L.vko.basis %></b> <span class="u"><%= doc.basis %></span></div>
+		<div class="row"><b><%= L.in_words %></b> <span class="u"><%= words(doc.amount, doc.currency) %></span></div>
+		<div class="row"><b><%= L.vko.attachment %></b> <span class="u"><%= doc.attachment %></span></div>
+		<%- signLine(L.director, esc(org.director)) %>
+		<%- signLine(L.accountant, esc(org.accountant)) %>
+		<div class="row" style="margin-top: 18px"><b><%= L.vko.got %></b> <span class="u"><%= words(doc.amount, doc.currency) %></span></div>
+		<div class="row"><b><%= L.vko.doc %></b> <span class="u"><%= doc.document %></span></div>
+		<%- signLine(L.vko.got, '') %>
+		<%- signLine(L.vko.paid, '') %>
+
+		<% } else if (kind === 'ko3' || kind === 'ko4') { const B = kind === 'ko3' ? L.ko3 : L.ko4; %>
+		<div class="form"><%= B.form %></div>
+		<div class="org"><%= org.name %> · <%= L.code %>: <%= org.code %></div>
+		<h1><%= B.title %></h1>
+		<div class="sub"><%= doc.account %> · <%= dt(doc.from) %> — <%= dt(doc.to) %> · <%= doc.currency %></div>
+		<% if (doc.unnumbered) { %><div class="muted" style="color: #b00"><%= tpl(L.ko4.unnumbered, { n: doc.unnumbered }) %></div><% } %>
+		<% if (kind === 'ko3') { %>
+		<table>
+			<thead><tr><th><%= L.ko3.n %></th><th><%= L.date %></th><th><%= L.ko3.in_doc %></th><th><%= L.ko3.out_doc %></th><th><%= L.ko3.party %></th><th class="num"><%= L.ko3.in %></th><th class="num"><%= L.ko3.out %></th><th><%= L.ko3.note %></th></tr></thead>
+			<tbody>
+				<% doc.rows.forEach((r, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= dt(r.date) %></td><td class="c"><%= r.kind === 'pko' ? (r.number || '—') : '' %></td><td class="c"><%= r.kind === 'vko' ? (r.number || '—') : '' %></td><td><%= r.party %></td><td class="num"><%= r.kind === 'pko' ? n2(r.amount) : '' %></td><td class="num"><%= r.kind === 'vko' ? n2(r.amount) : '' %></td><td><%= r.description %></td></tr><% }) %>
+				<tr class="tot"><td colspan="5"></td><td class="num"><%= n2(doc.in) %></td><td class="num"><%= n2(doc.out) %></td><td></td></tr>
+			</tbody>
+		</table>
+		<% } else { %>
+		<table>
+			<thead><tr><th><%= L.ko4.doc %></th><th><%= L.date %></th><th><%= L.ko4.party %></th><th><%= L.ko4.corr %></th><th class="num"><%= L.ko4.in %></th><th class="num"><%= L.ko4.out %></th></tr></thead>
+			<tbody>
+				<tr><td colspan="4"><%= L.ko4.opening %></td><td class="num"><%= n2(doc.opening) %></td><td></td></tr>
+				<% doc.rows.forEach((r) => { %><tr><td><%= r.kind === 'pko' ? L.pko.short : L.vko.short %> <%= r.number || '—' %></td><td><%= dt(r.date) %></td><td><%= r.party %></td><td><%= r.description %></td><td class="num"><%= r.kind === 'pko' ? n2(r.amount) : '' %></td><td class="num"><%= r.kind === 'vko' ? n2(r.amount) : '' %></td></tr><% }) %>
+				<tr class="tot"><td colspan="4"><%= L.ko4.turnover %></td><td class="num"><%= n2(doc.in) %></td><td class="num"><%= n2(doc.out) %></td></tr>
+				<tr class="tot"><td colspan="4"><%= L.ko4.closing %></td><td class="num"><%= n2(doc.closing) %></td><td></td></tr>
+			</tbody>
+		</table>
+		<% } %>
+		<%- signLine(L.cashier, esc(org.cashier)) %>
+		<%- signLine(L.accountant, esc(org.accountant)) %>
+
+		<% } else if (kind === 'receipt') { %>
+		<div class="org"><%= org.name %> · <%= L.code %>: <%= org.code %><% if (org.address) { %><br /><%= org.address %><% } %></div>
+		<h1><%= L.receipt.title %> № <%= doc.number %></h1>
+		<div class="sub"><%= L.date %>: <%= dt(doc.date) %></div>
+		<div class="row"><b><%= L.receipt.supplier %></b> <span class="u"><%= doc.supplier %><% if (doc.supplier_code) { %>, <%= doc.supplier_code %><% } %><% if (doc.supplier_address) { %>, <%= doc.supplier_address %><% } %></span></div>
+		<div class="row"><b><%= L.receipt.supplier_doc %></b> <span class="u"><%= doc.external_number %></span></div>
+		<div class="row"><b><%= L.receipt.warehouse %></b> <span class="u"><%= doc.warehouse %></span></div>
+		<table>
+			<thead><tr><th><%= L.receipt.n %></th><th><%= L.receipt.name %></th><th><%= L.receipt.sku %></th><th><%= L.receipt.batch %></th><th class="num"><%= L.receipt.qty %></th><th class="num"><%= L.receipt.price %>, <%= doc.currency %></th><th class="num"><%= L.sum %>, <%= doc.currency %></th></tr></thead>
+			<tbody>
+				<% doc.lines.forEach((l) => { %><tr><td class="c"><%= l.n %></td><td><%= l.name %></td><td><%= l.sku %></td><td><%= l.batch %></td><td class="num"><%= l.qty %></td><td class="num"><%= n2(l.price) %></td><td class="num"><%= n2(l.sum) %></td></tr><% }) %>
+				<tr class="tot"><td colspan="6"><%= L.receipt.total %></td><td class="num"><%= n2(doc.total) %></td></tr>
+			</tbody>
+		</table>
+		<div class="row"><%= L.receipt.lines_total %>: <%= doc.lines.length %>, <%= L.sum.toLowerCase() %> <%= n2(doc.total) %> <%= doc.currency %></div>
+		<div class="row"><b><%= L.in_words %></b> <span class="u"><%= words(doc.total, doc.currency) %></span></div>
+		<% if (doc.comment) { %><div class="row muted"><%= doc.comment %></div><% } %>
+		<div class="pair"><div><%- signLine(L.receipt.handed, '') %></div><div><%- signLine(L.receipt.accepted, '') %></div></div>
+
+		<% } else if (kind === 'advance') { %>
+		<div class="form"><%= L.advance.form %></div>
+		<div class="org"><%= org.name %> · <%= L.code %>: <%= org.code %></div>
+		<div class="pair">
+			<div></div>
+			<div><%= L.advance.approved %><%- signLine(L.director, esc(org.director)) %></div>
+		</div>
+		<h1><%= L.advance.title %> № <%= doc.number %></h1>
+		<div class="sub"><%= L.date %>: <%= dt(doc.date) %></div>
+		<% if (doc.status !== 'approved') { %><div class="muted" style="color: #b00; text-align: center"><%= L.advance.draft_note %></div><% } %>
+		<div class="row"><b><%= L.advance.employee %></b> <span class="u"><%= doc.employee %></span></div>
+		<div class="row"><b><%= L.advance.position %></b> <span class="u"><%= doc.position %></span></div>
+		<div class="row"><b><%= L.advance.purpose %></b> <span class="u"><%= doc.purpose %></span></div>
+		<table style="width: 60%">
+			<tr><td><%= L.advance.balance_before %></td><td class="num"><%= n2(doc.balance_before) %></td></tr>
+			<tr><td><%= L.advance.received %></td><td class="num"><%= n2(doc.received) %></td></tr>
+			<tr class="tot"><td><%= L.advance.available %></td><td class="num"><%= n2(doc.available) %></td></tr>
+			<tr><td><%= L.advance.spent %></td><td class="num"><%= n2(doc.spent) %></td></tr>
+			<tr><td><%= L.advance.remainder %></td><td class="num"><%= n2(doc.remainder) %></td></tr>
+			<tr><td><%= L.advance.overspent %></td><td class="num"><%= n2(doc.overspent) %></td></tr>
+		</table>
+		<div class="muted"><%= L.currency %>: <%= doc.currency %></div>
+		<table>
+			<thead><tr><th><%= L.advance.n %></th><th><%= L.advance.line_date %></th><th><%= L.advance.line_doc %></th><th><%= L.advance.line_desc %></th><th class="num"><%= L.advance.line_sum %></th></tr></thead>
+			<tbody>
+				<% doc.lines.forEach((l) => { %><tr><td class="c"><%= l.n %></td><td><%= dt(l.date) %></td><td><%= l.document %></td><td><%= l.description %></td><td class="num"><%= n2(l.amount) %></td></tr><% }) %>
+				<tr class="tot"><td colspan="4"><%= L.advance.spent %></td><td class="num"><%= n2(doc.spent) %></td></tr>
+			</tbody>
+		</table>
+		<div class="row"><b><%= L.in_words %></b> <span class="u"><%= words(doc.spent, doc.currency) %></span></div>
+		<%- signLine(L.advance.employee, esc(doc.employee)) %>
+		<%- signLine(L.advance.checked, esc(org.accountant)) %>
+		<% } %>
+
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

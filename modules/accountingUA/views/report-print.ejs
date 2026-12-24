@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="uk">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<%
+			const n2 = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+			const dt = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('.') : '');
+			const fin = x.rows.some((r) => (r.cols || []).length > 1);
+		%>
+		<title><%= name %> · <%= dt(x.period_from) %> — <%= dt(x.period_to) %></title>
+		<style>
+			body { font-family: "Times New Roman", Times, serif; font-size: 13px; color: #000; margin: 20px; }
+			h1 { font-size: 16px; text-align: center; margin: 4px 0; }
+			.sub { text-align: center; margin-bottom: 10px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+			th, td { border: 1px solid #000; padding: 3px 5px; vertical-align: top; }
+			th { font-weight: normal; background: #f2f2f2; }
+			.num { text-align: right; white-space: nowrap; }
+			.b { font-weight: bold; }
+			.h td { background: #f2f2f2; font-weight: bold; }
+			.meta { font-size: 12px; }
+			.sheet { margin-bottom: 14px; }
+			.sheet .name { width: 45%; }
+			.sheet .head { font-size: 11px; text-align: right; }
+			.sheet.wide { font-size: 11px; }
+			.sheet.wide .name { width: 18%; }
+			.sheet.wide .head { font-size: 9px; }
+			.sheet.dense { font-size: 9px; }
+			.sheet.dense th, .sheet.dense td { padding: 2px 3px; }
+			.sheet tr { page-break-inside: avoid; }
+			@page { size: A4; margin: 8mm; }
+			@page wide { size: A4 landscape; margin: 8mm; }
+			.annex { page-break-before: always; margin-top: 18px; }
+			.toolbar { margin-bottom: 12px; }
+			@media print { .toolbar { display: none; } body { margin: 0; } .sheet.wide { page: wide; } }
+		</style>
+	</head>
+	<body>
+		<div class="toolbar"><button type="button" id="print"><%= L.print %></button></div>
+		<div class="meta"><%= org.name_full || org.name %> · <%= L.code %>: <%= org.edrpou || org.rnokpp %><% if (org.vat_ipn) { %> · ІПН <%= org.vat_ipn %><% } %></div>
+		<h1><%= name %></h1>
+		<div class="sub"><%= dt(x.period_from) %> — <%= dt(x.period_to) %> · <%= t('rp.stan_' + x.doc_stan) %> · <%= t('rp.st_' + x.status) %><% if (x.form) { %> · <%= x.form %><% } %><% if (x.reg_number) { %> · <%= t('rp.reg_number') %>: <%= x.reg_number %><% } %></div>
+		<% const sheets = []; x.rows.forEach((r) => { if (r.heads) sheets.push({ head: r, rows: [] }); else if (sheets.length) sheets[sheets.length - 1].rows.push(r); }); %>
+		<% if (sheets.length) { %>
+		<%# Фінзвітність: кожна форма або розділ — окрема таблиця, широкі — на альбомних аркушах; суми — з точністю форми %>
+		<% const n0 = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('uk-UA', { minimumFractionDigits: (String(v).split('.')[1] || '').length, maximumFractionDigits: 2 })); %>
+		<% sheets.forEach((s) => { const k = s.head.heads.length; %>
+		<table class="sheet<%= k > 6 ? ' wide' : '' %><%= k > 13 ? ' dense' : '' %>">
+			<thead><tr class="h"><td class="name"><%= s.head.label %></td><% s.head.heads.forEach((h) => { %><td class="head"><%= h %></td><% }) %></tr></thead>
+			<tbody>
+				<% s.rows.forEach((r) => { if (r.header) { %>
+				<tr class="h"><td colspan="<%= k + 1 %>"><%= r.label %></td></tr>
+				<% } else { %>
+				<tr><td class="<%= r.bold ? 'b' : '' %>"><%= r.label %></td><% s.head.heads.forEach((h, i) => { const c = (r.cols || [])[i]; %><td class="num <%= r.bold ? 'b' : '' %>"><%= c ? n0(c.value) : '' %></td><% }) %></tr>
+				<% } }) %>
+			</tbody>
+		</table>
+		<% }) %>
+		<% } else { %>
+		<table>
+			<thead>
+				<% const span = Math.max(2, ...x.rows.map((r) => (r.cols || []).length)) + 1; %>
+				<tr><th></th><% if (fin) { %><th class="num"><%= t('rp.col_g3') %></th><th class="num"><%= t('rp.col_g4') %></th><% } else { %><th class="num"><%= t('rp.value') %></th><% } %></tr>
+			</thead>
+			<tbody>
+				<% x.rows.forEach((r) => { if (r.header) { %>
+				<tr class="h"><td<% if (!r.heads) { %> colspan="<%= span %>"<% } %>><%= r.label %></td><% (r.heads || []).forEach((h) => { %><td class="num"><%= h %></td><% }) %></tr>
+				<% } else { %>
+				<tr><td class="<%= r.bold ? 'b' : '' %>"><%= r.label %></td><% (r.cols || []).forEach((c) => { %><td class="num <%= r.bold ? 'b' : '' %>"><%= c.value === null || c.value === undefined ? '' : n2(c.value) %></td><% }) %></tr>
+				<% } }) %>
+			</tbody>
+		</table>
+		<% } %>
+		<% const cell = (v, f) => (v === '' || v === null || v === undefined ? '' : f === 'm2' ? n2(v) : f === 'date' ? dt(v) : f === 'chk' ? '+' : v); %>
+		<% (x.annexes || []).forEach((a) => { %>
+		<h1 class="annex"><%= a.title %></h1>
+			<% a.tables.forEach((tb) => { %>
+			<div class="b"><%= tb.title %></div>
+				<% if (tb.cols.length) { %>
+				<table>
+					<thead><tr><% tb.cols.forEach((c) => { %><th><%= c.h %></th><% }) %></tr></thead>
+					<tbody><% tb.rows.forEach((r) => { %><tr><% r.forEach((v, i) => { %><td class="<%= tb.cols[i].f === 'm2' ? 'num' : '' %>"><%= cell(v, tb.cols[i].f) %></td><% }) %></tr><% }) %></tbody>
+				</table>
+				<% } %>
+			<p class="meta"><% tb.totals.filter((s) => s.value !== null && s.value !== '').forEach((s, i) => { %><%= i ? '; ' : '' %><%= s.label %>: <b><%= s.value %></b><% }) %></p>
+			<% }) %>
+		<% }) %>
+		<p class="meta"><%= t('rp.pay') %>: <b><%= n2(x.pay) %></b><% if (x.due) { %> · <%= t('rp.due') %>: <%= dt(x.due) %><% } %><% if (x.computed_at) { %> · <%= t('rp.computed') %>: <%= dt(x.computed_at) %><% } %></p>
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

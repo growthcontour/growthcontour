@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title><%= i18n.__('contracts.claim') %> <%= d.claim.number %></title>
+		<style>
+			body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 24px; }
+			h1 { font-size: 16px; text-align: center; margin: 0 0 4px; }
+			.sub { text-align: center; margin-bottom: 16px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+			th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+			th { background: #f0f0f0; }
+			.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+			.tot td { font-weight: bold; }
+			.parties { display: flex; gap: 24px; margin-top: 28px; }
+			.parties > div { flex: 1; }
+			.sign { margin-top: 36px; border-top: 1px solid #000; padding-top: 2px; font-size: 11px; }
+			.toolbar { margin-bottom: 16px; }
+			.result { margin-top: 12px; font-weight: bold; }
+			img.stamp { max-height: 90px; }
+			@media print { .toolbar { display: none; } body { margin: 10mm; } }
+		</style>
+	</head>
+	<body>
+		<% const L = i18n.__('lang_iso'); const fmt = (v) => { const dp = String(v).includes('.') ? String(v).split('.')[1].length : 0; return Number(v).toLocaleString(L, { minimumFractionDigits: dp, maximumFractionDigits: dp }); }; const dt = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString(L) : ''); %>
+		<% const them = d.claim.party === 'them'; const from = them ? d.seller.name : d.party; const to = them ? d.party : d.seller.name; const c = d.claim.calc || { lines: [], rule: {} }; %>
+		<div class="toolbar"><button type="button" id="print"><%= i18n.__('contracts.print') %></button></div>
+		<h1><%= i18n.__('contracts.p.title', { number: d.claim.number, date: dt(d.claim.date_claim) }) %></h1>
+		<div class="sub"><%= i18n.__('contracts.p.contract', { number: d.contract.number, date: dt(d.contract.date_sign) || '—' }) %></div>
+		<p><b><%= i18n.__('contracts.p.from') %>:</b> <%= from %><br /><b><%= i18n.__('contracts.p.to') %>:</b> <%= to %></p>
+		<p><%= i18n.__('contracts.p.text_' + d.claim.event, { from: dt(d.claim.date_from), to: dt(d.claim.date_to) }) %></p>
+		<table>
+			<thead><tr><th><%= i18n.__('contracts.f.obligation') %></th><th class="num"><%= i18n.__('contracts.f.base') %></th><th><%= i18n.__('contracts.f.due') %></th><th><%= i18n.__('contracts.f.done_date') %></th><th class="num"><%= i18n.__('contracts.f.days') %></th><th class="num"><%= i18n.__('contracts.f.amount') %></th></tr></thead>
+			<tbody>
+				<% c.lines.forEach(function (l) { %>
+				<tr><td><%= l.document %></td><td class="num"><%= fmt(l.base) %></td><td><%= dt(l.due) %></td><td><%= l.paid ? dt(l.paid) : i18n.__('contracts.unpaid') %></td><td class="num"><%= l.days %></td><td class="num"><%= fmt(l.amount) %></td></tr>
+				<% }) %>
+				<tr class="tot"><td colspan="5"><%= i18n.__('contracts.claim_total') %></td><td class="num"><%= fmt(d.claim.amount) %></td></tr>
+			</tbody>
+		</table>
+		<p><%= i18n.__('contracts.p.rule', { rate: c.rule.mode === 'fixed' ? fmt(c.rule.rate) + ' ' + d.claim.currency : fmt(c.rule.rate) + ' %', mode: i18n.__('contracts.mode_short.' + c.rule.mode) }) %><% if (c.lines.some(function (l) { return l.limited; })) { %> <%= i18n.__('contracts.limited') %>.<% } %></p>
+		<p class="result"><%= i18n.__('contracts.p.demand', { amount: fmt(d.claim.amount) + ' ' + d.claim.currency }) %></p>
+		<% if (d.claim.note) { %><p><%= d.claim.note %></p><% } %>
+		<div class="parties">
+			<div>
+				<b><%= from %></b><% if (them) { %><br /><%= d.seller.code || '' %><br /><%= d.seller.address || '' %><% if (d.seller.iban) { %><br />IBAN <%= d.seller.iban %><% } %><% } %>
+				<div class="sign"><%= them ? d.seller.signer || d.seller.director || '' : '' %> &nbsp; <%= i18n.__('settlements.signature') %></div>
+				<% if (them && d.seller.stamp) { %><img class="stamp" src="<%= d.seller.stamp %>" alt="" /><% } %>
+			</div>
+			<div></div>
+		</div>
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

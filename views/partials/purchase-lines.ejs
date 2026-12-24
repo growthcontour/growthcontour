@@ -1,0 +1,112 @@
+<%# Закупівлі: спільні функції сторінок заявок і запитів цін (window.gcPur) — запити, форматування, редактор рядків з пошуком товару %>
+<script>
+	window.gcPur = (() => {
+		"use strict";
+		const T = <%- JSON.stringify(i18n.__('purchasing')).replace(/</g, '\\u003c') %>;
+		const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		const LANG = document.documentElement.lang || undefined;
+		const fmt = (v, cur) => {
+			if (v === null || v === undefined || v === "") return "";
+			const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+			return Number(v).toLocaleString(LANG, { minimumFractionDigits: cur ? dp : 0, maximumFractionDigits: dp }) + (cur ? " " + cur : "");
+		};
+		const dt = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+		const num = (v) => Number(String(v == null ? "" : v).replace(/\s/g, "").replace(",", ".")) || 0;
+		const fill = (s, vars) => String(s).replace(/\[(\w+)\]/g, (m, k) => (k in vars ? vars[k] : m));
+		async function post(url, body) {
+			const r = await fetch("/api/purchasing/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+			const d = await r.json().catch(() => ({}));
+			if (!r.ok || !d.ok) throw new Error(d.message || T.e.server);
+			return d;
+		}
+		const safe = (fn) => async (e) => {
+			try {
+				await fn(e);
+			} catch (err) {
+				gcDialog.alert(err.message);
+			}
+		};
+		const badge = (text, cls) => `<span class="badge rounded-0 text-bg-${cls}">${esc(text)}</span>`;
+		/** Кнопка блокується на час запиту: подвійне натискання не повторює дію */
+		const busy = (btn, fn) => async (e) => {
+			if (btn.disabled) return;
+			btn.disabled = true;
+			try {
+				await fn(e);
+			} catch (err) {
+				gcDialog.alert(err.message);
+			} finally {
+				btn.disabled = false;
+			}
+		};
+		/**
+		 * Редактор рядків. el — tbody; o: { url (пошук товарів), price, suppliers, onChange, search (input), addFree (кнопка), list (контейнер підказок) }
+		 */
+		function lines(body, o) {
+			const grid = gcGrid(body);
+			const el = grid.el;
+			const cell = (k, v, extra) => `<input class="form-control form-control-sm rounded-0" data-k="${k}" value="${esc(v == null ? "" : v)}" ${extra} />`;
+			const sup = (v) => `<select class="form-select form-select-sm rounded-0" data-k="id_supplier" aria-label="${esc(T.f.supplier)}"><option value="">—</option>${o.suppliers.map((s) => `<option value="${s.id}"${s.id === v ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`;
+			const add = (l) => {
+				const line = { id: l.id || null, id_product: l.id_product || null, id_variant: l.id_variant || 0 };
+				const fixed = l.id_product ? "readonly" : "";
+				const tr = grid.add(`<tr><td style="min-width: 240px">${cell("name", l.name, `maxlength="255" ${fixed} aria-label="${esc(T.f.name)}"`)}${l.sku ? `<div class="small text-muted">${esc(l.sku)}</div>` : ""}</td><td style="width: 110px">${cell("qty", l.qty || "1", `inputmode="decimal" aria-label="${esc(T.f.qty)}"`)}</td><td style="width: 90px">${cell("unit", l.unit, `maxlength="32" ${fixed} aria-label="${esc(T.f.unit)}"`)}</td>${o.price ? `<td style="width: 130px">${cell("price", l.price, `inputmode="decimal" aria-label="${esc(T.f.price)}"`)}</td><td class="text-end font-monospace text-nowrap" data-sum></td><td style="min-width: 160px">${sup(l.id_supplier)}</td>` : ""}<td style="min-width: 150px">${cell("note", l.note, `maxlength="500" aria-label="${esc(T.f.note)}"`)}</td><td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-del aria-label="${esc(T.remove)}"><i class="fa-solid fa-xmark"></i></button></td></tr>`);
+				tr.line = line;
+				recalc();
+			};
+			const val = (tr, k) => (tr.querySelector(`[data-k="${k}"]`) || { value: "" }).value;
+			function recalc() {
+				let total = 0;
+				for (const tr of grid.rows) {
+					const s = num(val(tr, "qty")) * num(val(tr, "price"));
+					total += s;
+					if (o.price) tr.querySelector("[data-sum]").textContent = s ? fmt(s.toFixed(2)) : "";
+				}
+				if (o.onChange) o.onChange(total);
+			}
+			el.addEventListener("input", recalc);
+			el.addEventListener("click", (e) => {
+				if (!e.target.closest("[data-del]")) return;
+				gcGrid.remove(e.target);
+				recalc();
+			});
+			let timer;
+			let found = [];
+			o.search.addEventListener("input", () => {
+				clearTimeout(timer);
+				const q = o.search.value.trim();
+				if (q.length < 2) return void (o.list.innerHTML = "");
+				timer = setTimeout(async () => {
+					const r = await post(o.url, { q }).catch(() => ({ rows: [] }));
+					if (o.search.value.trim() !== q) return;
+					found = r.rows;
+					o.list.innerHTML = found.length ? found.map((p, i) => `<button type="button" class="list-group-item list-group-item-action rounded-0 py-1 small" data-i="${i}">${esc(p.name)} <span class="text-muted">${esc(p.sku)}</span></button>`).join("") : `<div class="list-group-item rounded-0 py-1 small text-muted">${esc(T.not_found)}</div>`;
+				}, 300);
+			});
+			o.list.addEventListener("click", (e) => {
+				const b = e.target.closest("[data-i]");
+				if (!b) return;
+				const p = found[Number(b.dataset.i)];
+				o.list.innerHTML = "";
+				o.search.value = "";
+				if (grid.rows.some((tr) => tr.line.id_product === p.id && tr.line.id_variant === p.id_variant)) return gcDialog.alert(T.duplicate);
+				// Ціна постачальника — підказка, лише якщо вона у валюті документа
+				add({ ...p, id: null, id_product: p.id, price: p.price && (!p.currency || !o.currency || p.currency === o.currency()) ? p.price : "" });
+			});
+			o.addFree.addEventListener("click", () => {
+				add({ name: "", qty: "1" });
+				grid.rows.at(-1).querySelector("input").focus();
+			});
+			return {
+				set: (rows) => (grid.clear(), rows.forEach(add), recalc()),
+				get: () => grid.rows.map((tr) => ({ ...tr.line, name: val(tr, "name").trim(), qty: val(tr, "qty").trim(), unit: val(tr, "unit").trim(), price: val(tr, "price").trim() || null, id_supplier: Number(val(tr, "id_supplier")) || null, note: val(tr, "note").trim() })),
+			};
+		}
+		/** Склади організації: власні й спільні */
+		const warehouses = (sel, all, org, v) => {
+			const own = all.filter((w) => !w.id_organization || Number(w.id_organization) === Number(org));
+			sel.innerHTML = '<option value="">—</option>' + own.map((w) => `<option value="${w.id}"${w.id === v ? " selected" : ""}>${esc(w.name)}</option>`).join("");
+		};
+		return { T, esc, fmt, dt, num, fill, post, safe, busy, badge, lines, warehouses };
+	})();
+</script>

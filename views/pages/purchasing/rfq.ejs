@@ -1,0 +1,298 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('purchasing.rfq.one') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span id="page-title"><%= i18n.__('purchasing.rfq.one') %></span>
+						<div><ul class="list-inline mb-0"><li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li><li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/catalog/stock/rfq/"><%= i18n.__('purchasing.rfq.title') %></a></li><li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('purchasing.rfq.one') %></li></ul></div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2"><a href="/catalog/stock/rfq/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('purchasing.back') %>"><i class="fa-solid fa-angle-left"></i></a></div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3"><div class="d-flex flex-wrap align-items-center gap-2" id="toolbar"><% if (docId ? perm.edit : perm.add) { %><button type="button" class="btn btn-primary rounded-0" id="b-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.save') %></button><% } %><% if (docId && perm.edit) { %><button type="button" class="btn btn-primary rounded-0" id="b-send"><i class="fa-solid fa-paper-plane me-1"></i><%= i18n.__('purchasing.rfq.send') %></button><button type="button" class="btn btn-secondary rounded-0" id="b-sent"><i class="fa-solid fa-check me-1"></i><%= i18n.__('purchasing.rfq.mark_sent') %></button><% if (perm.orders) { %><button type="button" class="btn btn-success rounded-0" id="b-award"><i class="fa-solid fa-trophy me-1"></i><%= i18n.__('purchasing.rfq.award') %></button><% } %><button type="button" class="btn btn-danger rounded-0" id="b-cancel"><i class="fa-solid fa-ban me-1"></i><%= i18n.__('purchasing.cancel') %></button><% } %><% if (docId && perm.delete) { %><button type="button" class="btn btn-danger rounded-0" id="b-delete"><i class="fa-solid fa-trash me-1"></i><%= i18n.__('purchasing.remove') %></button><% } %></div></div>
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="border bg-white p-3 mb-3">
+					<div class="d-flex align-items-center gap-2 mb-3"><span id="r-status"></span><span class="small" id="r-orders"></span></div>
+					<div class="row g-2 mb-3">
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-org"><%= i18n.__('purchasing.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="r-org"><% organizations.forEach((x) => { %><option value="<%= x.id %>"<%= x.is_default ? ' selected' : '' %>><%= x.name %></option><% }) %></select></div>
+							<div class="col-sm-6 col-lg-3"><label class="form-label small mb-1" for="r-wh"><%= i18n.__('purchasing.f.warehouse') %></label><select class="form-select form-select-sm rounded-0" id="r-wh"></select></div>
+							<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="r-cur"><%= i18n.__('purchasing.rfq.currency') %></label><select class="form-select form-select-sm rounded-0" id="r-cur"><% currencies.forEach((x) => { %><option value="<%= x %>"><%= x %></option><% }) %></select></div>
+							<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="r-deadline"><%= i18n.__('purchasing.f.deadline') %></label><input class="form-control form-control-sm rounded-0" id="r-deadline" type="date" /></div>
+							<div class="col-sm-6 col-lg-2"><label class="form-label small mb-1" for="r-need"><%= i18n.__('purchasing.f.need_date') %></label><input class="form-control form-control-sm rounded-0" id="r-need" type="date" /></div>
+							<div class="col-lg-5 d-flex align-items-end"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="r-vat" /><label class="form-check-label small" for="r-vat"><%= i18n.__('purchasing.rfq.with_vat') %></label></div></div>
+							<div class="col-lg-7"><label class="form-label small mb-1" for="r-comment"><%= i18n.__('purchasing.rfq.comment') %></label><input class="form-control form-control-sm rounded-0" id="r-comment" maxlength="2000" /></div>
+						</div>
+					<div class="row g-3">
+						<div class="col-xl-8">
+							<div class="d-flex flex-wrap gap-2 mb-2 position-relative" id="line-tools"><div class="position-relative" style="width: 360px; max-width: 100%"><input type="search" class="form-control form-control-sm rounded-0" id="p-search" placeholder="<%= i18n.__('purchasing.search_product') %>" aria-label="<%= i18n.__('purchasing.search_product') %>" autocomplete="off" /><div class="list-group position-absolute w-100 shadow" style="z-index: 20; max-height: 300px; overflow: auto" id="p-list"></div></div><button type="button" class="btn btn-sm btn-primary rounded-0" id="p-free"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('purchasing.add_free') %></button></div>
+							<div class="card border-primary rounded-0">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('purchasing.lines') %></span></div>
+								<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th><%= i18n.__('purchasing.f.name') %></th><th><%= i18n.__('purchasing.f.qty') %></th><th><%= i18n.__('purchasing.f.unit') %></th><th><%= i18n.__('purchasing.f.note') %></th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
+							</div>
+						</div>
+						<div class="col-xl-4">
+							<h6><%= i18n.__('purchasing.rfq.suppliers') %></h6>
+							<div class="d-flex gap-2 mb-2" id="sup-tools"><select class="form-select form-select-sm rounded-0" id="s-add" aria-label="<%= i18n.__('purchasing.f.supplier') %>"></select><button type="button" class="btn btn-sm btn-primary rounded-0 text-nowrap" id="s-add-go"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('purchasing.rfq.invite') %></button></div>
+							<div id="sup"></div>
+						</div>
+					</div>
+				</div>
+				<% if (docId) { %>
+				<div class="border bg-white p-3">
+					<h6><%= i18n.__('purchasing.rfq.compare') %></h6>
+					<div class="form-text mt-0 mb-2"><%= i18n.__('purchasing.rfq.compare_help') %></div>
+					<div id="compare"></div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+		<div class="modal fade" id="m-quote" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+				<form class="modal-content rounded-0" id="q-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-quote-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><div class="row g-2">
+			<div class="col-md-4"><label class="form-label small mb-1" for="q-status"><%= i18n.__('purchasing.f.status') %></label><select class="form-select form-select-sm rounded-0" id="q-status"><option value="quoted"><%= i18n.__('purchasing.rfq.sup.quoted') %></option><option value="declined"><%= i18n.__('purchasing.rfq.sup.declined') %></option><option value="invited"><%= i18n.__('purchasing.rfq.sup.invited') %></option></select></div>
+			<div class="col-md-4"><label class="form-label small mb-1" for="q-doc"><%= i18n.__('purchasing.rfq.document') %></label><input class="form-control form-control-sm rounded-0" id="q-doc" maxlength="128" /></div>
+			<div class="col-md-4"><label class="form-label small mb-1" for="q-valid"><%= i18n.__('purchasing.rfq.valid_until') %></label><input class="form-control form-control-sm rounded-0" id="q-valid" type="date" /></div>
+			<div class="col-md-3"><label class="form-label small mb-1" for="q-cur"><%= i18n.__('purchasing.f.currency') %></label><select class="form-select form-select-sm rounded-0" id="q-cur"><% currencies.forEach((x) => { %><option value="<%= x %>"><%= x %></option><% }) %></select></div>
+			<div class="col-md-3"><label class="form-label small mb-1" for="q-vat"><%= i18n.__('purchasing.rfq.vat_rate') %></label><input class="form-control form-control-sm rounded-0" id="q-vat" inputmode="decimal" /></div>
+			<div class="col-md-6 d-flex align-items-end"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="q-gross" /><label class="form-check-label small" for="q-gross"><%= i18n.__('purchasing.rfq.prices_with_vat') %></label></div></div>
+			<div class="col-md-3"><label class="form-label small mb-1" for="q-delivery"><%= i18n.__('purchasing.rfq.delivery_cost') %></label><input class="form-control form-control-sm rounded-0" id="q-delivery" inputmode="decimal" /></div>
+			<div class="col-md-3"><label class="form-label small mb-1" for="q-days"><%= i18n.__('purchasing.rfq.delivery_days') %></label><input class="form-control form-control-sm rounded-0" id="q-days" type="number" min="0" max="999" /></div>
+			<div class="col-md-3"><label class="form-label small mb-1" for="q-pay"><%= i18n.__('purchasing.rfq.payment_days') %></label><input class="form-control form-control-sm rounded-0" id="q-pay" type="number" min="0" max="999" /></div>
+			<div class="col-md-3"><label class="form-label small mb-1" for="q-prepay"><%= i18n.__('purchasing.rfq.prepay') %></label><input class="form-control form-control-sm rounded-0" id="q-prepay" inputmode="decimal" /></div>
+			<div class="col-12"><label class="form-label small mb-1" for="q-note"><%= i18n.__('purchasing.f.note') %></label><input class="form-control form-control-sm rounded-0" id="q-note" maxlength="1000" /></div>
+		</div>
+		<div class="table-responsive mt-3"><table class="table table-sm align-middle mb-0"><thead><tr><th><%= i18n.__('purchasing.f.name') %></th><th class="text-end"><%= i18n.__('purchasing.f.qty') %></th><th><%= i18n.__('purchasing.f.price') %></th><th><%= i18n.__('purchasing.rfq.available') %></th><th><%= i18n.__('purchasing.f.note') %></th></tr></thead><tbody id="q-rows"></tbody></table></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button> <button type="submit" class="btn btn-primary rounded-0" id="q-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('purchasing.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-send" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ">
+				<form class="modal-content rounded-0" id="send-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-send-title"><%= i18n.__('purchasing.rfq.send') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('purchasing.close') %>"></button></div>
+					<div class="modal-body"><div class="form-text mt-0 mb-2"><%= i18n.__('purchasing.rfq.send_help') %></div><div id="send-rows"></div></div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('purchasing.close') %></button> <button type="submit" class="btn btn-primary rounded-0" id="send-go"><i class="fa-solid fa-paper-plane me-1"></i><%= i18n.__('purchasing.rfq.send') %></button></div>
+				</form>
+			</div>
+		</div>
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/purchase-lines'); %>
+		<script>
+			(() => {
+				"use strict";
+				const { esc, fmt, dt, num, fill, post, safe, busy, badge } = gcPur;
+				const ID = <%= docId %>;
+				const D = <%- JSON.stringify({ organizations, warehouses, suppliers: suppliers.map((s) => ({ id: s.id, name: s.name })), perm }).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const qRowsGrid = gcGrid("q-rows");
+				const Q = <%- JSON.stringify(i18n.__('purchasing.rfq')) %>;
+				const COLOR = { draft: "secondary", sent: "primary", awarded: "success", cancelled: "danger" };
+				const SUP = { invited: "secondary", quoted: "success", declined: "danger" };
+				const modal = (id) => bootstrap.Modal.getOrCreateInstance($(id));
+				let row = null;
+				let chosen = [];
+				const editor = gcPur.lines($("lines"), { url: "rfq/products/", price: false, suppliers: [], search: $("p-search"), list: $("p-list"), addFree: $("p-free") });
+				const open = () => !row || ["draft", "sent"].includes(row.status);
+				const editable = () => open() && (ID ? D.perm.edit : D.perm.add);
+				const show = (id, on) => $(id) && $(id).classList.toggle("d-none", !on);
+
+				/* ─── Учасники ─── */
+				function drawSuppliers() {
+					$("s-add").innerHTML = '<option value="">—</option>' + D.suppliers.filter((s) => !chosen.includes(s.id)).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+					$("sup").innerHTML = chosen.length
+						? chosen.map((id) => {
+								const p = row && row.suppliers.find((s) => s.id_supplier === id);
+								const name = p ? p.name : (D.suppliers.find((s) => s.id === id) || { name: "#" + id }).name;
+								return `<div class="d-flex align-items-center gap-2 border-bottom py-1 small"><span class="flex-grow-1">${esc(name)}${p && p.sent ? ` <i class="fa-regular fa-envelope text-success" title="${esc(Q.sent_mail)}"></i>` : ""}</span>${p ? badge(Q.sup[p.status], SUP[p.status]) : `<span class="text-muted">${esc(Q.not_saved)}</span>`}${p && editable() ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-quote="${p.id}">${esc(Q.quote)}</button>` : ""}${editable() && (!p || p.status !== "quoted") ? ` <button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-out="${id}" aria-label="<%= i18n.__('purchasing.remove') %>"><i class="fa-solid fa-xmark"></i></button>` : ""}</div>`;
+							}).join("")
+						: `<div class="small text-muted">${esc(Q.no_suppliers)}</div>`;
+				}
+				$("s-add-go").addEventListener("click", () => {
+					const v = Number($("s-add").value);
+					if (!v) return;
+					chosen.push(v);
+					drawSuppliers();
+				});
+				document.addEventListener("click", (e) => {
+					const out = e.target.closest("[data-out]");
+					const q = e.target.closest("[data-quote]");
+					if (out) {
+						chosen = chosen.filter((x) => x !== Number(out.dataset.out));
+						drawSuppliers();
+					}
+					if (q) openQuote(row.suppliers.find((s) => s.id === Number(q.dataset.quote)));
+				});
+
+				/* ─── Порівняння ─── */
+				function drawCompare() {
+					const list = row.suppliers.filter((s) => s.status === "quoted");
+					if (!list.length) return void ($("compare").innerHTML = `<div class="small text-muted">${esc(Q.no_quotes)}</div>`);
+					const c = row.compare;
+					const award = open() && D.perm.edit && D.perm.orders;
+					const done = row.status === "awarded";
+					const head = list.map((s) => `<th class="text-end" style="min-width: 170px">${esc(s.name)}${c.best_full === s.id ? ` ${badge(Q.best, "success")}` : ""}<div class="small fw-normal text-muted">${esc(s.currency)}${s.expired ? ` · <span class="text-danger">${esc(Q.expired)}</span>` : ""}</div></th>`).join("");
+					const body = row.items.map((i) => `<tr><td>${esc(i.name)}${i.requisition ? `<div class="small"><a href="/catalog/stock/requisitions/${i.id_requisition}/">${esc(i.requisition)}</a></div>` : ""}</td><td class="text-end text-nowrap">${esc(fmt(i.qty))} ${esc(i.unit)}</td>${list.map((s) => {
+						const q = s.quotes[i.id];
+						const p = (c.items[i.id].prices || {})[s.id];
+						if (!q) return '<td class="text-end text-muted">—</td>';
+						const best = c.items[i.id].best === s.id;
+						const less = q.qty_available !== null && Number(q.qty_available) < Number(i.qty);
+						return `<td class="text-end${best ? " table-success" : ""}"><div class="font-monospace text-nowrap">${p ? esc(fmt(p, row.currency)) : "?"}</div>${p !== q.price || s.currency !== row.currency ? `<div class="small text-muted text-nowrap">${esc(fmt(q.price, s.currency))}</div>` : ""}${less ? `<div class="small text-danger">${esc(fill(Q.only, { n: fmt(q.qty_available) }))}</div>` : ""}${q.note ? `<div class="small text-muted">${esc(q.note)}</div>` : ""}${award ? `<input class="form-control form-control-sm rounded-0 text-end mt-1" data-pick-item="${i.id}" data-pick-sup="${s.id}" inputmode="decimal" placeholder="0" aria-label="${esc(Q.award_qty)}: ${esc(i.name)}, ${esc(s.name)}" />` : ""}${done && q.qty_awarded ? `<div class="small fw-bold text-success">${esc(Q.awarded_qty)}: ${esc(fmt(q.qty_awarded))}</div>` : ""}</td>`;
+					}).join("")}</tr>`).join("");
+					const line = (name, fn, cls) => `<tr class="${cls || ""}"><td colspan="2">${esc(name)}</td>${list.map((s) => `<td class="text-end text-nowrap">${fn(s) || "—"}</td>`).join("")}</tr>`;
+					const sum = (s) => c.suppliers[s.id];
+					$("compare").innerHTML = `${row.no_rate.length ? `<div class="alert alert-warning rounded-0 small py-1 px-2">${esc(fill(Q.no_rate, { list: row.no_rate.join(", ") }))}</div>` : ""}
+						${award ? `<div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm btn-primary rounded-0" data-fill="best">${esc(Q.fill_best)}</button>${list.map((s) => `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-fill="${s.id}">${esc(fill(Q.fill_one, { name: s.name }))}</button>`).join("")}</div>` : ""}
+						<div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-2"><thead><tr><th><%= i18n.__('purchasing.f.name') %></th><th class="text-end"><%= i18n.__('purchasing.f.qty') %></th>${head}</tr></thead><tbody>${body}</tbody><tfoot>
+						${line(Q.goods, (s) => sum(s) && esc(fmt(sum(s).goods, row.currency)))}${line(Q.delivery_cost, (s) => sum(s) && Number(sum(s).delivery) && esc(fmt(sum(s).delivery, row.currency)))}${line("<%= i18n.__('purchasing.f.total') %>", (s) => sum(s) && esc(fmt(sum(s).total, row.currency)), "fw-bold")}
+						${line(Q.covered, (s) => sum(s) && `${sum(s).covered} / ${row.items.length}`)}${line(Q.delivery_days, (s) => (s.delivery_days === null ? "" : String(s.delivery_days)))}${line(Q.payment, (s) => esc([s.prepay_percent ? fill(Q.prepay_short, { n: fmt(s.prepay_percent) }) : "", s.payment_days !== null ? fill(Q.days_short, { n: s.payment_days }) : ""].filter(Boolean).join(", ")))}${line(Q.rating, (s) => (s.rating === null ? "" : String(s.rating)))}${line(Q.valid_until, (s) => esc(dt(s.valid_until)))}${line("<%= i18n.__('purchasing.f.note') %>", (s) => `<span class="text-wrap">${esc(s.note)}</span>`)}</tfoot></table></div>
+						${c.mix && c.mix.suppliers.length > 1 ? `<div class="small">${esc(fill(Q.mix, { sum: fmt(c.mix.total, row.currency), n: c.mix.suppliers.length }))}</div>` : ""}`;
+					gcGrid.all("compare");
+				}
+				if ($("compare"))
+					$("compare").addEventListener("click", (e) => {
+						const b = e.target.closest("[data-fill]");
+						if (!b) return;
+						for (const x of $("compare").querySelectorAll("[data-pick-item]")) {
+							const item = row.items.find((i) => i.id === Number(x.dataset.pickItem));
+							const s = row.suppliers.find((y) => y.id === Number(x.dataset.pickSup));
+							const win = b.dataset.fill === "best" ? row.compare.items[item.id].best === s.id : Number(b.dataset.fill) === s.id;
+							const a = s.quotes[item.id].qty_available;
+							x.value = win ? (a !== null && Number(a) < Number(item.qty) ? a : item.qty) : "";
+						}
+					});
+
+				/* ─── Пропозиція ─── */
+				let QS = null;
+				const QF = { "q-status": "status", "q-doc": "document", "q-valid": "valid_until", "q-cur": "currency", "q-vat": "vat_rate", "q-delivery": "delivery_cost", "q-days": "delivery_days", "q-pay": "payment_days", "q-prepay": "prepay_percent", "q-note": "note" };
+				function openQuote(s) {
+					QS = s;
+					$("m-quote-title").textContent = `${Q.quote}: ${s.name}`;
+					for (const [id, k] of Object.entries(QF)) $(id).value = s[k] === null ? "" : s[k];
+					if (s.status === "invited") $("q-status").value = "quoted";
+					$("q-gross").checked = s.prices_with_vat;
+					qRowsGrid.set(row.items.map((i) => {
+						const q = s.quotes[i.id] || {};
+						return `<tr data-item="${i.id}"><td>${esc(i.name)}</td><td class="text-end text-nowrap">${esc(fmt(i.qty))} ${esc(i.unit)}</td><td style="width: 150px"><input class="form-control form-control-sm rounded-0" data-k="price" value="${esc(q.price || "")}" inputmode="decimal" aria-label="<%= i18n.__('purchasing.f.price') %>" /></td><td style="width: 130px"><input class="form-control form-control-sm rounded-0" data-k="qty_available" value="${esc(q.qty_available || "")}" placeholder="${esc(i.qty)}" inputmode="decimal" aria-label="${esc(Q.available)}" /></td><td><input class="form-control form-control-sm rounded-0" data-k="note" value="${esc(q.note || "")}" maxlength="255" aria-label="<%= i18n.__('purchasing.f.note') %>" /></td></tr>`;
+					}).join(""));
+					modal("m-quote").show();
+				}
+				$("q-form").addEventListener("submit", (e) => {
+					e.preventDefault();
+					busy($("q-save"), async () => {
+						const body = { id: QS.id, prices_with_vat: $("q-gross").checked, quotes: [...qRowsGrid.rows].map((tr) => ({ id_item: Number(tr.dataset.item), ...Object.fromEntries([...tr.querySelectorAll("[data-k]")].map((x) => [x.dataset.k, x.value.trim() || null])) })) };
+						for (const [id, k] of Object.entries(QF)) body[k] = $(id).value;
+						await post("rfq/quote/", body);
+						modal("m-quote").hide();
+						await load();
+					})();
+				});
+
+				/* ─── Картка ─── */
+				async function load() {
+					row = (await post("rfq/get/", { id: ID })).row;
+					$("page-title").textContent = `${Q.one} ${row.number}`;
+					document.title = row.number;
+					$("r-org").value = row.id_organization;
+					gcPur.warehouses($("r-wh"), D.warehouses, row.id_organization, row.id_warehouse);
+					$("r-cur").value = row.currency;
+					$("r-deadline").value = row.deadline || "";
+					$("r-need").value = row.need_date || "";
+					$("r-vat").checked = row.with_vat;
+					$("r-comment").value = row.comment;
+					$("r-status").innerHTML = badge(Q.status[row.status], COLOR[row.status]);
+					$("r-orders").innerHTML = row.orders.map((o) => `<a href="/catalog/stock/purchase-orders/${o.id}/">${esc(o.number)}</a> <span class="text-muted">${esc(o.supplier || "")}</span>`).join(", ");
+					chosen = row.suppliers.map((s) => s.id_supplier);
+					editor.set(row.items);
+					const quoted = row.suppliers.some((s) => s.status === "quoted");
+					const ed = editable();
+					document.querySelectorAll("[id^='r-']:is(input, select)").forEach((x) => (x.disabled = !ed));
+					$("r-org").disabled = true;
+					$("lines").querySelectorAll("input").forEach((x) => (x.disabled = !ed || quoted));
+					$("lines").querySelectorAll("[data-del]").forEach((x) => x.classList.toggle("d-none", !ed || quoted));
+					show("line-tools", ed && !quoted);
+					show("sup-tools", ed);
+					show("b-save", ed);
+					show("b-send", ed && row.suppliers.length > 0);
+					show("b-sent", ed && row.status === "draft" && row.suppliers.length > 0);
+					show("b-award", ed && quoted);
+					show("b-cancel", ed);
+					show("b-delete", ["draft", "cancelled"].includes(row.status));
+					drawSuppliers();
+					drawCompare();
+				}
+				const act = (id, fn) => $(id) && $(id).addEventListener("click", busy($(id), fn));
+				const save = async () => {
+					const r = await post("rfq/save/", { id: ID || null, version: row ? row.version : 0, id_organization: Number($("r-org").value), id_warehouse: Number($("r-wh").value) || null, currency: $("r-cur").value, with_vat: $("r-vat").checked, deadline: $("r-deadline").value, need_date: $("r-need").value, comment: $("r-comment").value, suppliers: chosen, items: editor.get().map(({ price, id_supplier, ...x }) => x) });
+					if (!ID) return void (location.href = `/catalog/stock/rfq/${r.id}/`);
+					await load();
+				};
+				act("b-save", async () => (await save(), ID && gcDialog.success("<%= i18n.__('purchasing.saved') %>")));
+				act("b-send", async () => {
+					await save();
+					$("send-rows").innerHTML = row.suppliers.map((s) => `<div class="d-flex align-items-center gap-2 mb-2"><input class="form-check-input rounded-0 mt-0" type="checkbox" data-to="${s.id}"${s.sent || s.status !== "invited" ? "" : " checked"} aria-label="${esc(s.name)}" /><span class="small" style="width: 45%">${esc(s.name)}</span><input type="email" class="form-control form-control-sm rounded-0" data-mail="${s.id}" value="${esc(s.email)}" aria-label="Email" /></div>`).join("");
+					modal("m-send").show();
+				});
+				$("send-form").addEventListener("submit", (e) => {
+					e.preventDefault();
+					busy($("send-go"), async () => {
+						const to = [...$("send-rows").querySelectorAll("[data-to]:checked")].map((x) => ({ id: Number(x.dataset.to), email: $("send-rows").querySelector(`[data-mail="${x.dataset.to}"]`).value.trim() }));
+						const r = await post("rfq/send/", { id: ID, to });
+						modal("m-send").hide();
+						await load();
+						if (r.failed.length) gcDialog.alert(fill(Q.send_failed, { list: r.failed.join(", ") }));
+						else gcDialog.success(fill(Q.send_ok, { n: r.sent }));
+					})();
+				});
+				act("b-sent", async () => (await post("rfq/status/", { id: ID, status: "sent" }), await load()));
+				act("b-award", async () => {
+					const picks = [...$("compare").querySelectorAll("[data-pick-item]")].filter((x) => num(x.value) > 0).map((x) => ({ id_item: Number(x.dataset.pickItem), id: Number(x.dataset.pickSup), qty: x.value.trim() }));
+					if (!picks.length) throw new Error(Q.pick_first);
+					const sum = new Map();
+					picks.forEach((p) => sum.set(p.id_item, (sum.get(p.id_item) || 0) + num(p.qty)));
+					const part = row.items.filter((i) => (sum.get(i.id) || 0) + 1e-9 < Number(i.qty)).length;
+					if (!(await gcDialog.confirm(part ? fill(Q.q_award_part, { n: part }) : Q.q_award))) return;
+					const r = await post("rfq/award/", { id: ID, version: row.version, id_warehouse: Number($("r-wh").value) || null, picks });
+					await load();
+					gcDialog.success(fill("<%= i18n.__('purchasing.orders_created') %>", { n: r.orders.length }));
+				});
+				act("b-cancel", async () => {
+					if (!(await gcDialog.confirm(Q.q_cancel, { danger: true }))) return;
+					await post("rfq/status/", { id: ID, status: "cancelled" });
+					await load();
+				});
+				act("b-delete", async () => {
+					if (!(await gcDialog.confirm("<%= i18n.__('purchasing.q_delete') %>", { danger: true }))) return;
+					await post("rfq/delete/", { id: ID });
+					location.href = "/catalog/stock/rfq/";
+				});
+				$("r-org").addEventListener("change", () => {
+					gcPur.warehouses($("r-wh"), D.warehouses, $("r-org").value, null);
+					const o = D.organizations.find((x) => x.id === Number($("r-org").value));
+					if (o && !row) $("r-cur").value = o.currency;
+				});
+				if (ID) safe(load)();
+				else {
+					$("r-org").dispatchEvent(new Event("change"));
+					editor.set([]);
+					drawSuppliers();
+				}
+			})();
+		</script>
+	</body>
+</html>

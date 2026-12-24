@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "Control de integridad",
+		"help": "Comprueba que el libro concuerda consigo mismo, con los documentos, el almacén, el dinero y los saldos con terceros. La comprobación no modifica la contabilidad. Todos los libros se comprueban automáticamente cada noche.",
+		"no_ledgers": "No hay libros con plan de cuentas. Cree un libro en la página",
+		"f": {
+			"ledger": "Libro",
+			"from": "Documentos desde",
+			"to": "Documentos hasta",
+			"what": "Hallazgo",
+			"object": "Objeto",
+			"date": "Fecha",
+			"expected": "Debe ser",
+			"actual": "En el libro",
+			"diff": "Diferencia"
+		},
+		"start": "Comprobar",
+		"range_help": "El período limita solo la comparación de documentos con asientos. Las demás comprobaciones abarcan todo el libro. Fechas vacías: mes anterior y actual.",
+		"history": "Comprobaciones anteriores",
+		"empty": "El libro aún no se ha comprobado",
+		"running": "Comprobación en curso: {{step}}. Puede cerrar la página, el resultado se guardará.",
+		"all_ok": "No se encontraron discrepancias",
+		"found": "Comprobaciones con errores: {{errors}}, con avisos: {{warnings}}",
+		"auto": "Automático",
+		"partial": "Documentos comprobados: {{checked}} de {{total}}. Para comprobar el resto, elija un período más corto.",
+		"docs_checked": "Documentos comprobados: {{n}}.",
+		"ops_checked": "Asientos comprobados: {{n}}.",
+		"shown": "Se muestran {{n}} de {{total}}",
+		"server": "No se pudieron cargar los datos",
+		"check": {
+			"chain": "Cadena de asientos",
+			"numbers": "Números de asientos",
+			"structure": "Contenido de los asientos",
+			"balances": "Totales mensuales",
+			"reversals": "Reversiones",
+			"duplicates": "Contabilización doble",
+			"closed": "Períodos cerrados",
+			"dimensions": "Dimensiones de cuentas",
+			"queue": "Colas de procesamiento",
+			"documents": "Documentos y asientos",
+			"money": "Cajas y cuentas bancarias",
+			"settlements": "Saldos con terceros",
+			"stock": "Existencias",
+			"assets": "Inmovilizado material e intangible"
+		},
+		"chelp": {
+			"chain": "Cada asiento contiene el código de control del anterior. Una ruptura significa que los datos se cambiaron en la base al margen del sistema.",
+			"numbers": "Los números de asiento del año se emiten seguidos. Un hueco significa un asiento eliminado o un número cambiado manualmente en la numeración.",
+			"structure": "Los asientos tienen líneas, los importes y fechas coinciden y las cuentas pertenecen al plan del libro.",
+			"balances": "Los totales mensuales de los informes son iguales a la suma de los asientos.",
+			"reversals": "Cada reversión está vinculada a su asiento y es igual con signo contrario.",
+			"duplicates": "Cada documento tiene una sola contabilización vigente en el libro.",
+			"closed": "En los períodos cerrados no hay asientos contabilizados después del cierre.",
+			"dimensions": "Las dimensiones obligatorias están rellenas y sus valores existen en los directorios.",
+			"queue": "Documentos y productos que el sistema no pudo procesar.",
+			"documents": "Los documentos del período están contabilizados exactamente con sus datos actuales.",
+			"money": "Los saldos de cajas y bancos son iguales a las cuentas de dinero del libro. Causa frecuente de diferencia: faltan saldos iniciales o hay un asiento manual.",
+			"settlements": "Los saldos de clientes y proveedores son iguales a las cuentas de terceros del libro.",
+			"stock": "El valor de la mercancía en almacenes es igual a las cuentas de existencias. Las diferencias de redondeo se contabilizan al cerrar el mes.",
+			"assets": "El valor de los activos en las fichas es igual a las cuentas de activos del libro."
+		},
+		"status": {
+			"ok": "Correcto",
+			"warning": "Aviso",
+			"error": "Error",
+			"failed": "No realizado",
+			"skipped": "Omitido"
+		},
+		"reason": {
+			"no_numbers": "Aún no se han emitido números en este período.",
+			"no_accounts": "No hay cuentas que comprobar.",
+			"no_assets": "No hay activos."
+		},
+		"run": {
+			"running": "En curso",
+			"done": "Listo",
+			"failed": "Interrumpido"
+		},
+		"fix": {
+			"balances": "Recalcular totales",
+			"documents": "Volver a contabilizar",
+			"queue": "Repetir el procesamiento"
+		},
+		"fixq": {
+			"balances": "¿Recalcular los totales del libro a partir de los asientos? Los asientos no cambiarán.",
+			"documents": "¿Volver a contabilizar los documentos encontrados? Los asientos antiguos se revertirán y se crearán nuevos con los datos actuales. Los documentos de períodos cerrados se contabilizarán con fecha abierta.",
+			"queue": "¿Repetir el procesamiento de todos los documentos y productos con errores?"
+		},
+		"fixed": {
+			"balances": "Totales recalculados. Ejecute la comprobación de nuevo.",
+			"documents": "Documentos en cola: {{n}}. Se procesarán en unos minutos.",
+			"queue": "En cola: {{n}}. El procesamiento tardará unos minutos."
+		},
+		"kind": {
+			"broken": "La cadena se rompe en el asiento",
+			"number": "Número emitido, falta el asiento",
+			"no_entries": "Asiento sin líneas",
+			"total": "El importe del asiento difiere de la suma de sus líneas",
+			"head": "La fecha o el libro de las líneas difiere del asiento",
+			"account": "La cuenta no está en el plan del libro",
+			"orphan": "Líneas sin asiento contabilizado",
+			"month": "Total de la cuenta en el mes",
+			"month_dims": "Dimensiones o cantidad en el total mensual",
+			"reversal_none": "Asiento marcado como revertido, pero falta la reversión",
+			"reversal_sum": "El importe de la reversión difiere del asiento",
+			"reversal_link": "La reversión no está vinculada al asiento",
+			"duplicate": "Documento contabilizado varias veces",
+			"after_close": "Contabilizado después del cierre del período",
+			"dim_empty": "Dimensión obligatoria vacía",
+			"dim_lost": "El valor de la dimensión no está en el directorio",
+			"queue": "Documento no procesado",
+			"valuation": "Coste no calculado",
+			"doc_missing": "Documento no contabilizado",
+			"doc_changed": "Documento modificado después de contabilizar",
+			"doc_rules": "Reglas modificadas después de contabilizar",
+			"doc_extra": "Contabilización sin documento",
+			"doc_no_rules": "No hay regla de contabilización",
+			"doc_failed": "No se pudo comprobar el documento",
+			"money": "El saldo difiere",
+			"money_none": "Asientos sin caja ni cuenta bancaria",
+			"party_client": "Cliente",
+			"party_supplier": "Proveedor",
+			"party_none": "Asientos sin tercero",
+			"stock_unposted": "Movimiento de almacén sin asiento",
+			"stock_manual": "Asiento sin movimiento de almacén",
+			"stock_different": "El importe del asiento difiere del almacén",
+			"asset": "Valor en la cuenta"
+		},
+		"e": {
+			"ledger": "Libro no encontrado o desactivado",
+			"forbidden": "No tiene acceso a este libro",
+			"chart": "El libro no tiene plan de cuentas",
+			"range": "Revise las fechas: hasta un año, no posterior a hoy",
+			"running": "Ya hay una comprobación de este libro en curso",
+			"fix": "Esta corrección no está disponible",
+			"server": "Error del servidor"
+		},
+		"n_title": "{{org}}: el control de integridad encontró errores nuevos ({{n}})"
+	}
+}

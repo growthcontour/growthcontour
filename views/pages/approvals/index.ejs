@@ -1,0 +1,108 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('approvals.title') %></title>
+		<%- include('../../partials/head'); %>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('approvals.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('header.nav.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('approvals.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-box="mine"><%= i18n.__('approvals.box.mine') %></button>
+						<button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-box="sent"><%= i18n.__('approvals.box.sent') %></button>
+						<% if (perm.all) { %><button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-box="all"><%= i18n.__('approvals.box.all') %></button><% } %>
+					</div>
+					<select class="form-select form-select-sm rounded-0 w-auto" id="f-type" aria-label="<%= i18n.__('approvals.f.doc_type') %>">
+						<option value=""><%= i18n.__('approvals.all_types') %></option>
+						<% types.forEach((t) => { %><option value="<%= t.type %>"><%= t.name %></option><% }) %>
+					</select>
+					<select class="form-select form-select-sm rounded-0 w-auto d-none" id="f-status" aria-label="<%= i18n.__('approvals.f.status') %>">
+						<option value=""><%= i18n.__('approvals.all_statuses') %></option>
+						<% ['pending', 'approved', 'rejected', 'withdrawn', 'stale'].forEach((s) => { %><option value="<%= s %>"><%= i18n.__('approvals.status.' + s) %></option><% }) %>
+					</select>
+					<% if (perm.settings) { %><a class="btn btn-sm btn-secondary rounded-0 ms-auto" href="/settings/approvals/"><i class="fa-solid fa-gear"></i> <%= i18n.__('approvals.routes') %></a><% } %>
+				</div>
+				<div id="list"></div>
+				<div class="d-flex gap-2 mt-3" id="pager"></div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<%- include('../../partials/approval'); %>
+		<script>
+			(() => {
+				const T = <%- JSON.stringify({ empty: i18n.__('approvals.empty'), empty_mine: i18n.__('approvals.empty_mine'), approve: i18n.__('approvals.w.approve'), reject: i18n.__('approvals.w.reject'), prev: i18n.__('approvals.prev'), next: i18n.__('approvals.next'), types: Object.fromEntries(types.map((t) => [t.type, t.name])), kinds: Object.fromEntries(types.flatMap((t) => t.kinds.map((k) => [t.type + ':' + k.kind, k.name]))) }).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const { esc, badge, steps, post, decide } = gcApproval;
+				const LOCALE = document.documentElement.lang || undefined;
+				const money = (v) => Number(v).toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				let box = new URLSearchParams(location.search).get("box") || "mine";
+				if (!document.querySelector(`[data-box="${CSS.escape(box)}"]`)) box = "mine";
+				let page = 1;
+				async function load() {
+					document.querySelectorAll("[data-box]").forEach((b) => b.classList.toggle("active", b.dataset.box === box));
+					$("f-status").classList.toggle("d-none", box === "mine");
+					try {
+						const d = await post("/api/approvals/list/", { box, status: box === "mine" ? "" : $("f-status").value, doc_type: $("f-type").value, page });
+						$("list").innerHTML = d.rows.length
+							? d.rows
+									.map(
+										(a) => `<div class="border bg-white p-3 mb-2"><div class="row g-3"><div class="col-lg-6">
+									<div class="mb-1"><a class="fw-semibold" href="${esc(a.url || "#")}">${esc(a.title)}</a> ${badge(a.status)}</div>
+									<div class="small text-muted">${esc([T.kinds[a.doc_type + ":" + a.doc_kind] || T.types[a.doc_type] || a.doc_type, a.organization, a.author, String(a.date_add).slice(0, 16).replace("T", " ")].filter(Boolean).join(" · "))}</div>
+									${a.amount !== null ? `<div class="fs-5">${esc(money(a.amount))} ${esc(a.currency || "")}</div>` : ""}${a.comment ? `<div class="small">${esc(a.comment)}</div>` : ""}
+									${a.can_decide ? `<div class="d-flex gap-2 mt-2"><button type="button" class="btn btn-sm btn-success rounded-0" data-do="approve" data-id="${a.id}"><i class="fa-solid fa-check"></i> ${esc(T.approve)}</button><button type="button" class="btn btn-sm btn-danger rounded-0" data-do="reject" data-id="${a.id}">${esc(T.reject)}</button></div>` : ""}
+								</div><div class="col-lg-6"><div class="small text-muted mb-1">${esc(a.route)}</div>${steps(a)}</div></div></div>`
+									)
+									.join("")
+							: `<div class="text-muted">${esc(box === "mine" ? T.empty_mine : T.empty)}</div>`;
+						const last = Math.max(1, Math.ceil(d.total / 50));
+						$("pager").innerHTML = last > 1 ? `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>${esc(T.prev)}</button><span class="small align-self-center">${page} / ${last}</span><button type="button" class="btn btn-sm btn-secondary rounded-0" data-page="${page + 1}" ${page >= last ? "disabled" : ""}>${esc(T.next)}</button>` : "";
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				}
+				document.addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-box], [data-page], [data-do]");
+					if (!b) return;
+					if (b.dataset.box) ((box = b.dataset.box), (page = 1), load());
+					else if (b.dataset.page) ((page = Number(b.dataset.page)), load());
+					else {
+						b.disabled = true;
+						try {
+							await decide(Number(b.dataset.id), b.dataset.do);
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+						load();
+					}
+				});
+				["f-type", "f-status"].forEach((id) => $(id).addEventListener("change", () => ((page = 1), load())));
+				load();
+			})();
+		</script>
+	</body>
+</html>

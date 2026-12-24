@@ -1,0 +1,578 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('hr.payroll.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+			.note { font-size: 0.75rem; color: var(--bs-secondary-color); overflow-wrap: anywhere; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('hr.payroll.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('header.nav.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('hr.payroll.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!organizations.length) { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('hr.no_orgs') %></div>
+				<% } else { %>
+				<div class="row g-2 align-items-end mb-3">
+					<div class="col-sm-4 col-lg-3"><label class="form-label small mb-1" for="org"><%= i18n.__('hr.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="org"><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select></div>
+					<div class="col-auto"><label class="form-label small mb-1" for="period"><%= i18n.__('hr.f.period') %></label><input class="form-control form-control-sm rounded-0" id="period" type="month" required /></div>
+					<% if (perm.edit) { %><div class="col-auto"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="set-open"><i class="fas fa-gear"></i> <%= i18n.__('hr.payroll.settings') %></button></div><% } %>
+				</div>
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item"><button class="nav-link rounded-0 active" data-bs-toggle="tab" data-bs-target="#t-calc" type="button"><%= i18n.__('hr.payroll.tab_calc') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-items" type="button"><%= i18n.__('hr.payroll.tab_items') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-pay" type="button"><%= i18n.__('hr.payroll.tab_payouts') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-year" type="button"><%= i18n.__('hr.payroll.tab_year') %></button></li>
+				</ul>
+				<div class="tab-content border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="t-calc">
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+							<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 " id="p-build"><i class="fas fa-calculator"></i> <%= i18n.__('hr.payroll.build') %></button><% } %>
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-success rounded-0 d-none" id="p-post"><%= i18n.__('hr.payroll.post') %></button><% } %>
+							<% if (perm.delete) { %><button type="button" class="btn btn-sm btn-danger rounded-0 d-none" id="p-unpost"><%= i18n.__('hr.payroll.unpost') %></button><% } %>
+							<a class="btn btn-sm btn-secondary rounded-0 d-none" target="_blank" rel="noopener" id="p-reg"><i class="fas fa-print"></i> <%= i18n.__('hr.pr.register') %></a>
+							<a class="btn btn-sm btn-secondary rounded-0 d-none" target="_blank" rel="noopener" id="p-slips"><i class="fas fa-print"></i> <%= i18n.__('hr.pr.slips') %></a>
+							<span class="small text-muted" id="p-state"></span>
+						</div>
+						<div id="p-warn"></div>
+						<div class="row g-3">
+							<div class="col-xl-8"><div class="card border-primary rounded-0">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.payroll.tab_calc') %></span></div>
+								<div id="p-rows"></div>
+							</div></div>
+							<div class="col-xl-4"><div class="bg-white border p-2" id="p-totals"></div></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="t-items">
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-2"><% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 " id="i-add"><i class="fas fa-plus"></i> <%= i18n.__('hr.payroll.add_item') %></button><% } %></div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.payroll.tab_items') %></span></div>
+							<div id="i-rows"></div>
+						</div>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('hr.payroll.people_help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.payroll.people') %></span></div>
+							<div id="i-people"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="t-pay">
+						<div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+							<% if (perm.add) { %><div><label class="form-label small mb-1" for="o-kind"><%= i18n.__('hr.pf.kind') %></label><select class="form-select form-select-sm rounded-0" id="o-kind"><% payout_kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('hr.po.' + k) %></option><% }) %></select></div><div><label class="form-label small mb-1" for="o-date"><%= i18n.__('hr.f.date') %></label><input class="form-control form-control-sm rounded-0" id="o-date" type="date"/></div><button type="button" class="btn btn-sm btn-primary rounded-0 " id="o-add"><i class="fas fa-plus"></i> <%= i18n.__('hr.payroll.add_payout') %></button><% } %>
+							<span class="small text-muted" id="o-info"></span>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.payroll.tab_payouts') %></span></div>
+							<div id="o-rows"></div>
+						</div>
+					</div>
+					<div class="tab-pane fade" id="t-year">
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('hr.payroll.tab_year') %></span></div>
+							<div id="y-rows"></div>
+						</div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<div class="modal fade" id="m-man" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title" id="m-man-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div id="man-body"></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button></div>
+				</div>
+			</div>
+		</div>
+		<div class="modal fade" id="m-item" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered  modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="item-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-item-title"><%= i18n.__('hr.payroll.item') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+<div class="col-12"><label class="form-label small mb-1" for="i-job"><%= i18n.__('hr.f.employee') %></label><select class="form-select form-select-sm rounded-0" id="i-job"></select></div>
+<div class="col-12"><label class="form-label small mb-1" for="i-type"><%= i18n.__('hr.f.type') %></label><select class="form-select form-select-sm rounded-0" id="i-type"><optgroup label="<%= i18n.__('hr.pf.accruals') %>"><% accrual_types.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('hr.pt.' + k) %></option><% }) %></optgroup><optgroup label="<%= i18n.__('hr.pf.deductions') %>"><% deduction_types.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('hr.pt.' + k) %></option><% }) %></optgroup></select></div>
+<div class="col-6"><label class="form-label small mb-1" for="i-mode"><%= i18n.__('hr.pf.mode') %></label><select class="form-select form-select-sm rounded-0" id="i-mode"><option value="fixed"><%= i18n.__('hr.pf.fixed') %></option><option value="percent"><%= i18n.__('hr.pf.percent') %></option></select></div>
+<div class="col-6"><label class="form-label small mb-1" for="i-amount"><%= i18n.__('hr.pf.amount') %></label><input class="form-control form-control-sm rounded-0" id="i-amount" inputmode="decimal" required/></div>
+<div class="col-12"><label class="form-label small mb-1" for="i-once"><%= i18n.__('hr.pf.when') %></label><select class="form-select form-select-sm rounded-0" id="i-once"><option value="1"><%= i18n.__('hr.pf.once') %></option><option value=""><%= i18n.__('hr.pf.monthly') %></option></select></div>
+<div class="col-6"><label class="form-label small mb-1" for="i-from"><%= i18n.__('hr.f.date_from') %></label><input class="form-control form-control-sm rounded-0" id="i-from" type="month" required/></div>
+<div class="col-6"><label class="form-label small mb-1" for="i-to"><%= i18n.__('hr.f.date_to') %></label><input class="form-control form-control-sm rounded-0" id="i-to" type="month"/></div>
+<div class="col-12"><label class="form-label small mb-1" for="i-payee"><%= i18n.__('hr.pf.payee') %></label><input class="form-control form-control-sm rounded-0" id="i-payee" maxlength="255"/></div>
+<div class="col-12"><label class="form-label small mb-1" for="i-note"><%= i18n.__('hr.f.note') %></label><input class="form-control form-control-sm rounded-0" id="i-note" maxlength="500"/></div>
+						</div>
+						<div class="form-text"><%= i18n.__('hr.payroll.item_help') %></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-facts" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title" id="m-facts-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<h6><%= i18n.__('hr.payroll.facts') %></h6>
+						<div id="f-rows" class="mb-2"></div>
+						<% if (perm.edit) { %><form class="row g-2 align-items-end mb-3" id="fact-form" autocomplete="off">
+<div class="col-md-6"><label class="form-label small mb-1" for="f-code"><%= i18n.__('hr.f.type') %></label><select class="form-select form-select-sm rounded-0" id="f-code"></select></div>
+<div class="col-md-2"><label class="form-label small mb-1" for="f-value"><%= i18n.__('hr.pf.count') %></label><input class="form-control form-control-sm rounded-0" id="f-value" inputmode="numeric"/></div>
+<div class="col-md-2"><label class="form-label small mb-1" for="f-from"><%= i18n.__('hr.f.date_from') %></label><input class="form-control form-control-sm rounded-0" id="f-from" type="date" required/></div>
+<div class="col-md-2"><label class="form-label small mb-1" for="f-to"><%= i18n.__('hr.f.date_to') %></label><input class="form-control form-control-sm rounded-0" id="f-to" type="date"/></div>
+<div class="col-md-6"><label class="form-label small mb-1" for="f-doc"><%= i18n.__('hr.f.doc_number') %></label><input class="form-control form-control-sm rounded-0" id="f-doc" maxlength="255"/></div>
+<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('hr.add') %></button></div>
+						</form><% } %>
+						<h6><%= i18n.__('hr.payroll.history') %></h6>
+						<div class="form-text mt-0 mb-1"><%= i18n.__('hr.payroll.history_help') %></div>
+						<textarea class="form-control form-control-sm rounded-0 font-monospace" id="h-text" rows="6" aria-label="<%= i18n.__('hr.payroll.history') %>"<% if (!perm.edit) { %> readonly<% } %>></textarea>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button><% if (perm.edit) { %><button type="button" class="btn btn-primary rounded-0" id="h-save"><%= i18n.__('hr.payroll.history_save') %></button><% } %></div>
+				</div>
+			</div>
+		</div>
+		<div class="modal fade" id="m-pay" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="pay-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-pay-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-2 mb-2">
+<div class="col-6 col-md-3"><label class="form-label small mb-1" for="y-date"><%= i18n.__('hr.f.date') %></label><input class="form-control form-control-sm rounded-0" id="y-date" type="date" required/></div>
+<div class="col-md-5"><label class="form-label small mb-1" for="y-account"><%= i18n.__('hr.pf.account') %></label><select class="form-select form-select-sm rounded-0" id="y-account"></select></div>
+						</div>
+						<div class="table-responsive bg-white border"><table class="table table-sm align-middle mb-0"><thead><tr><th><%= i18n.__('hr.f.tab_number') %></th><th><%= i18n.__('hr.f.name') %></th><th class="num"><%= i18n.__('hr.pf.amount') %></th><th><%= i18n.__('hr.pf.deposited') %></th></tr></thead><tbody id="y-lines"></tbody></table></div>
+					</div>
+					<div class="modal-footer"><div class="d-flex flex-wrap gap-2 me-auto" id="y-actions"></div><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button><button type="submit" class="btn btn-primary rounded-0" id="y-save"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<div class="modal fade" id="m-set" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered  modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="set-form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-set-title"><%= i18n.__('hr.payroll.settings') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('hr.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="mb-3"><label class="form-label small mb-1" for="s-cost"><%= i18n.__('hr.pf.cost_default') %></label><select class="form-select form-select-sm rounded-0" id="s-cost"><% costs.forEach((c) => { %><option value="<%= c %>"><%= i18n.__('hr.cost.' + c) %></option><% }) %></select></div>
+						<h6><%= i18n.__('hr.pf.cost_departments') %></h6>
+						<% departments.forEach((d) => { %><div class="row g-2 mb-1 align-items-center"><label class="col-6 small" for="s-d<%= d.id %>"><%= d.path %></label><div class="col-6"><select class="form-select form-select-sm rounded-0" id="s-d<%= d.id %>" data-dep="<%= d.id %>"><option value="">—</option><% costs.forEach((c) => { %><option value="<%= c %>"><%= i18n.__('hr.cost.' + c) %></option><% }) %></select></div></div><% }) %>
+						<div class="form-check mt-3"><input class="form-check-input rounded-0" type="checkbox" id="s-reserve" /><label class="form-check-label small" for="s-reserve"><%= i18n.__('hr.pf.reserve') %></label></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('hr.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('hr.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(() => {
+				"use strict";
+				const $ = (id) => document.getElementById(id);
+				if (!$("org")) return;
+				const yLinesGrid = gcGrid("y-lines");
+				const pRowsTable = new Tabulator("#p-rows", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.tab_number') %>", field: "tab_number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.pf.accrued') %>", field: "accrued", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.deducted') %>", field: "deducted", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.net') %>", field: "net", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "fw-semibold", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.charged') %>", field: "charged", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const iRowsTable = new Tabulator("#i-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.f.type') %>", field: "type", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.pf.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.when') %>", field: "when", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.pf.payee') %>", field: "payee", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.note') %>", field: "note", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const iPeopleTable = new Tabulator("#i-people", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.tab_number') %>", field: "tab_number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const oRowsTable = new Tabulator("#o-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.pf.kind') %>", field: "kind", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('hr.pf.people') %>", field: "people", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.deposited') %>", field: "deposited", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const yRowsTable = new Tabulator("#y-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('hr.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('hr.f.period') %>", field: "period", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('hr.pf.accrued') %>", field: "accrued", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.deducted') %>", field: "deducted", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.net') %>", field: "net", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.pf.charged') %>", field: "charged", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('hr.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const PERM = <%- JSON.stringify(perm) %>;
+				const ORGS = <%- JSON.stringify(organizations).replace(/</g, '\\u003c') %>;
+				const LANG = document.documentElement.lang || undefined;
+				const nf = new Intl.NumberFormat(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const num = (v) => (v === null || v === undefined || v === "" ? "" : nf.format(Number(v)));
+				const dt = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (text, vars) => String(text).replace(/\{\{(\w+)\}\}/g, (_, n) => (vars && vars[n] !== undefined ? vars[n] : ""));
+				const org = () => ORGS.find((o) => o.id === Number($("org").value));
+				const local = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+				const NOW = local(new Date());
+				async function send(url, opts) {
+					const r = await fetch("/api/finance/payroll/" + url, { method: "POST", credentials: "same-origin", ...opts });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('hr.e.server') %>");
+					return d;
+				}
+				const post = (url, body) => send(url, { headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+				const fail = (e) => gcDialog.alert(e.message);
+				const safe = (fn) => async (e) => {
+					try {
+						await fn(e);
+					} catch (err) {
+						fail(err);
+					}
+				};
+				const modal = (id) => bootstrap.Modal.getOrCreateInstance($(id));
+				const on = (id, ev, fn) => $(id) && $(id).addEventListener(ev, safe(fn));
+				const submit = (id, fn) => on(id, "submit", (e) => (e.preventDefault(), fn(e)));
+				const btn = (attr, text, cls) => `<button type="button" class="btn btn-sm btn-${cls || "primary"} rounded-0 py-0 px-1" ${attr}>${esc(text)}</button>`;
+				const badge = (s) => `<span class="badge rounded-0 ${s === "draft" ? "bg-secondary" : "bg-success"}">${esc({ draft: "<%= i18n.__('hr.payroll.s_draft') %>", posted: "<%= i18n.__('hr.payroll.s_posted') %>", paid: "<%= i18n.__('hr.payroll.s_paid') %>" }[s])}</span>`;
+				const print = (q) => `/finance/payroll/print/?${new URLSearchParams(q)}`;
+				const link = (q, text) => `<a class="btn btn-sm btn-secondary rounded-0 py-0 px-1 text-nowrap" target="_blank" rel="noopener" href="${esc(print(q))}">${esc(text)}</a>`;
+				const show = (id, v) => $(id) && $(id).classList.toggle("d-none", !v);
+				const ctx = () => ({ id_organization: org().id, period: $("period").value });
+				$("period").value = NOW.slice(0, 7);
+				if ($("o-date")) $("o-date").value = NOW;
+				try {
+					const saved = Number(localStorage.getItem("hr_org"));
+					if (ORGS.some((o) => o.id === saved)) $("org").value = saved;
+				} catch (e) {}
+
+				/* ═══ Розрахунок ═══ */
+				let CUR = null;
+				const SIDES = ["accrual", "deduction", "charge", "reserve"];
+				const SIDE = { accrual: "<%= i18n.__('hr.pf.accruals') %>", deduction: "<%= i18n.__('hr.pf.deductions') %>", charge: "<%= i18n.__('hr.pf.charges') %>", reserve: "<%= i18n.__('hr.pf.reserve_side') %>" };
+				function drawCalc(d) {
+					CUR = d.item;
+					const x = CUR || { people: [], warnings: [], totals: [], status: "" };
+					$("p-state").innerHTML = CUR ? badge(x.status) : "<%= i18n.__('hr.payroll.none') %>";
+					show("p-build", x.status !== "posted");
+					show("p-post", x.status === "draft");
+					show("p-unpost", x.status === "posted");
+					show("p-reg", CUR);
+					show("p-slips", CUR);
+					if (CUR) ($("p-reg").href = print({ doc: "register", id: x.id })), ($("p-slips").href = print({ doc: "slip", id: x.id }));
+					const groups = new Map();
+					for (const w of x.status === "posted" ? [] : x.warnings) {
+						const text = fill(<%- JSON.stringify(i18n.__('hr.pw')) %>[w.code], w);
+						groups.set(text, [...(groups.get(text) || []), w.name].filter(Boolean));
+					}
+					$("p-warn").innerHTML = groups.size ? `<div class="alert alert-warning rounded-0 py-2 small">${[...groups].map(([k, n]) => `<div>${esc(k)}${n.length ? `: ${esc([...new Set(n)].join(", "))}` : ""}</div>`).join("")}</div>` : "";
+					pRowsTable.setData(
+						x.people.length ? [
+							...x.people.map((p) => ({
+								tab_number: esc(p.number),
+								name: `<a href="#" data-man="${p.id_employment}">${esc(p.name)}</a>`,
+								accrued: num(p.accrued),
+								deducted: num(p.deducted),
+								net: num(p.net),
+								charged: num(p.charged),
+								actions: link({ doc: "slip", id: x.id, id_employment: p.id_employment }, "<%= i18n.__('hr.pr.slip') %>"),
+							})),
+							{ _attr: { class: "fw-semibold" }, name: "<%= i18n.__('hr.total') %>", accrued: num(x.accrued), deducted: num(x.deducted), net: num(x.net), charged: num(x.charged) },
+						] : []
+					);
+					$("p-totals").innerHTML = CUR
+						? SIDES.map((s) => {
+								const rows = x.totals.filter((r) => r.side === s);
+								return rows.length ? `<h6 class="mb-1 mt-2">${esc(SIDE[s])}</h6><table class="table table-sm mb-0"><tbody>${rows.map((r) => `<tr><td>${esc(<%- JSON.stringify(i18n.__('hr.pt')) %>[r.type])}</td><td class="num">${num(r.amount)}</td></tr>`).join("")}</tbody></table>` : "";
+							}).join("") + `<div class="small text-muted mt-2"><%= i18n.__('hr.pf.reserve_total') %>: ${num(x.reserve_total)}<br><%= i18n.__('hr.pf.fund') %>: ${num(x.fund)}</div>`
+						: `<div class="small text-muted"><%= i18n.__('hr.payroll.help') %></div>`;
+					gcGrid.all("p-totals");
+				}
+				const loadCalc = async () => drawCalc(await post("", ctx()));
+				function drawPerson(p) {
+					$("m-man-title").textContent = [p.name, CUR.period].join(" · ");
+					$("man-body").innerHTML = SIDES.map((s) => {
+						const rows = p.lines.filter((l) => l.side === s);
+						return rows.length
+							? `<h6>${esc(SIDE[s])}</h6><div class="table-responsive mb-3"><table class="table table-sm align-middle mb-0"><thead><tr><th><%= i18n.__('hr.f.type') %></th><th><%= i18n.__('hr.f.period') %></th><th class="num"><%= i18n.__('hr.f.days') %></th><th class="num"><%= i18n.__('hr.f.hours') %></th><th><%= i18n.__('hr.pf.formula') %></th><th class="num"><%= i18n.__('hr.pf.amount') %></th></tr></thead><tbody>${rows.map((l) => `<tr><td>${esc(<%- JSON.stringify(i18n.__('hr.pt')) %>[l.type])}</td><td>${esc(l.period)}</td><td class="num">${esc(l.days || "")}</td><td class="num">${esc(l.hours || "")}</td><td class="note">${esc(l.note)}</td><td class="num">${num(l.amount)}</td></tr>`).join("")}</tbody></table></div>`
+							: "";
+					}).join("");
+					gcGrid.all("man-body");
+					modal("m-man").show();
+				}
+				on("p-build", "click", async () => {
+					drawCalc(await post("build/", ctx()));
+					notyf.success("<%= i18n.__('hr.payroll.built') %>");
+				});
+				on("p-post", "click", async () => {
+					if (!(await gcDialog.confirm("<%= i18n.__('hr.payroll.post_q') %>"))) return;
+					try {
+						drawCalc(await post("post/", { id: CUR.id }));
+					} catch (e) {
+						await loadCalc();
+						throw e;
+					}
+					notyf.success("<%= i18n.__('hr.saved') %>");
+				});
+				on("p-unpost", "click", async () => {
+					if (await gcDialog.confirm("<%= i18n.__('hr.payroll.unpost_q') %>")) drawCalc(await post("unpost/", { id: CUR.id }));
+				});
+
+				/* ═══ Нарахування й утримання, дані працівників ═══ */
+				let ITEMS = { rows: [], people: [] };
+				let ITEM = null;
+				let JOB = null;
+				async function loadItems() {
+					ITEMS = await post("items/", ctx());
+					const cur = org().currency;
+					iRowsTable.setData(
+						ITEMS.rows.map((r) => ({
+							name: esc(r.name),
+							type: esc(<%- JSON.stringify(i18n.__('hr.pt')) %>[r.type]),
+							amount: `${num(r.amount)} ${r.mode === "percent" ? "%" : esc(cur)}`,
+							when: r.once ? esc(r.date_from) : `<%= i18n.__('hr.pf.monthly') %>: ${esc(r.date_from)} – ${esc(r.date_to || "…")}`,
+							payee: esc(r.payee),
+							note: esc(r.note),
+							actions: `${PERM.edit ? btn(`data-item="${r.id}"`, "<%= i18n.__('hr.open') %>") : ""} ${PERM.delete ? btn(`data-item-del="${r.id}"`, "<%= i18n.__('hr.delete') %>", "danger") : ""}`,
+						}))
+					);
+					iPeopleTable.setData(
+						ITEMS.people.map((p) => ({
+							tab_number: esc(p.number),
+							name: esc(p.name),
+							actions: `${btn(`data-facts="${p.id}"`, "<%= i18n.__('hr.payroll.facts_open') %>")} ${link({ doc: "card", id_employment: p.id, year: $("period").value.slice(0, 4) }, "<%= i18n.__('hr.pr.card') %>")}`,
+						}))
+					);
+				}
+				function openItem(x) {
+					ITEM = x;
+					const v = x || { id_employment: "", type: "bonus", mode: "fixed", amount: "", once: true, date_from: $("period").value, date_to: "", payee: "", note: "" };
+					$("i-job").innerHTML = ITEMS.people.map((p) => `<option value="${p.id}">${esc(p.name)} (${esc(p.number)})</option>`).join("");
+					if (v.id_employment) $("i-job").value = v.id_employment;
+					for (const k of ["type", "mode", "amount", "payee", "note"]) $(`i-${k}`).value = v[k];
+					$("i-once").value = v.once ? "1" : "";
+					$("i-from").value = v.date_from;
+					$("i-to").value = v.once ? "" : v.date_to;
+					$("i-to").disabled = v.once;
+					modal("m-item").show();
+				}
+				on("i-add", "click", () => openItem(null));
+				on("i-once", "change", () => ($("i-to").disabled = !!$("i-once").value));
+				submit("item-form", async () => {
+					await post("items/save/", { ...(ITEM ? { id: ITEM.id } : {}), id_employment: Number($("i-job").value), type: $("i-type").value, mode: $("i-mode").value, amount: $("i-amount").value, once: !!$("i-once").value, date_from: $("i-from").value, date_to: $("i-once").value ? "" : $("i-to").value, payee: $("i-payee").value, note: $("i-note").value });
+					modal("m-item").hide();
+					notyf.success("<%= i18n.__('hr.saved') %>");
+					await loadItems();
+				});
+				const factOf = (code) => org().facts.find((f) => f.code === code) || { name: code };
+				function drawFacts(d) {
+					$("f-rows").innerHTML = d.facts.length ? d.facts.map((f) => `<div class="d-flex gap-2 align-items-center border-bottom py-1 small"><div class="flex-grow-1">${esc(factOf(f.code).name)}${f.value ? ` (${esc(f.value)})` : ""}<div class="text-muted">${dt(f.date_from)} – ${dt(f.date_to) || "…"}${f.document ? ` · ${esc(f.document)}` : ""}</div></div>${PERM.delete ? btn(`data-fact-del="${f.id}"`, "<%= i18n.__('hr.delete') %>", "danger") : ""}</div>`).join("") : `<div class="small text-muted"><%= i18n.__('hr.empty') %></div>`;
+					$("h-text").value = d.history.map((h) => [h.period, h.amount, h.sick, h.days_excluded].join("; ")).join("\n");
+				}
+				const syncFact = () => $("f-code") && ($("f-value").disabled = factOf($("f-code").value).value !== "number");
+				on("f-code", "change", syncFact);
+				submit("fact-form", async () => {
+					drawFacts(await post("facts/save/", { id_employment: JOB, code: $("f-code").value, value: $("f-value").disabled ? "" : $("f-value").value, date_from: $("f-from").value, date_to: $("f-to").value, document: $("f-doc").value }));
+					$("fact-form").reset();
+					syncFact();
+				});
+				on("h-save", "click", async () => {
+					drawFacts(await post("history/", { id_employment: JOB, text: $("h-text").value }));
+					notyf.success("<%= i18n.__('hr.saved') %>");
+				});
+
+				/* ═══ Виплати ═══ */
+				let ACC = [];
+				let PAY = null;
+				async function loadPayouts() {
+					const d = await post("payouts/", ctx());
+					ACC = d.accounts;
+					$("o-info").textContent = `${"<%= i18n.__('hr.pf.due') %>"}: ${num(d.due)} · ${"<%= i18n.__('hr.pf.deposit_left') %>"}: ${num(d.deposit)}`;
+					oRowsTable.setData(
+						d.rows.map((r) => ({
+							date: dt(r.date),
+							kind: `<a href="#" data-pay="${r.id}">${esc(<%- JSON.stringify(i18n.__('hr.po')) %>[r.kind])}</a>`,
+							people: r.n,
+							amount: num(r.amount),
+							deposited: num(r.deposited),
+							status: badge(r.status),
+							actions: link({ doc: "payout", id: r.id }, "<%= i18n.__('hr.print') %>"),
+						}))
+					);
+				}
+				function openPayout(x) {
+					PAY = x;
+					const draft = x.status === "draft" && PERM.edit;
+					$("m-pay-title").textContent = `${(<%- JSON.stringify(i18n.__('hr.po')) %>)[x.kind]} · ${x.period} · ${num(x.amount)}`;
+					$("y-date").value = x.date;
+					$("y-account").innerHTML = '<option value="">—</option>' + ACC.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+					$("y-account").value = x.id_account || (x.status === "draft" && ACC[0] ? ACC[0].id : "");
+					$("y-date").disabled = $("y-account").disabled = !draft;
+					yLinesGrid.set(x.rows.map((r) => `<tr data-line="${r.id}"><td>${esc(r.number)}</td><td>${esc(r.name)}${r.iban ? "" : `<div class="note"><%= i18n.__('hr.payroll.no_iban') %></div>`}</td><td class="num">${draft ? `<input class="form-control form-control-sm rounded-0 text-end" inputmode="decimal" value="${esc(r.amount)}" aria-label="<%= i18n.__('hr.pf.amount') %>">` : num(r.amount)}</td><td><input type="checkbox" class="form-check-input rounded-0"${r.deposited ? " checked" : ""}${draft && x.kind === "final" ? "" : " disabled"} aria-label="<%= i18n.__('hr.pf.deposited') %>"></td></tr>`).join(""));
+					$("y-actions").innerHTML = [draft ? btn("data-act=pay", "<%= i18n.__('hr.payroll.pay') %>", "success") : "", x.rows.length ? btn("data-act=file", "<%= i18n.__('hr.payroll.bank_file') %>", "secondary") : "", x.status === "paid" && PERM.delete ? btn("data-act=cancel", "<%= i18n.__('hr.payroll.pay_cancel') %>", "danger") : "", x.status === "draft" && PERM.delete ? btn("data-act=delete", "<%= i18n.__('hr.delete') %>", "danger") : ""].join("");
+					show("y-save", draft);
+					modal("m-pay").show();
+				}
+				const savePayout = () => post("payouts/save/", { id: PAY.id, date: $("y-date").value, id_account: Number($("y-account").value) || null, rows: [...$("y-lines").querySelectorAll("[data-line]")].map((r) => ({ id: Number(r.dataset.line), amount: r.querySelector("input[inputmode]").value, deposited: r.querySelector("[type=checkbox]").checked })) });
+				on("o-add", "click", async () => {
+					const d = await post("payouts/create/", { ...ctx(), kind: $("o-kind").value, date: $("o-date").value });
+					await loadPayouts();
+					openPayout(d.item);
+				});
+				submit("pay-form", async () => {
+					openPayout((await savePayout()).item);
+					notyf.success("<%= i18n.__('hr.saved') %>");
+					await loadPayouts();
+				});
+				async function payAct(act) {
+					if (act === "file") {
+						if (PAY.status === "draft" && PERM.edit) openPayout((await savePayout()).item);
+						const d = await post("payouts/file/", { id: PAY.id });
+						const a = document.createElement("a");
+						a.href = URL.createObjectURL(new Blob([d.content], { type: "text/csv;charset=utf-8" }));
+						a.download = d.file;
+						a.click();
+						return setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+					}
+					if (!(await gcDialog.confirm({ pay: "<%= i18n.__('hr.payroll.pay_q') %>", cancel: "<%= i18n.__('hr.payroll.pay_cancel_q') %>", delete: "<%= i18n.__('hr.delete_q') %>" }[act]))) return;
+					if (act === "pay") openPayout((await savePayout()).item);
+					const d = await post(`payouts/${act}/`, { id: PAY.id });
+					act === "delete" ? modal("m-pay").hide() : openPayout(d.item);
+					await loadPayouts();
+				}
+
+				/* ═══ Рік, налаштування ═══ */
+				async function loadYear() {
+					const d = await post("list/", { id_organization: org().id, year: Number($("period").value.slice(0, 4)) });
+					yRowsTable.setData(
+						d.rows.map((r) => ({
+							period: `<a href="#" data-period="${r.period}">${esc(r.period)}</a>`,
+							accrued: num(r.accrued),
+							deducted: num(r.deducted),
+							net: num(r.net),
+							charged: num(r.charged),
+							status: badge(r.status),
+						}))
+					);
+					return d.settings;
+				}
+				on("set-open", "click", async () => {
+					const s = await loadYear();
+					$("s-cost").value = s.cost;
+					$("s-reserve").checked = s.reserve;
+					document.querySelectorAll("[data-dep]").forEach((x) => (x.value = s.departments[x.dataset.dep] || ""));
+					modal("m-set").show();
+				});
+				submit("set-form", async () => {
+					await post("settings/", { id_organization: org().id, cost: $("s-cost").value, reserve: $("s-reserve").checked, departments: [...document.querySelectorAll("[data-dep]")].filter((x) => x.value).map((x) => ({ id: Number(x.dataset.dep), cost: x.value })) });
+					modal("m-set").hide();
+					notyf.success("<%= i18n.__('hr.saved') %>");
+				});
+
+				const LOAD = { "#t-calc": loadCalc, "#t-items": loadItems, "#t-pay": loadPayouts, "#t-year": loadYear };
+				const tabs = document.querySelectorAll('[data-bs-toggle="tab"]');
+				const active = () => LOAD[[...tabs].find((b) => b.classList.contains("active")).dataset.bsTarget]();
+				tabs.forEach((b) => b.addEventListener("shown.bs.tab", () => LOAD[b.dataset.bsTarget]().catch(fail)));
+				document.addEventListener(
+					"click",
+					safe(async (e) => {
+						const b = e.target.closest("[data-man], [data-item], [data-item-del], [data-facts], [data-fact-del], [data-pay], [data-act], [data-period]");
+						if (!b) return;
+						e.preventDefault();
+						const d = b.dataset;
+						if (d.man) drawPerson(CUR.people.find((p) => p.id_employment === Number(d.man)));
+						else if (d.item) openItem(ITEMS.rows.find((r) => r.id === Number(d.item)));
+						else if (d.itemDel) {
+							if (await gcDialog.confirm("<%= i18n.__('hr.delete_q') %>")) await post("items/delete/", { id: Number(d.itemDel) }), await loadItems();
+						} else if (d.facts) {
+							JOB = Number(d.facts);
+							$("m-facts-title").textContent = ITEMS.people.find((p) => p.id === JOB).name;
+							if ($("f-code")) $("f-code").innerHTML = org().facts.map((f) => `<option value="${esc(f.code)}">${esc(f.name)}</option>`).join("");
+							syncFact();
+							drawFacts(await post("person/", { id_employment: JOB }));
+							modal("m-facts").show();
+						} else if (d.factDel) {
+							if (await gcDialog.confirm("<%= i18n.__('hr.delete_q') %>")) drawFacts(await post("facts/delete/", { id_employment: JOB, id: Number(d.factDel) }));
+						} else if (d.pay) openPayout((await post("payouts/get/", { id: Number(d.pay) })).item);
+						else if (d.act) await payAct(d.act);
+						else if (d.period) {
+							$("period").value = d.period;
+							bootstrap.Tab.getOrCreateInstance(tabs[0]).show();
+						}
+					})
+				);
+				on("org", "change", () => {
+					try {
+						localStorage.setItem("hr_org", $("org").value);
+					} catch (e) {}
+					return active();
+				});
+				on("period", "change", () => $("period").value && active());
+				loadCalc().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

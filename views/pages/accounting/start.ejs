@@ -1,0 +1,136 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('start.title') %></title>
+		<%- include('../../partials/head'); %>
+		<style>
+			.step + .step { border-top: 1px solid var(--bs-border-color); }
+			.step .mark { width: 1.75rem; font-size: 1.25rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('start.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('start.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0" id="back"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!organizations.length) { %>
+				<div class="alert alert-info rounded-0"><%= i18n.__('start.no_orgs') %></div>
+				<% } else { %>
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<select class="form-select rounded-0 w-auto" id="org" aria-label="<%= i18n.__('start.organization') %>"><% organizations.forEach((o) => { %><option value="<%= o.id %>" <%= o.id === org ? 'selected' : '' %>><%= o.name %></option><% }) %></select>
+					<button type="button" class="btn btn-primary rounded-0" id="reload"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('start.reload') %></button>
+					<% if (perm.import) { %><a href="/finance/import/?org=<%= org %>" class="btn btn-success rounded-0" id="import"><i class="fa-solid fa-file-import me-1"></i><%= i18n.__('accimport.title') %></a><% } %>
+				</div>
+				<div class="bg-white border">
+					<div class="p-3 border-bottom">
+						<div class="mb-2"><%= i18n.__('start.help') %></div>
+						<div class="progress rounded-0" style="height: 10px"><div class="progress-bar bg-success" id="bar" style="width: 0"></div></div>
+						<div class="small text-muted mt-1" id="progress"></div>
+					</div>
+					<div id="steps"><div class="text-muted p-3"><%= i18n.__('start.loading') %></div></div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<% if (organizations.length) { %>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm).replace(/</g, '\\u003c') %>;
+				const ACT = <%- JSON.stringify(actions).replace(/</g, '\\u003c') %>;
+				const LANG = document.documentElement.lang || "en";
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const fill = (s, v) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => (v[k] === undefined || v[k] === null ? "" : k === "date" ? day(v[k]) : v[k]));
+				const ICON = { done: "fa-circle-check text-success", todo: "fa-circle text-secondary", warn: "fa-triangle-exclamation text-warning", skipped: "fa-circle-minus text-secondary", failed: "fa-circle-question text-danger" };
+				const COLOR = { done: "success", todo: "secondary", warn: "warning", skipped: "light", failed: "danger" };
+				let ROWS = [];
+				async function post(url, body) {
+					const r = await fetch("/api/finance/start/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ id_organization: Number($("org").value), ...(body || {}) }) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('start.server') %>");
+					return d;
+				}
+				function row(r) {
+					const lines = [r.note && <%- JSON.stringify(i18n.__('start.note')) %>[r.note] ? fill(<%- JSON.stringify(i18n.__('start.note')) %>[r.note], r.vars) : "", r.lack.length ? `${"<%= i18n.__('start.lacks') %>"} ${r.lack.map((k) => (<%- JSON.stringify(i18n.__('start.lack')) %>)[k] || k).join(", ")}` : "", r.skip ? `${fill("<%= i18n.__('start.skipped_by') %>", { user: r.skip.user })} ${r.skip.note}` : ""].filter(Boolean);
+					const act = r.action && ACT[r.action] ? `<button type="button" class="btn btn-sm btn-success rounded-0" data-run="${r.action}">${esc(<%- JSON.stringify(i18n.__('start.action')) %>[r.action])}</button>` : "";
+					const open = r.url ? `<a href="${esc(r.url)}" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('start.open') %></a>` : "";
+					const skip = PERM.edit && r.optional && ["todo", "skipped"].includes(r.status) ? `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-skip="${esc(r.code)}">${esc(r.skip ? "<%= i18n.__('start.unskip') %>" : "<%= i18n.__('start.skip') %>")}</button>` : "";
+					return `<div class="step p-3 d-flex flex-wrap gap-3 align-items-start"><i class="fa-solid ${ICON[r.status]} mark"></i><div class="flex-grow-1" style="min-width: 260px; flex-basis: 0"><div><strong>${esc(r.name || <%- JSON.stringify(i18n.__('start.step')) %>[r.code])}</strong> <span class="badge rounded-0 text-bg-${COLOR[r.status]}">${esc(<%- JSON.stringify(i18n.__('start.status')) %>[r.status])}</span>${r.optional ? ` <span class="small text-muted"><%= i18n.__('start.optional') %></span>` : ""}</div><div class="small text-muted">${esc(r.name ? r.hint : <%- JSON.stringify(i18n.__('start.hint')) %>[r.code])}</div>${lines.map((x) => `<div class="small">${esc(x)}</div>`).join("")}</div><div class="d-flex flex-wrap gap-2">${act}${open}${skip}</div></div>`;
+				}
+				function draw(d) {
+					ROWS = d.rows;
+					$("bar").style.width = Math.round((d.done / d.total) * 100) + "%";
+					$("progress").textContent = fill("<%= i18n.__('start.progress') %>", { n: d.done, total: d.total });
+					$("steps").innerHTML = d.rows.map(row).join("");
+				}
+				let turn = 0;
+				async function load() {
+					const my = ++turn;
+					try {
+						const d = await post("");
+						if (my === turn) draw(d);
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				}
+				$("reload").addEventListener("click", load);
+				$("org").addEventListener("change", () => {
+					history.replaceState(null, "", "?org=" + $("org").value);
+					if ($("import")) $("import").href = "/finance/import/?org=" + $("org").value;
+					load();
+				});
+				$("steps").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-run], [data-skip]");
+					if (!b) return;
+					try {
+						if (b.dataset.run) {
+							if (!(await gcDialog.confirm(<%- JSON.stringify(i18n.__('start.ask')) %>[b.dataset.run]))) return;
+							b.disabled = true;
+							draw(await post("run/", { action: b.dataset.run }));
+							notyf.success("<%= i18n.__('start.run_done') %>");
+						} else {
+							const r = ROWS.find((x) => x.code === b.dataset.skip);
+							let note = "";
+							if (!r.skip) {
+								note = String((await gcDialog.prompt("<%= i18n.__('start.skip_ask') %>", "")) || "").trim();
+								if (!note) return;
+							}
+							b.disabled = true;
+							draw(await post("skip/", { step: r.code, note }));
+						}
+					} catch (err) {
+						b.disabled = false;
+						gcDialog.alert(err.message);
+					}
+				});
+				load();
+			})();
+		</script>
+		<% } %>
+	</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title><%= i18n.__('inventory.commission_one') %> <%= r.number %></title>
+		<style>
+			body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 24px; }
+			h1 { font-size: 16px; text-align: center; margin: 0 0 4px; }
+			.sub { text-align: center; margin-bottom: 16px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+			th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+			th { background: #f0f0f0; }
+			.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+			.tot td { font-weight: bold; }
+			.parties { display: flex; gap: 24px; margin-top: 28px; }
+			.parties > div { flex: 1; }
+			.sign { margin-top: 36px; border-top: 1px solid #000; padding-top: 2px; font-size: 11px; }
+			.toolbar { margin-bottom: 16px; }
+			.result { margin-top: 12px; font-weight: bold; }
+			img.stamp { max-height: 90px; }
+			@media print { .toolbar { display: none; } body { margin: 10mm; } }
+		</style>
+	</head>
+	<body>
+		<% const fmt = (v, dp = 2) => Number(v).toLocaleString(i18n.__('lang_iso'), { minimumFractionDigits: dp === 2 ? 2 : 0, maximumFractionDigits: dp }); %>
+		<% const day = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString(i18n.__('lang_iso'), { timeZone: 'UTC' }); %>
+		<% const agent = r.direction === 'issued' ? r.organization : r.party; const principal = r.direction === 'issued' ? r.party : r.organization; %>
+		<div class="toolbar"><button type="button" id="print"><%= i18n.__('inventory.print') %></button></div>
+		<h1><%= i18n.__('inventory.commission_one') %> № <%= r.number %></h1>
+		<div class="sub"><%= day(r.date) %><br /><%= i18n.__('inventory.f.commission_period') %>: <%= day(r.from) %> – <%= day(r.to) %></div>
+		<div><%= i18n.__('inventory.commission_agent') %>: <b><%= agent %></b></div>
+		<div><%= i18n.__('inventory.commission_principal') %>: <b><%= principal %></b></div>
+		<table>
+			<thead><tr><th style="width: 5%">№</th><th><%= i18n.__('inventory.f.product') %></th><th style="width: 15%">SKU</th><th class="num" style="width: 12%"><%= i18n.__('inventory.f.qty') %></th><th class="num" style="width: 16%"><%= i18n.__('inventory.f.sold') %>, <%= r.currency %></th></tr></thead>
+			<tbody>
+				<% r.lines.forEach((l, i) => { %><tr><td><%= i + 1 %></td><td><%= l.name %></td><td><%= l.sku %></td><td class="num"><%= fmt(l.qty, 3) %></td><td class="num"><%= fmt(l.gross) %></td></tr><% }) %>
+				<tr class="tot"><td colspan="4"><%= i18n.__('inventory.total') %></td><td class="num"><%= fmt(r.gross) %></td></tr>
+				<% if (Number(r.vat)) { %><tr><td colspan="4"><%= i18n.__('inventory.commission_incl_tax') %></td><td class="num"><%= fmt(r.vat) %></td></tr><% } %>
+				<tr><td colspan="4"><%= i18n.__('inventory.f.commission') %><% if (r.percent) { %> (<%= fmt(r.percent, 4) %>%)<% } %></td><td class="num"><%= fmt(r.commission) %></td></tr>
+				<% if (Number(r.commission_vat)) { %><tr><td colspan="4"><%= i18n.__('inventory.commission_incl_tax') %></td><td class="num"><%= fmt(r.commission_vat) %></td></tr><% } %>
+				<tr class="tot"><td colspan="4"><%= i18n.__('inventory.f.payable') %></td><td class="num"><%= fmt(r.payable) %></td></tr>
+			</tbody>
+		</table>
+		<% if (r.note) { %><p><%= r.note %></p><% } %>
+		<div class="parties"><div><%= i18n.__('inventory.commission_agent') %><div class="sign"><%= agent %></div></div><div><%= i18n.__('inventory.commission_principal') %><div class="sign"><%= principal %></div></div></div>
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

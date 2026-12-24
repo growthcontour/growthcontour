@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "Integritätskontrolle",
+		"help": "Prüft, ob das Buch mit sich selbst, den Belegen, dem Lager, dem Geld und den Salden übereinstimmt. Die Prüfung ändert keine Buchhaltungsdaten. Alle Bücher werden jede Nacht automatisch geprüft.",
+		"no_ledgers": "Keine Bücher mit Kontenplan vorhanden. Legen Sie ein Buch an auf der Seite",
+		"f": {
+			"ledger": "Buch",
+			"from": "Belege von",
+			"to": "Belege bis",
+			"what": "Befund",
+			"object": "Objekt",
+			"date": "Datum",
+			"expected": "Soll sein",
+			"actual": "Im Buch",
+			"diff": "Differenz"
+		},
+		"start": "Prüfen",
+		"range_help": "Der Zeitraum begrenzt nur den Abgleich der Belege mit Buchungen. Alle anderen Prüfungen umfassen das ganze Buch. Leere Daten: voriger und aktueller Monat.",
+		"history": "Frühere Prüfungen",
+		"empty": "Das Buch wurde noch nicht geprüft",
+		"running": "Prüfung läuft: {{step}}. Sie können die Seite schließen, das Ergebnis wird gespeichert.",
+		"all_ok": "Keine Abweichungen gefunden",
+		"found": "Prüfungen mit Fehlern: {{errors}}, mit Warnungen: {{warnings}}",
+		"auto": "Automatisch",
+		"partial": "Geprüfte Belege: {{checked}} von {{total}}. Für den Rest wählen Sie einen kürzeren Zeitraum.",
+		"docs_checked": "Geprüfte Belege: {{n}}.",
+		"ops_checked": "Geprüfte Buchungen: {{n}}.",
+		"shown": "{{n}} von {{total}} angezeigt",
+		"server": "Daten konnten nicht geladen werden",
+		"check": {
+			"chain": "Buchungskette",
+			"numbers": "Buchungsnummern",
+			"structure": "Inhalt der Buchungen",
+			"balances": "Monatssummen",
+			"reversals": "Stornos",
+			"duplicates": "Doppelte Buchung",
+			"closed": "Geschlossene Perioden",
+			"dimensions": "Kontendimensionen",
+			"queue": "Verarbeitungswarteschlangen",
+			"documents": "Belege und Buchungen",
+			"money": "Kassen und Bankkonten",
+			"settlements": "Salden mit Geschäftspartnern",
+			"stock": "Vorräte",
+			"assets": "Anlagen und immaterielle Werte"
+		},
+		"chelp": {
+			"chain": "Jede Buchung enthält den Kontrollcode der vorherigen. Ein Bruch bedeutet, dass Daten in der Datenbank am System vorbei geändert wurden.",
+			"numbers": "Buchungsnummern des Jahres werden lückenlos vergeben. Eine Lücke bedeutet eine gelöschte Buchung oder eine manuell geänderte Nummer.",
+			"structure": "Buchungen haben Zeilen, Beträge und Daten stimmen überein, Konten gehören zum Kontenplan.",
+			"balances": "Die Monatssummen für Berichte entsprechen der Summe der Buchungen.",
+			"reversals": "Jedes Storno ist mit seiner Buchung verknüpft und entspricht ihr mit umgekehrtem Vorzeichen.",
+			"duplicates": "Ein Beleg hat nur eine gültige Buchung im Buch.",
+			"closed": "In geschlossenen Perioden gibt es keine nach dem Abschluss gebuchten Vorgänge.",
+			"dimensions": "Pflichtdimensionen sind ausgefüllt und ihre Werte existieren in den Verzeichnissen.",
+			"queue": "Belege und Artikel, die das System nicht verarbeiten konnte.",
+			"documents": "Belege des Zeitraums sind genau mit ihren aktuellen Daten gebucht.",
+			"money": "Kassen- und Banksalden entsprechen den Geldkonten im Buch. Häufige Ursache einer Differenz: fehlende Anfangssalden oder eine manuelle Buchung.",
+			"settlements": "Kunden- und Lieferantensalden entsprechen den Verrechnungskonten im Buch.",
+			"stock": "Der Warenwert in den Lagern entspricht den Vorratskonten. Rundungsdifferenzen werden beim Monatsabschluss gebucht.",
+			"assets": "Der Wert der Anlagen auf den Karten entspricht den Anlagekonten im Buch."
+		},
+		"status": {
+			"ok": "In Ordnung",
+			"warning": "Warnung",
+			"error": "Fehler",
+			"failed": "Nicht ausgeführt",
+			"skipped": "Übersprungen"
+		},
+		"reason": {
+			"no_numbers": "In diesem Zeitraum wurden noch keine Nummern vergeben.",
+			"no_accounts": "Keine Konten zu prüfen.",
+			"no_assets": "Keine Anlagen vorhanden."
+		},
+		"run": {
+			"running": "Läuft",
+			"done": "Fertig",
+			"failed": "Abgebrochen"
+		},
+		"fix": {
+			"balances": "Summen neu berechnen",
+			"documents": "Belege neu buchen",
+			"queue": "Verarbeitung wiederholen"
+		},
+		"fixq": {
+			"balances": "Summen des Buchs aus den Buchungen neu berechnen? Die Buchungen selbst ändern sich nicht.",
+			"documents": "Gefundene Belege neu buchen? Alte Buchungen werden storniert, neue aus den aktuellen Daten erstellt. Belege geschlossener Perioden werden mit offenem Datum gebucht.",
+			"queue": "Verarbeitung aller fehlerhaften Belege und Artikel wiederholen?"
+		},
+		"fixed": {
+			"balances": "Summen neu berechnet. Starten Sie die Prüfung erneut.",
+			"documents": "Belege in der Warteschlange: {{n}}. Sie werden in wenigen Minuten verarbeitet.",
+			"queue": "In der Warteschlange: {{n}}. Die Verarbeitung dauert einige Minuten."
+		},
+		"kind": {
+			"broken": "Kette bricht bei der Buchung",
+			"number": "Nummer vergeben, Buchung fehlt",
+			"no_entries": "Buchung ohne Zeilen",
+			"total": "Buchungsbetrag weicht von der Zeilensumme ab",
+			"head": "Datum oder Buch der Zeilen weicht von der Buchung ab",
+			"account": "Konto nicht im Kontenplan des Buchs",
+			"orphan": "Zeilen ohne gebuchten Vorgang",
+			"month": "Kontosumme des Monats",
+			"month_dims": "Dimensionen oder Menge in der Monatssumme",
+			"reversal_none": "Buchung als storniert markiert, Storno fehlt",
+			"reversal_sum": "Stornobetrag weicht von der Buchung ab",
+			"reversal_link": "Storno ist nicht mit der Buchung verknüpft",
+			"duplicate": "Beleg mehrfach gebucht",
+			"after_close": "Nach Periodenabschluss gebucht",
+			"dim_empty": "Pflichtdimension nicht ausgefüllt",
+			"dim_lost": "Dimensionswert fehlt im Verzeichnis",
+			"queue": "Beleg nicht verarbeitet",
+			"valuation": "Kosten nicht berechnet",
+			"doc_missing": "Beleg nicht gebucht",
+			"doc_changed": "Beleg nach der Buchung geändert",
+			"doc_rules": "Regeln nach der Buchung geändert",
+			"doc_extra": "Buchung ohne Beleg",
+			"doc_no_rules": "Keine Buchungsregel",
+			"doc_failed": "Beleg konnte nicht geprüft werden",
+			"money": "Saldo weicht ab",
+			"money_none": "Buchungen ohne Kasse oder Bankkonto",
+			"party_client": "Kunde",
+			"party_supplier": "Lieferant",
+			"party_none": "Buchungen ohne Geschäftspartner",
+			"stock_unposted": "Lagerbewegung ohne Buchung",
+			"stock_manual": "Buchung ohne Lagerbewegung",
+			"stock_different": "Buchungsbetrag weicht vom Lager ab",
+			"asset": "Wert auf dem Konto"
+		},
+		"e": {
+			"ledger": "Buch nicht gefunden oder deaktiviert",
+			"forbidden": "Kein Zugriff auf dieses Buch",
+			"chart": "Das Buch hat keinen Kontenplan",
+			"range": "Prüfen Sie die Daten: höchstens ein Jahr, nicht nach heute",
+			"running": "Eine Prüfung dieses Buchs läuft bereits",
+			"fix": "Diese Korrektur ist nicht verfügbar",
+			"server": "Serverfehler"
+		},
+		"n_title": "{{org}}: Integritätskontrolle hat neue Fehler gefunden ({{n}})"
+	}
+}

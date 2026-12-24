@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('projects.workload_title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.wl-over { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); font-weight: 600; }
+			.wl-mid { background: var(--bs-warning-bg-subtle); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('projects.workload_title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/" aria-label="<%= i18n.__('projects.home') %>"><i class="fas fa-home"></i></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/projects/"><%= i18n.__('projects.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('projects.workload_title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/projects/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<main class="container-fluid mt-3 mb-4">
+			<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+				<label class="small" for="f-weeks"><%= i18n.__('projects.weeks') %></label>
+				<select class="form-select form-select-sm rounded-0 w-auto" id="f-weeks"><option>4</option><option selected>8</option><option>12</option><option>26</option></select>
+				<label class="visually-hidden" for="f-dep"><%= i18n.__('projects.department') %></label>
+				<select class="form-select form-select-sm rounded-0 w-auto" id="f-dep"><option value=""><%= i18n.__('projects.all_departments') %></option><% departments.forEach(function (d) { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select>
+				<div class="form-text m-0 ms-2"><%= i18n.__('projects.load_hint') %></div>
+			</div>
+			<div class="table-responsive" id="load"></div>
+		</main>
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+ <script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('projects')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const WEEK_HOURS = 40;
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const fd = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				let DATA = null;
+				async function load() {
+					try {
+						const r = await fetch("/api/projects/workload/data/", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ weeks: Number($("f-weeks").value) }) });
+						const j = await r.json();
+						if (!r.ok || !j.ok) throw new Error(j.error || SERVER_ERROR);
+						DATA = j;
+						draw();
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				}
+				function draw() {
+					const dep = Number($("f-dep").value) || 0;
+					const people = DATA.people.filter((p) => !dep || p.id_department === dep);
+					if (!people.length) return ($("load").innerHTML = `<div class="small text-muted p-2">${esc(L.load_empty)}</div>`);
+					const cls = (h) => (h > WEEK_HOURS ? "wl-over" : h > WEEK_HOURS * 0.8 ? "wl-mid" : "");
+					$("load").innerHTML = `<table class="table table-sm table-bordered align-middle mb-0 text-center"><thead><tr><th scope="col" class="text-start">${esc(L.person)}</th><th scope="col">${esc(L.overdue)}</th>${DATA.weeks.map((w) => `<th scope="col">${esc(fd(w))}</th>`).join("")}<th scope="col">${esc(L.no_term)}</th></tr></thead><tbody>${people
+						.map((p) => `<tr><th scope="row" class="text-start fw-normal">${esc(p.name)} <span class="small text-muted">(${p.tasks})</span></th><td class="${p.overdue ? "text-danger" : ""}">${p.overdue || ""}</td>${p.weeks.map((h) => `<td class="${cls(h)}">${h || ""}</td>`).join("")}<td>${p.undated || ""}</td></tr>`)
+						.join("")}</tbody></table>`;
+				}
+				$("f-weeks").addEventListener("change", load);
+				$("f-dep").addEventListener("change", () => DATA && draw());
+				load();
+			})();
+		</script>
+	</body>
+</html>

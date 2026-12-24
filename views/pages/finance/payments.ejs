@@ -1,0 +1,425 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('payments.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+			#hints { position: absolute; z-index: 20; left: 0; right: 0; max-height: 260px; overflow: auto; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('payments.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('header.nav.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('payments.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!accounts.length) { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('payments.no_accounts') %> <a href="/finance/accounts/"><%= i18n.__('finance.accounts.title') %></a></div>
+				<% } %>
+				<% if (perm.edit) { %>
+				<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+					<span class="small text-muted" id="sel"></span>
+					<button type="button" class="btn btn-sm btn-primary rounded-0" id="mark-ready" disabled><i class="fa-solid fa-check"></i> <%= i18n.__('payments.to_ready') %></button>
+					<% if (direct.length) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="send" disabled><i class="fa-solid fa-paper-plane"></i> <%= i18n.__('payments.send') %></button><% } %>
+					<select class="form-select form-select-sm rounded-0 w-auto" id="format" aria-label="<%= i18n.__('payments.f.format') %>"><% formats.forEach((f) => { %><option value="<%= f.code %>"><%= f.name %></option><% }) %></select>
+					<button type="button" class="btn btn-sm btn-primary rounded-0" id="export" disabled><i class="fa-solid fa-file-export"></i> <%= i18n.__('payments.export') %></button>
+				</div>
+				<% } %>
+				<% if (perm.add && accounts.length) { %>
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+					<button type="button" class="btn btn-primary rounded-0" id="new"><i class="fa-solid fa-plus"></i> <%= i18n.__('payments.new') %></button>
+				</div>
+				<% } %>
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('payments.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="d-flex flex-wrap gap-2 align-items-end" id="filter">
+								<div><label class="form-label small mb-1" for="f-account"><%= i18n.__('payments.f.payer_account') %></label><select class="form-select form-select-sm rounded-0" id="f-account"><option value=""><%= i18n.__('payments.all') %></option><% accounts.forEach((a) => { %><option value="<%= a.id %>"><%= a.name %> · <%= a.organization %></option><% }) %></select></div>
+								<div><label class="form-label small mb-1" for="f-status"><%= i18n.__('payments.f.status') %></label><select class="form-select form-select-sm rounded-0" id="f-status"><option value=""><%= i18n.__('payments.all') %></option><option value="open" selected><%= i18n.__('payments.open') %></option><% statuses.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('payments.status.' + s) %></option><% }) %></select></div>
+								<div><label class="form-label small mb-1" for="f-kind"><%= i18n.__('payments.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="f-kind"><option value=""><%= i18n.__('payments.all') %></option><% kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('payments.kind.' + k) %></option><% }) %></select></div>
+								<div><label class="form-label small mb-1" for="f-from"><%= i18n.__('payments.f.from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="f-from" /></div>
+								<div><label class="form-label small mb-1" for="f-to"><%= i18n.__('payments.f.to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="f-to" /></div>
+								<div><label class="form-label small mb-1" for="f-q"><%= i18n.__('payments.f.search') %></label><input class="form-control form-control-sm rounded-0" id="f-q" maxlength="64" /></div>
+								<button type="submit" class="btn btn-sm btn-secondary rounded-0"><i class="fa-solid fa-magnifying-glass"></i> <%= i18n.__('payments.show') %></button>
+							</form>
+						</div>
+					</div>
+					<div id="rows"></div>
+					<div class="table-responsive border-top"><table class="table table-sm mb-0"><tbody id="foot"></tbody></table></div>
+				</div>
+				<div class="d-flex gap-2 mt-3" id="pager"></div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="form" autocomplete="off">
+					<div class="modal-header"><h5 class="modal-title" id="m-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('payments.close') %>"></button></div>
+					<div class="modal-body">
+						<div id="m-info" class="small mb-2"></div>
+						<div id="approval"></div>
+						<fieldset id="fields">
+							<div class="row g-2">
+								<div class="col-md-6"><label class="form-label small mb-1" for="p-account"><%= i18n.__('payments.f.payer_account') %></label><select class="form-select form-select-sm rounded-0" id="p-account" required><% accounts.forEach((a) => { %><option value="<%= a.id %>"><%= a.name %> · <%= a.organization %> · <%= a.currency %></option><% }) %></select><div class="form-text" id="p-balance"></div></div>
+								<div class="col-md-3"><label class="form-label small mb-1" for="p-kind"><%= i18n.__('payments.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="p-kind"><% kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('payments.kind.' + k) %></option><% }) %></select></div>
+								<div class="col-md-3"><label class="form-label small mb-1" for="p-number"><%= i18n.__('payments.f.number') %></label><input class="form-control form-control-sm rounded-0" id="p-number" inputmode="numeric" maxlength="9" placeholder="<%= i18n.__('payments.auto') %>" /></div>
+								<div class="col-md-3"><label class="form-label small mb-1" for="p-date"><%= i18n.__('payments.f.date') %></label><input type="date" class="form-control form-control-sm rounded-0" id="p-date" required /></div>
+								<div class="col-md-3"><label class="form-label small mb-1" for="p-value"><%= i18n.__('payments.f.date_value') %></label><input type="date" class="form-control form-control-sm rounded-0" id="p-value" /></div>
+								<div class="col-md-3"><label class="form-label small mb-1" for="p-amount"><%= i18n.__('payments.f.amount') %></label><input class="form-control form-control-sm rounded-0 num" id="p-amount" inputmode="decimal" required /></div>
+								<div class="col-md-3"><label class="form-label small mb-1" for="p-item"><%= i18n.__('payments.f.item') %></label><select class="form-select form-select-sm rounded-0" id="p-item"><option value=""><%= i18n.__('payments.by_kind') %></option><% items.forEach((i) => { %><option value="<%= i.id %>"><%= i.name %></option><% }) %></select></div>
+								<div class="col-md-8 position-relative"><label class="form-label small mb-1" for="p-name"><%= i18n.__('payments.f.receiver') %></label><input class="form-control form-control-sm rounded-0" id="p-name" maxlength="255" required /><div class="list-group rounded-0 shadow d-none" id="hints"></div></div>
+								<div class="col-md-4"><label class="form-label small mb-1" for="p-code"><%= i18n.__('payments.f.code') %></label><input class="form-control form-control-sm rounded-0" id="p-code" maxlength="64" /></div>
+								<div class="col-md-8"><label class="form-label small mb-1" for="p-iban"><%= i18n.__('payments.f.account') %></label><input class="form-control form-control-sm rounded-0" id="p-iban" maxlength="64" required /></div>
+								<div class="col-md-4"><label class="form-label small mb-1" for="p-bankcode"><%= i18n.__('payments.f.bank_code') %></label><input class="form-control form-control-sm rounded-0" id="p-bankcode" maxlength="32" /></div>
+								<div class="col-md-8"><label class="form-label small mb-1" for="p-bank"><%= i18n.__('payments.f.bank') %></label><input class="form-control form-control-sm rounded-0" id="p-bank" maxlength="255" /></div>
+								<div class="col-md-4"><label class="form-label small mb-1" for="p-country"><%= i18n.__('payments.f.country') %></label><input class="form-control form-control-sm rounded-0 text-uppercase" id="p-country" maxlength="2" /></div>
+								<%- typeof hook === 'function' ? hook('displayPaymentOrderFields', { i18n, can }) : '' %>
+								<div class="col-12"><label class="form-label small mb-1" for="p-purpose"><%= i18n.__('payments.f.purpose') %></label><textarea class="form-control form-control-sm rounded-0" id="p-purpose" rows="3" maxlength="420" required></textarea><div class="form-text text-end" id="p-len"></div></div>
+							</div>
+						</fieldset>
+					</div>
+					<div class="modal-footer" id="m-actions"></div>
+				</form>
+			</div>
+		</div>
+		<div class="d-none" id="print-forms"><%- typeof hook === 'function' ? hook('displayPrintForms', { i18n, can, entity: 'payment_order' }) : '' %></div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<%- include('../../partials/approval'); %>
+		<script>
+			(() => {
+				const ACC = <%- JSON.stringify(accounts).replace(/</g, '\\u003c') %>;
+				const PERM = <%- JSON.stringify(perm) %>;
+				const DIRECT = <%- JSON.stringify(direct) %>;
+				const LP = <%- JSON.stringify(i18n.__('payments')).replace(/</g, '\\u003c') %>;
+				const COLOR = { draft: "secondary", ready: "info", exported: "warning", executed: "success", cancelled: "danger" };
+				const $ = (id) => document.getElementById(id);
+				const footGrid = gcGrid("foot", { empty: " " });
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('payments.empty') %>",
+					columns: [
+						{ title: "<% if (perm.edit) { %><input type='checkbox' class='form-check-input rounded-0' id='all' aria-label='<%= i18n.__('payments.all') %>' /><% } %>", field: "all", formatter: "html", headerSort: false, width: 40 },
+						{ title: "<%= i18n.__('payments.f.number') %>", field: "number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('payments.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('payments.f.receiver') %>", field: "receiver", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('payments.f.purpose') %>", field: "purpose", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('payments.f.payer_account') %>", field: "payer_account", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('payments.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('payments.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-id"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const { esc, post } = gcApproval;
+				const LOCALE = document.documentElement.lang || undefined;
+				const m2 = (v) => Number(v || 0).toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+				const fail = (e) => gcDialog.alert(e.message);
+				const badge = (s) => `<span class="badge rounded-0 text-bg-${COLOR[s]}">${esc(<%- JSON.stringify(i18n.__('payments.status')) %>[s])}</span>`;
+				const sub = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (k in v ? v[k] : m));
+				/** Стан у банку: наш (надіслано, відмова, невідомо) і той, що назвав банк */
+				const BANK = { sent: ["warning", LP.bank_sent], rejected: ["danger", LP.bank_rejected], unknown: ["danger", LP.bank_unknown], sending: ["info", LP.bank_sending] };
+				const bankBadge = (r) => (BANK[r.bank_state] && ["ready", "exported"].includes(r.status) ? `<span class="badge rounded-0 text-bg-${BANK[r.bank_state][0]}">${esc(BANK[r.bank_state][1])}</span>` : "");
+				const bankText = (r) => [r.bank_state === "sent" && r.bank_status ? (LP["bank_status_" + r.bank_status] || r.bank_status) : "", ["rejected", "unknown"].includes(r.bank_state) ? LP["bank_status_" + r.bank_error] || r.bank_error : ""].filter(Boolean).join(" · ");
+				const inBank = (r) => !!r.bank_ref || ["sending", "unknown"].includes(r.bank_state);
+				/** Надіслати в банк; платіж, чия доля невідома, — лише після підтвердження людини */
+				async function sendToBank(ids) {
+					const r = await post("/api/finance/payments/send/", { ids, force: false });
+					const lost = r.errors.filter((x) => x.code === "payments.e.unknown");
+					let done = r.done;
+					let bank = r.bank;
+					let errors = r.errors.filter((x) => !lost.includes(x));
+					// Відповідь загубилась щойно — спершу перевірити в банку; повтор пропонуємо для тих, що вже були в цьому стані
+					const again = lost.filter((x) => (ROWS.find((y) => y.id === x.id) || CUR || {}).bank_state === "unknown");
+					errors = errors.concat(lost.filter((x) => !again.includes(x)));
+					if (again.length && (await gcDialog.confirm(LP.send_force))) {
+						const f = await post("/api/finance/payments/send/", { ids: again.map((x) => x.id), force: true });
+						done += f.done;
+						bank = f.bank || bank;
+						errors = errors.concat(f.errors);
+					}
+					if (done) gcDialog.success(sub(LP.send_done, { n: done, bank }));
+					errors.slice(0, 3).forEach((x) => gcDialog.alert(x.message));
+				}
+				/** Повернення й скасування надісланої: банк міг не видалити платіж (уже підписано) */
+				async function withdraw(id, name, body) {
+					const url = `/api/finance/payments/${name}/`;
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ id, ...body }) });
+					const d = await r.json().catch(() => ({}));
+					if (r.ok && d.ok) return true;
+					if (d.code !== "payments.e.bank_remove") throw new Error(d.message || LP.e.server);
+					if (!(await gcDialog.confirm(sub(LP.withdraw_force, { msg: d.message }), { danger: true }))) return false;
+					await post(url, { id, ...body, force: true });
+					return true;
+				}
+				const modal = new bootstrap.Modal($("modal"));
+				const PF = [...$("print-forms").querySelectorAll("[data-url]")];
+				let ROWS = [];
+				let CUR = null;
+				let party = {};
+				let page = 1;
+				const picked = new Set();
+
+				function paintSel() {
+					const list = ROWS.filter((r) => picked.has(r.id));
+					if (!$("sel")) return;
+					$("sel").textContent = "<%= i18n.__('payments.selected') %>".replace("[n]", list.length);
+					$("mark-ready").disabled = !list.length || list.some((r) => r.status !== "draft");
+					$("export").disabled = !list.length || list.some((r) => !["ready", "exported"].includes(r.status) || inBank(r));
+					if ($("send")) $("send").disabled = !list.length || list.some((r) => r.status !== "ready" || !DIRECT.includes(r.id_account));
+				}
+				async function load() {
+					const d = await post("/api/finance/payments/list/", { id_account: Number($("f-account").value) || null, status: $("f-status").value, kind: $("f-kind").value, from: $("f-from").value || null, to: $("f-to").value || null, q: $("f-q").value.trim(), page });
+					ROWS = d.rows;
+					[...picked].forEach((id) => ROWS.some((r) => r.id === id) || picked.delete(id));
+					rowsTable.setData(
+						ROWS.map((r) => ({
+							_attr: { role: "button", "data-id": r.id },
+							all: PERM.edit && ["draft", "ready", "exported"].includes(r.status) ? `<input type="checkbox" class="form-check-input rounded-0" data-pick="${r.id}"${picked.has(r.id) ? " checked" : ""} />` : "",
+							number: esc(r.number),
+							date: esc(day(r.date_doc)),
+							receiver: `${esc(r.receiver_name)}<div class="small text-muted font-monospace">${esc(r.receiver_account)}</div>`,
+							purpose: esc(r.purpose),
+							payer_account: `${esc(r.account)}<div class="text-muted">${esc(r.organization)}</div>`,
+							amount: `${esc(m2(r.amount))} ${esc(r.currency)}`,
+							status: `${badge(r.status)} ${bankBadge(r)}${bankText(r) ? `<div class="small text-muted text-wrap">${esc(bankText(r))}</div>` : ""}`,
+						}))
+					);
+					footGrid.set(d.sums.map((s) => `<tr><td colspan="6" class="text-end"><%= i18n.__('payments.total') %> (${s.count})</td><td class="num fw-semibold">${esc(m2(s.amount))} ${esc(s.currency)}</td><td></td></tr>`).join(""));
+					const last = Math.max(1, Math.ceil(d.total / 100));
+					$("pager").innerHTML = last > 1 ? `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}><%= i18n.__('approvals.prev') %></button><span class="small align-self-center">${page} / ${last}</span><button type="button" class="btn btn-sm btn-secondary rounded-0" data-page="${page + 1}" ${page >= last ? "disabled" : ""}><%= i18n.__('approvals.next') %></button>` : "";
+					paintSel();
+				}
+				const metaEls = () => [...$("fields").querySelectorAll("[data-meta]")];
+				function toggleMeta() {
+					$("fields").querySelectorAll("[data-kinds]").forEach((el) => el.classList.toggle("d-none", !el.dataset.kinds.split(",").includes($("p-kind").value)));
+				}
+				function balance() {
+					const a = ACC.find((x) => x.id === Number($("p-account").value));
+					$("p-balance").textContent = a && a.balance != null ? `${"<%= i18n.__('payments.balance') %>"}: ${m2(a.balance)} ${a.currency}` : "";
+				}
+				function fill(r) {
+					const set = (id, v) => ($(id).value = v == null ? "" : v);
+					if (r.id_account && !ACC.some((a) => a.id === r.id_account)) $("p-account").insertAdjacentHTML("beforeend", `<option value="${r.id_account}">${esc(r.account)}</option>`);
+					if (r.id_account) set("p-account", r.id_account);
+					set("p-kind", r.kind || "supplier");
+					set("p-number", r.number);
+					set("p-date", r.date_doc || today());
+					set("p-value", r.date_value);
+					set("p-amount", r.amount);
+					set("p-item", r.id_cashflow_item);
+					receiver(r);
+					metaEls().forEach((el) => (el.value = (r.meta && r.meta[el.dataset.meta]) || el.dataset.default || ""));
+					toggleMeta();
+					balance();
+				}
+				function receiver(r) {
+					party = { id_supplier: r.id_supplier || null, id_client: r.id_client || null, id_employee: r.id_employee || null, id_contract: r.id_contract || null };
+					for (const [id, k] of [["p-name", "receiver_name"], ["p-code", "receiver_code"], ["p-iban", "receiver_account"], ["p-bank", "receiver_bank"], ["p-bankcode", "receiver_bank_code"], ["p-country", "receiver_country"], ["p-purpose", "purpose"]]) $(id).value = r[k] || "";
+					$("p-len").textContent = `${$("p-purpose").value.length} / 420`;
+				}
+				function open(r) {
+					CUR = r && r.id ? r : null;
+					$("m-title").innerHTML = CUR ? `<%= i18n.__('payments.one') %> № ${esc(r.number)} ${badge(r.status)} ${bankBadge(r)}` : "<%= i18n.__('payments.new') %>";
+					$("m-info").innerHTML = CUR
+						? [r.operation_number ? `<%= i18n.__('payments.operation') %>: ${esc(r.operation_number)} · ${esc(day(r.date_executed))}` : "", r.reason ? `<%= i18n.__('payments.reason') %>: ${esc(r.reason)}` : "", r.id_batch ? `<a href="/finance/payments/file/${r.id_batch}/"><i class="fa-solid fa-file-arrow-down"></i> <%= i18n.__('payments.file') %></a>` : "", esc(bankText(r)), r.bank_ref ? `${esc(LP.bank_sent)}: <span class="font-monospace">${esc(r.bank_ref)}</span>${r.date_sent ? `, ${esc(r.date_sent)}` : ""}` : "", esc(r.user)].filter(Boolean).join(" · ")
+						: "";
+					fill(r || {});
+					const edit = CUR ? r.status === "draft" && PERM.edit : PERM.add;
+					$("fields").disabled = !edit;
+					const b = [];
+					const btn = (act, cls, label) => b.push(`<button type="button" class="btn ${cls} rounded-0" data-act="${act}">${esc(label)}</button>`);
+					if (CUR) PF.forEach((a) => b.push(`<a class="btn btn-secondary rounded-0" target="_blank" href="${esc(a.dataset.url.replace("{id}", r.id).replace("{org}", r.id_organization))}"><i class="fa-solid fa-print"></i> ${esc(a.textContent)}</a>`));
+					if (CUR && PERM.add) btn("copy", "btn-secondary", "<%= i18n.__('payments.copy') %>");
+					if (CUR && PERM.delete && ["draft", "ready", "exported"].includes(r.status)) btn("cancel", "btn-danger", "<%= i18n.__('payments.cancel') %>");
+					if (CUR && PERM.edit && ["ready", "exported"].includes(r.status)) (btn("reopen", "btn-secondary", "<%= i18n.__('payments.reopen') %>"), btn("execute", "btn-success", "<%= i18n.__('payments.execute') %>"));
+					if (CUR && PERM.edit && r.status === "ready" && DIRECT.includes(r.id_account)) btn("send", "btn-primary", LP.send);
+					if (CUR && PERM.edit && r.status === "draft") btn("ready", "btn-success", "<%= i18n.__('payments.to_ready') %>");
+					if (edit) b.push(`<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('payments.save') %></button>`);
+					$("m-actions").innerHTML = b.join("");
+					$("approval").innerHTML = "";
+					if (CUR) gcApproval.show($("approval"), "payment_order", r.id, () => reload(r.id));
+					modal.show();
+				}
+				async function reload(id) {
+					await load();
+					open((await post("/api/finance/payments/get/", { id })).row);
+				}
+				const collect = () => ({
+					id: CUR ? CUR.id : null, id_account: Number($("p-account").value), kind: $("p-kind").value, number: $("p-number").value.trim(), date_doc: $("p-date").value, date_value: $("p-value").value || null, amount: $("p-amount").value.trim(), id_cashflow_item: Number($("p-item").value) || null,
+					receiver_name: $("p-name").value.trim(), receiver_code: $("p-code").value.trim(), receiver_account: $("p-iban").value.trim(), receiver_bank: $("p-bank").value.trim(), receiver_bank_code: $("p-bankcode").value.trim(), receiver_country: $("p-country").value.trim(), purpose: $("p-purpose").value.trim(), ...party,
+					meta: Object.fromEntries(metaEls().filter((el) => !el.closest("[data-kinds].d-none") && el.value.trim()).map((el) => [el.dataset.meta, el.value.trim()])),
+				});
+				$("form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						const r = await post("/api/finance/payments/save/", collect());
+						gcDialog.success("<%= i18n.__('payments.saved') %>");
+						await reload(r.id);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("m-actions").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-act]");
+					if (!b) return;
+					const id = CUR.id;
+					const api = (name, body) => post(`/api/finance/payments/${name}/`, { id, ...body });
+					b.disabled = true;
+					try {
+						if (b.dataset.act === "ready") {
+							await post("/api/finance/payments/save/", collect());
+							const r = await post("/api/finance/payments/ready/", { ids: [id] });
+							if (r.errors.length) gcDialog.alert(r.errors[0].message);
+							else gcDialog.success("<%= i18n.__('payments.ready_done') %>");
+						} else if (b.dataset.act === "reopen") {
+							if (!(await gcDialog.confirm("<%= i18n.__('payments.reopen_q') %>"))) return;
+							if (!(await withdraw(id, "reopen"))) return;
+							gcDialog.success(LP.withdrawn);
+						} else if (b.dataset.act === "send") {
+							await sendToBank([id]);
+						} else if (b.dataset.act === "cancel") {
+							const reason = await gcDialog.prompt("<%= i18n.__('payments.cancel_reason') %>", "");
+							if (!reason) return;
+							if (!(await withdraw(id, "cancel", { reason }))) return;
+							gcDialog.success(LP.cancelled_ok);
+						} else if (b.dataset.act === "execute") {
+							const date = await gcDialog.prompt("<%= i18n.__('payments.execute_date') %>", today(), { type: "date" });
+							if (!date) return;
+							await api("execute", { date });
+							gcDialog.success("<%= i18n.__('payments.executed_ok') %>");
+						} else if (b.dataset.act === "copy") {
+							const r = await api("copy");
+							gcDialog.success("<%= i18n.__('payments.copied') %>");
+							return await reload(r.id);
+						}
+						await reload(id);
+					} catch (err) {
+						fail(err);
+					} finally {
+						b.disabled = false;
+					}
+				});
+				$("p-kind").addEventListener("change", toggleMeta);
+				$("p-account").addEventListener("change", balance);
+				$("p-purpose").addEventListener("input", () => ($("p-len").textContent = `${$("p-purpose").value.length} / 420`));
+				// Підказки отримувача
+				let timer = null;
+				let hints = [];
+				$("p-name").addEventListener("input", () => {
+					party = { id_supplier: null, id_client: null, id_employee: null, id_contract: null };
+					clearTimeout(timer);
+					timer = setTimeout(async () => {
+						const q = $("p-name").value.trim();
+						const a = ACC.find((x) => x.id === Number($("p-account").value));
+						if (q.length < 2 || !a) return $("hints").classList.add("d-none");
+						try {
+							hints = (await post("/api/finance/payments/receivers/", { id_organization: a.id_organization, q })).rows;
+						} catch (e) {
+							hints = [];
+						}
+						$("hints").innerHTML = hints.map((h, i) => `<button type="button" class="list-group-item list-group-item-action rounded-0 small" data-hint="${i}">${esc(h.receiver_name)} <span class="text-muted">${esc([h.receiver_code, h.receiver_account].filter(Boolean).join(" · "))}</span></button>`).join("");
+						$("hints").classList.toggle("d-none", !hints.length);
+					}, 300);
+				});
+				$("hints").addEventListener("mousedown", (e) => {
+					const b = e.target.closest("[data-hint]");
+					if (!b) return;
+					e.preventDefault();
+					const h = hints[Number(b.dataset.hint)];
+					receiver({ ...h, purpose: $("p-purpose").value || h.purpose });
+					$("p-kind").value = h.kind;
+					if (h.id_cashflow_item) $("p-item").value = h.id_cashflow_item;
+					toggleMeta();
+					$("hints").classList.add("d-none");
+				});
+				$("p-name").addEventListener("blur", () => $("hints").classList.add("d-none"));
+
+				$("filter").addEventListener("submit", (e) => (e.preventDefault(), (page = 1), load().catch(fail)));
+				if ($("new")) $("new").addEventListener("click", () => open(null));
+				$("rows").addEventListener("click", (e) => {
+					const c = e.target.closest("[data-pick]");
+					if (c) return (c.checked ? picked.add(Number(c.dataset.pick)) : picked.delete(Number(c.dataset.pick)), paintSel());
+					const tr = e.target.closest(".tabulator-row[data-id]");
+					if (tr) open(ROWS.find((r) => r.id === Number(tr.dataset.id)));
+				});
+				if (PERM.edit)
+					$("rows").addEventListener("change", (e) => {
+						if (e.target.id !== "all") return;
+						document.querySelectorAll("[data-pick]").forEach((c) => ((c.checked = e.target.checked), c.checked ? picked.add(Number(c.dataset.pick)) : picked.delete(Number(c.dataset.pick))));
+						paintSel();
+					});
+				$("pager").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-page]");
+					if (b) ((page = Number(b.dataset.page)), load().catch(fail));
+				});
+				if ($("mark-ready"))
+					$("mark-ready").addEventListener("click", async () => {
+						try {
+							const r = await post("/api/finance/payments/ready/", { ids: [...picked] });
+							if (r.done) gcDialog.success("<%= i18n.__('payments.ready_done') %>");
+							r.errors.slice(0, 3).forEach((x) => gcDialog.alert(`№ ${(ROWS.find((y) => y.id === x.id) || {}).number || x.id}: ${x.message}`));
+							await load();
+						} catch (e) {
+							fail(e);
+						}
+					});
+				if ($("send"))
+					$("send").addEventListener("click", async () => {
+						$("send").disabled = true;
+						try {
+							await sendToBank([...picked]);
+							await load();
+						} catch (e) {
+							fail(e);
+							paintSel();
+						}
+					});
+				if ($("export"))
+					$("export").addEventListener("click", async () => {
+						try {
+							const r = await post("/api/finance/payments/export/", { ids: [...picked], format: $("format").value });
+							picked.clear();
+							gcDialog.success("<%= i18n.__('payments.exported_ok') %>");
+							location.href = `/finance/payments/file/${r.id_batch}/`;
+							await load();
+						} catch (e) {
+							fail(e);
+						}
+					});
+				const q = new URLSearchParams(location.search);
+				load()
+					.then(async () => {
+						if (Number(q.get("id"))) open((await post("/api/finance/payments/get/", { id: Number(q.get("id")) })).row);
+					})
+					.catch(fail);
+			})();
+		</script>
+	</body>
+</html>

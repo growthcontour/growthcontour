@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('projects.timesheet') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('projects.timesheet') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/" aria-label="<%= i18n.__('projects.home') %>"><i class="fas fa-home"></i></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/projects/"><%= i18n.__('projects.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('projects.timesheet') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/projects/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<main class="container-fluid mt-3 mb-4">
+			<div class="alert alert-success rounded-0 py-1 px-2 small d-flex align-items-center gap-2 d-none" id="timer" role="status">
+				<i class="fa-solid fa-stopwatch"></i><span><%= i18n.__('projects.timer_running') %>:</span><a class="fw-semibold text-truncate" id="timer-text" href="#"></a>
+				<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 ms-auto" id="timer-stop"><i class="fa-solid fa-stop me-1"></i><%= i18n.__('projects.timer_stop') %></button>
+			</div>
+			<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+				<button type="button" class="btn btn-sm btn-secondary rounded-0" id="w-prev" aria-label="<%= i18n.__('projects.prev_week') %>"><i class="fa-solid fa-chevron-left"></i></button>
+				<h2 class="h6 mb-0" id="w-title" aria-live="polite"></h2>
+				<button type="button" class="btn btn-sm btn-secondary rounded-0" id="w-next" aria-label="<%= i18n.__('projects.next_week') %>"><i class="fa-solid fa-chevron-right"></i></button>
+				<button type="button" class="btn btn-sm btn-secondary rounded-0" id="w-now"><%= i18n.__('projects.this_week') %></button>
+				<span class="ms-auto small" id="w-total"></span>
+				<button type="button" class="btn btn-sm btn-primary rounded-0" id="w-submit"><i class="fa-solid fa-paper-plane me-1"></i><%= i18n.__('projects.submit_week') %></button>
+			</div>
+			<div class="form-text mt-0 mb-2"><%= i18n.__('projects.timesheet_hint') %></div>
+			<div class="card border-primary rounded-0 mb-3">
+				<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('projects.timesheet') %></span></div>
+				<div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0 text-center" id="grid"></table></div>
+			</div>
+
+			<form class="card rounded-0 mb-3" id="add">
+				<div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.add_time') %></div>
+				<div class="card-body row g-2">
+					<div class="col-md-5"><label class="form-label small" for="a-task"><%= i18n.__('projects.task') %></label><select class="form-select form-select-sm rounded-0" id="a-task" required></select></div>
+					<div class="col-6 col-md-2"><label class="form-label small" for="a-date"><%= i18n.__('projects.work_date') %></label><input type="date" class="form-control form-control-sm rounded-0" id="a-date" required /></div>
+					<div class="col-6 col-md-1"><label class="form-label small" for="a-hours"><%= i18n.__('projects.hours') %></label><input type="number" min="0.02" max="24" step="0.25" class="form-control form-control-sm rounded-0" id="a-hours" required /></div>
+					<div class="col-md-3"><label class="form-label small" for="a-note"><%= i18n.__('projects.time_note') %></label><input class="form-control form-control-sm rounded-0" id="a-note" maxlength="500" /></div>
+					<div class="col-md-1 d-flex align-items-end"><button type="submit" class="btn btn-sm btn-primary rounded-0 w-100"><%= i18n.__('projects.add') %></button></div>
+					<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="a-billable" checked /><label class="form-check-label small" for="a-billable"><%= i18n.__('projects.billable') %></label></div></div>
+				</div>
+			</form>
+
+			<h2 class="h6"><%= i18n.__('projects.entries') %></h2>
+			<div class="card border-primary rounded-0">
+				<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('projects.timesheet') %></span></div>
+				<div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody id="list"></tbody></table></div>
+			</div>
+		</main>
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+ <script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('projects')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const $ = (id) => document.getElementById(id);
+				const listGrid = gcGrid("list");
+				const weekGrid = gcGrid("grid");
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const fd = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+				const hours = (m) => Math.round((m / 60) * 100) / 100;
+				const ST_BADGE = { draft: "text-bg-light border", submitted: "text-bg-info", approved: "text-bg-success", rejected: "text-bg-danger" };
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				let WEEK = local(new Date());
+				let DATA = null;
+				const keyOf = (r) => (r.code ? r.code + "-" + r.number : "#" + r.id_task);
+				const shift = (d, n) => {
+					const x = new Date(d + "T00:00:00");
+					x.setDate(x.getDate() + n);
+					return local(x);
+				};
+				async function load() {
+					try {
+						DATA = await post("/api/projects/timesheet/", { week: WEEK });
+						draw();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				function draw() {
+					const days = Array.from({ length: 7 }, (_, i) => shift(DATA.from, i));
+					$("w-title").textContent = fd(DATA.from) + " — " + fd(DATA.to);
+					const byTask = new Map();
+					DATA.rows.forEach((r) => {
+						if (!byTask.has(r.id_task)) byTask.set(r.id_task, { r, d: {} });
+						const t = byTask.get(r.id_task);
+						if (r.status !== "rejected") t.d[String(r.work_date).slice(0, 10)] = (t.d[String(r.work_date).slice(0, 10)] || 0) + r.minutes;
+					});
+					const dayTotal = days.map((d) => [...byTask.values()].reduce((a, t) => a + (t.d[d] || 0), 0));
+					const total = dayTotal.reduce((a, b) => a + b, 0);
+					$("w-total").textContent = L.week_total.replace("[n]", hours(total));
+					const head = `<thead><tr><th scope="col" class="text-start">${esc(L.task)}</th>${days.map((d) => `<th scope="col">${esc(new Date(d + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric" }))}</th>`).join("")}<th scope="col">${esc(L.total)}</th></tr></thead>`;
+					const body = [...byTask.values()]
+						.map(({ r, d }) => {
+							const sum = Object.values(d).reduce((a, b) => a + b, 0);
+							const link = r.id_project ? `/projects/${r.id_project}/?task=${r.id_task}` : "#";
+							return `<tr><th scope="row" class="text-start fw-normal"><a href="${link}">${esc(keyOf(r))}</a> ${esc(r.title)} <span class="small text-muted">${esc(r.project_name || "")}</span></th>${days.map((x) => `<td>${d[x] ? hours(d[x]) : ""}</td>`).join("")}<td class="fw-semibold">${hours(sum)}</td></tr>`;
+						})
+						.join("");
+					const foot = `<tfoot><tr><th scope="row" class="text-start">${esc(L.total)}</th>${dayTotal.map((m) => `<td class="fw-semibold">${m ? hours(m) : ""}</td>`).join("")}<td class="fw-bold">${hours(total)}</td></tr></tfoot>`;
+					weekGrid.set(head + `<tbody>${body || `<tr><td colspan="9" class="text-muted">${esc(L.no_time)}</td></tr>`}</tbody>` + foot);
+					listGrid.set(DATA.rows
+						.map(
+							(r) => `<tr><td class="text-nowrap">${esc(fd(r.work_date))}</td><td>${esc(keyOf(r))} ${esc(r.title)}</td><td class="text-nowrap fw-semibold">${hours(r.minutes)} ${esc(L.h)}</td>
+							<td>${esc(r.note || "")}${r.reject_note ? `<div class="small text-danger">${esc(r.reject_note)}</div>` : ""}</td>
+							<td>${r.billable ? "" : `<span class="badge text-bg-light border rounded-0">${esc(L.not_billable)}</span>`}</td>
+							<td><span class="badge rounded-0 ${ST_BADGE[r.status] || ""}">${esc(L.ts[r.status] || r.status)}</span></td>
+							<td class="text-end">${["draft", "rejected"].includes(r.status) ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1 me-2" data-edit="${r.id}" aria-label="${esc(L.edit)}"><i class="fa-solid fa-pen"></i></button><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-del="${r.id}" aria-label="${esc(L.remove)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</td></tr>`
+						)
+						.join(""));
+					$("w-submit").disabled = !DATA.rows.some((r) => r.status === "draft" || r.status === "rejected");
+				}
+				$("w-prev").addEventListener("click", () => ((WEEK = shift(DATA.from, -7)), load()));
+				$("w-next").addEventListener("click", () => ((WEEK = shift(DATA.from, 7)), load()));
+				$("w-now").addEventListener("click", () => ((WEEK = local(new Date())), load()));
+				$("w-submit").addEventListener("click", async () => {
+					if (!(await gcDialog.confirm(L.submit_week_q, {}))) return;
+					try {
+						const r = await post("/api/projects/timesheet/submit/", { from: DATA.from, to: DATA.to });
+						gcDialog.success(L.submitted_n.replace("[n]", r.count));
+						load();
+					} catch (e) {
+						fail(e);
+					}
+				});
+				$("list").addEventListener("click", async (e) => {
+					const del = e.target.closest("[data-del]");
+					const ed = e.target.closest("[data-edit]");
+					try {
+						if (del && (await gcDialog.confirm(L.delete_time_q, { danger: true }))) {
+							await post(`/api/projects/time/${del.dataset.del}/delete/`);
+							load();
+						} else if (ed) {
+							const r = DATA.rows.find((x) => x.id === Number(ed.dataset.edit));
+							const v = await gcDialog.prompt(L.hours, String(hours(r.minutes)));
+							if (v === null || !Number(String(v).replace(",", "."))) return;
+							await post(`/api/projects/time/${r.id}/update/`, { hours: Number(String(v).replace(",", ".")) });
+							load();
+						}
+					} catch (err) {
+						fail(err);
+					}
+				});
+				// Задачі для запису: мої відкриті задачі проєктів
+				post("/api/projects/my/tasks/", { done: true })
+					.then((d) => {
+						$("a-task").innerHTML = d.rows.filter((t) => t.id_project).map((t) => `<option value="${t.id}">${esc(t.code + "-" + t.number)} ${esc(t.title)}</option>`).join("") || `<option value="">${esc(L.my_empty)}</option>`;
+					})
+					.catch(fail);
+				$("a-date").value = local(new Date());
+				$("add").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post(`/api/projects/tasks/${Number($("a-task").value)}/time/add/`, { hours: Number($("a-hours").value), work_date: $("a-date").value, note: $("a-note").value, billable: $("a-billable").checked });
+						$("a-hours").value = "";
+						$("a-note").value = "";
+						WEEK = $("a-date").value;
+						load();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				// Запущений таймер
+				async function timer() {
+					try {
+						const t = (await post("/api/projects/timer/")).timer;
+						$("timer").classList.toggle("d-none", !t);
+						if (t) {
+							$("timer-text").textContent = (t.code ? t.code + "-" + t.number : "#" + t.id_task) + " " + t.title;
+							$("timer-text").href = t.id_project ? `/projects/${t.id_project}/?task=${t.id_task}` : "#";
+						}
+					} catch (e) {}
+				}
+				$("timer-stop").addEventListener("click", async () => {
+					try {
+						await post("/api/projects/timer/stop/");
+						timer();
+						load();
+					} catch (e) {
+						fail(e);
+					}
+				});
+				timer();
+				load();
+			})();
+		</script>
+	</body>
+</html>

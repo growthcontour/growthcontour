@@ -1,0 +1,353 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('modules.accountingUA.fm.title') %></title>
+		<%- include('../../../views/partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.fm-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../views/partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('modules.accountingUA.fm.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('modules.accountingUA.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/modules/accountingUA/"><%= i18n.__('modules.accountingUA.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('modules.accountingUA.fm.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/modules/accountingUA/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!orgs.length) { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('modules.accountingUA.tx.no_orgs') %> <a href="/settings/organizations/"><%= i18n.__('modules.accountingUA.tx.orgs_link') %></a></div>
+				<% } else { %>
+				<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+					<div>
+						<label class="form-label small mb-1" for="org"><%= i18n.__('modules.accountingUA.tx.organization') %></label>
+						<select class="form-select form-select-sm rounded-0" id="org"><% orgs.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select>
+					</div>
+					<div>
+						<label class="form-label small mb-1" for="from"><%= i18n.__('modules.accountingUA.fm.from') %></label>
+						<input type="date" class="form-control form-control-sm rounded-0" id="from" />
+					</div>
+					<div>
+						<label class="form-label small mb-1" for="to"><%= i18n.__('modules.accountingUA.fm.to') %></label>
+						<input type="date" class="form-control form-control-sm rounded-0" id="to" />
+					</div>
+					<button type="button" class="btn btn-sm btn-secondary rounded-0" id="reload"><i class="fas fa-rotate"></i> <%= i18n.__('modules.accountingUA.fm.show') %></button>
+				</div>
+
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-cash" type="button"><%= i18n.__('modules.accountingUA.fm.tab_cash') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-receipts" type="button"><%= i18n.__('modules.accountingUA.fm.tab_receipts') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-adv" type="button"><%= i18n.__('modules.accountingUA.fm.tab_advance') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-core" type="button"><%= i18n.__('modules.accountingUA.fm.tab_core') %></button></li>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<!-- ═══ Каса ═══ -->
+					<div class="tab-pane fade show active" id="t-cash">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.fm.cash_help') %></div>
+						<div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+							<div>
+								<label class="form-label small mb-1" for="acc"><%= i18n.__('modules.accountingUA.fm.account') %></label>
+								<select class="form-select form-select-sm rounded-0" id="acc"></select>
+							</div>
+							<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="assign"><%= i18n.__('modules.accountingUA.fm.assign') %></button><% } %>
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" data-book="ko3"><i class="fas fa-print"></i> <%= i18n.__('modules.accountingUA.fm.ko3') %></button>
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" data-book="ko4"><i class="fas fa-print"></i> <%= i18n.__('modules.accountingUA.fm.ko4') %></button>
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" data-book="cash_inv"><i class="fas fa-print"></i> <%= i18n.__('modules.accountingUA.pf.cash_inv') %></button>
+						</div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.fm.tab_cash') %></span></div>
+							<div id="cash-body"></div>
+						</div>
+					</div>
+					<!-- ═══ Прибуткові накладні ═══ -->
+					<div class="tab-pane fade" id="t-receipts">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.fm.receipts_help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.fm.tab_receipts') %></span></div>
+							<div id="rc-body"></div>
+						</div>
+					</div>
+					<!-- ═══ Авансові звіти ═══ -->
+					<div class="tab-pane fade" id="t-adv">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.fm.advance_help') %> <a href="/finance/imprest/"><%= i18n.__('modules.accountingUA.fm.imprest_link') %></a></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.fm.tab_advance') %></span></div>
+							<div id="adv-body"></div>
+						</div>
+					</div>
+					<!-- ═══ Документи ядра ═══ -->
+					<div class="tab-pane fade" id="t-core">
+						<div class="form-text mt-0 mb-3"><%= i18n.__('modules.accountingUA.fm.core_help') %></div>
+						<ul class="list-unstyled mb-0">
+							<li class="mb-2"><a href="/orders/documents/"><i class="fas fa-file-invoice me-1"></i> <%= i18n.__('modules.accountingUA.fm.core_orders') %></a></li>
+							<li class="mb-2"><a href="/settings/documents/"><i class="fas fa-pen-ruler me-1"></i> <%= i18n.__('modules.accountingUA.fm.core_templates') %></a></li>
+							<li class="mb-2"><a href="/finance/settlements/"><i class="fas fa-scale-balanced me-1"></i> <%= i18n.__('modules.accountingUA.fm.core_settlements') %></a></li>
+							<li><a href="/settings/organizations/"><i class="fas fa-building me-1"></i> <%= i18n.__('modules.accountingUA.fm.core_orgs') %></a></li>
+						</ul>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<!-- Реквізити ПКО / ВКО -->
+		<div class="modal fade" id="m-cash" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content rounded-0" id="f-cash">
+					<div class="modal-header"><h5 class="modal-title" id="m-cash-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<input type="hidden" id="c-id" />
+						<div class="mb-2"><label class="form-label small mb-1" for="c-party"><%= i18n.__('modules.accountingUA.fm.party') %></label><input class="form-control form-control-sm rounded-0" id="c-party" maxlength="255" /></div>
+						<div class="mb-2"><label class="form-label small mb-1" for="c-basis"><%= i18n.__('modules.accountingUA.fm.basis') %></label><input class="form-control form-control-sm rounded-0" id="c-basis" maxlength="500" /></div>
+						<div class="mb-2"><label class="form-label small mb-1" for="c-att"><%= i18n.__('modules.accountingUA.fm.attachment') %></label><input class="form-control form-control-sm rounded-0" id="c-att" maxlength="255" /></div>
+						<div class="mb-2" id="c-doc-wrap"><label class="form-label small mb-1" for="c-doc"><%= i18n.__('modules.accountingUA.fm.id_document') %></label><input class="form-control form-control-sm rounded-0" id="c-doc" maxlength="255" /><div class="form-text"><%= i18n.__('modules.accountingUA.fm.id_document_help') %></div></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('modules.accountingUA.fm.cancel') %></button> <button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('modules.accountingUA.fm.save') %></button></div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../../views/partials/footer'); %>
+		<%- include('../../../views/partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const ORGS = <%- JSON.stringify(orgs).replace(/</g, '\\u003c') %>;
+				const EDIT = <%- JSON.stringify(!!perm.edit) %>;
+				if (!ORGS.length) return;
+				const API = "/api/module/accountingUA/";
+				const LANG = document.documentElement.lang || undefined;
+				const $ = (id) => document.getElementById(id);
+				const cashBodyTable = new Tabulator("#cash-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.fm.no_cash') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.fm.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.doc') %>", field: "doc", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.account') %>", field: "account", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.party') %>", field: "party", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.description') %>", field: "description", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const rcBodyTable = new Tabulator("#rc-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.fm.no_receipts') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.fm.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.number') %>", field: "number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.supplier') %>", field: "supplier", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.supplier_doc') %>", field: "supplier_doc", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.warehouse') %>", field: "warehouse", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.lines') %>", field: "lines", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const advBodyTable = new Tabulator("#adv-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.fm.no_advances') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.fm.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.number') %>", field: "number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.employee') %>", field: "employee", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.purpose') %>", field: "purpose", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.fm.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const nf = new Intl.NumberFormat(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const num = (v) => nf.format(Number(v) || 0);
+				const dt = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const fill = (text, vars) => String(text).replace(/\{\{(\w+)\}\}/g, (_, n) => (vars && vars[n] !== undefined ? vars[n] : ""));
+				const org = () => Number($("org").value);
+				async function post(url, body) {
+					const r = await fetch(API + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(Object.assign({ id_organization: org() }, body || {})) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.error || "<%= i18n.__('modules.accountingUA.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const pad = (n) => String(n).padStart(2, "0");
+				const now = new Date();
+				$("from").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+				$("to").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+				try {
+					const saved = JSON.parse(localStorage.getItem("ua_forms_ctx") || "{}");
+					if (saved.org && ORGS.some((o) => o.id === saved.org)) $("org").value = saved.org;
+				} catch (e) {}
+				const period = () => ({ from: $("from").value, to: $("to").value });
+				const printUrl = (q) => "/modules/accountingUA/forms/print/?" + new URLSearchParams(Object.assign({ org: org() }, q)).toString();
+				const open = (q) => window.open(printUrl(q), "_blank", "noopener");
+
+				/* ═══ Каса ═══ */
+				let CASH = [];
+				async function loadAccounts() {
+					const rows = (await post("forms/accounts/")).rows;
+					$("acc").innerHTML = `<option value=""><%= i18n.__('modules.accountingUA.fm.all_accounts') %></option>` + rows.map((a) => `<option value="${a.id}">${esc(a.name)} · ${esc(a.currency)}</option>`).join("");
+					if (rows.length === 1) $("acc").value = rows[0].id;
+				}
+				async function loadCash() {
+					CASH = (await post("forms/cash/", Object.assign(period(), { id_account: $("acc").value || null }))).rows;
+					cashBodyTable.setData(
+						CASH.map((r) => {
+							const name = r.kind === "pko" ? <%- JSON.stringify(i18n.__('modules.accountingUA.fm.pko')) %> : "<%= i18n.__('modules.accountingUA.fm.vko') %>";
+							const doc = r.number ? `${esc(name)} № ${r.number}` : `<span class="text-muted">${esc(name)} — <%= i18n.__('modules.accountingUA.fm.no_number') %></span>`;
+							const acts = r.id_form ? `<button class="btn btn-sm btn-primary rounded-0 py-0 px-1 me-2" data-print="${r.kind}" data-id="${r.id_form}"><%= i18n.__('modules.accountingUA.fm.print') %></button>${EDIT ? `<button class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-cedit="${r.id_form}"><%= i18n.__('modules.accountingUA.fm.edit') %></button>` : ""}` : "";
+							return {
+								_attr: { class: r.void ? "text-decoration-line-through text-muted" : "" },
+								date: dt(r.date),
+								doc: doc,
+								account: esc(r.account),
+								party: esc(r.party),
+								description: esc(r.description),
+								amount: `${r.kind === "vko" ? "−" : ""}${num(r.amount)} ${esc(r.currency)}`,
+								actions: acts,
+							};
+						})
+					);
+				}
+				if ($("assign"))
+					$("assign").addEventListener("click", async () => {
+						const n = CASH.filter((r) => !r.id_form && !r.void).length;
+						if (!n) return gcDialog.alert("<%= i18n.__('modules.accountingUA.fm.nothing_to_assign') %>");
+						if (!(await gcDialog.confirm(fill("<%= i18n.__('modules.accountingUA.fm.assign_q') %>", { n })))) return;
+						try {
+							const r = await post("forms/cash/assign/", Object.assign(period(), { id_account: $("acc").value || null }));
+							notyf.success(fill("<%= i18n.__('modules.accountingUA.fm.assigned') %>", { n: r.created }));
+							await loadCash();
+						} catch (e) {
+							fail(e);
+						}
+					});
+				document.querySelectorAll("[data-book]").forEach((b) =>
+					b.addEventListener("click", () => {
+						if (!$("acc").value) return gcDialog.alert("<%= i18n.__('modules.accountingUA.fm.choose_account') %>");
+						open(Object.assign({ doc: b.dataset.book, account: $("acc").value, date: $("to").value }, period()));
+					})
+				);
+				const modal = () => bootstrap.Modal.getOrCreateInstance($("m-cash"));
+				$("cash-body").addEventListener("click", async (e) => {
+					const p = e.target.closest("[data-print]");
+					if (p) return open({ doc: p.dataset.print, id: p.dataset.id });
+					const ed = e.target.closest("[data-cedit]");
+					if (!ed) return;
+					try {
+						const it = (await post("forms/cash/get/", { id: ed.dataset.cedit })).item;
+						$("c-id").value = ed.dataset.cedit;
+						$("m-cash-title").textContent = `${it.kind === "pko" ? <%- JSON.stringify(i18n.__('modules.accountingUA.fm.pko')) %> : "<%= i18n.__('modules.accountingUA.fm.vko') %>"} № ${it.number}`;
+						$("c-party").value = it.party;
+						$("c-basis").value = it.basis;
+						$("c-att").value = it.attachment;
+						$("c-doc").value = it.document;
+						$("c-doc-wrap").classList.toggle("d-none", it.kind !== "vko");
+						modal().show();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("f-cash").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post("forms/cash/save/", { id: $("c-id").value, party: $("c-party").value, basis: $("c-basis").value, attachment: $("c-att").value, document: $("c-doc").value });
+						modal().hide();
+						notyf.success("<%= i18n.__('modules.accountingUA.fm.saved') %>");
+						await loadCash();
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Прибуткові накладні ═══ */
+				async function loadReceipts() {
+					const rows = (await post("forms/receipts/", period())).rows;
+					rcBodyTable.setData(
+						rows.map((r) => ({
+							date: dt(r.date),
+							number: esc(r.number),
+							supplier: esc(r.supplier),
+							supplier_doc: esc(r.external_number),
+							warehouse: esc(r.warehouse),
+							lines: r.lines,
+							amount: `${num(r.total)} ${esc(r.currency)}`,
+							actions: `<button class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-print="receipt" data-id="${r.id}"><%= i18n.__('modules.accountingUA.fm.print') %></button>`,
+						}))
+					);
+				}
+				$("rc-body").addEventListener("click", (e) => {
+					const p = e.target.closest("[data-print]");
+					if (p) open({ doc: "receipt", id: p.dataset.id });
+				});
+
+				/* ═══ Авансові звіти ═══ */
+				async function loadAdvances() {
+					const rows = (await post("forms/advances/", { year: ($("to").value || "").slice(0, 4) })).rows;
+					advBodyTable.setData(
+						rows.map((r) => ({
+							date: dt(r.date),
+							number: esc(r.number),
+							employee: esc(r.employee),
+							purpose: esc(r.purpose),
+							status: `<span class="badge rounded-0 ${r.status === "approved" ? "bg-success" : "bg-secondary"}">${esc({ submitted: "<%= i18n.__('modules.accountingUA.fm.st_submitted') %>", approved: "<%= i18n.__('modules.accountingUA.fm.st_approved') %>" }[r.status])}</span>`,
+							amount: `${num(r.total)} ${esc(r.currency)}`,
+							actions: `<button class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-print="advance" data-id="${r.id}"><%= i18n.__('modules.accountingUA.fm.print') %></button>`,
+						}))
+					);
+				}
+				$("adv-body").addEventListener("click", (e) => {
+					const p = e.target.closest("[data-print]");
+					if (p) open({ doc: "advance", id: p.dataset.id });
+				});
+
+				async function reloadData() {
+					if (!$("from").value || !$("to").value || $("from").value > $("to").value) return gcDialog.alert("<%= i18n.__('modules.accountingUA.e.date') %>");
+					await Promise.all([loadCash(), loadReceipts(), loadAdvances()]).catch(fail);
+				}
+				async function reloadAll() {
+					try {
+						localStorage.setItem("ua_forms_ctx", JSON.stringify({ org: org() }));
+					} catch (e) {}
+					await loadAccounts().catch(fail);
+					await reloadData();
+				}
+				$("org").addEventListener("change", reloadAll);
+				$("acc").addEventListener("change", () => loadCash().catch(fail));
+				$("reload").addEventListener("click", reloadData);
+				reloadAll();
+			})();
+		</script>
+	</body>
+</html>

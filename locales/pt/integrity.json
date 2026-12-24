@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "Controlo de integridade",
+		"help": "Verifica se o livro concorda consigo próprio, com os documentos, o armazém, o dinheiro e as contas correntes. A verificação não altera a contabilidade. Todos os livros são verificados automaticamente todas as noites.",
+		"no_ledgers": "Não há livros com plano de contas. Crie um livro na página",
+		"f": {
+			"ledger": "Livro",
+			"from": "Documentos de",
+			"to": "Documentos até",
+			"what": "Ocorrência",
+			"object": "Objeto",
+			"date": "Data",
+			"expected": "Esperado",
+			"actual": "No livro",
+			"diff": "Diferença"
+		},
+		"start": "Verificar",
+		"range_help": "O período limita apenas a comparação dos documentos com os lançamentos. As restantes verificações abrangem todo o livro. Datas vazias: mês anterior e atual.",
+		"history": "Verificações anteriores",
+		"empty": "O livro ainda não foi verificado",
+		"running": "Verificação em curso: {{step}}. Pode fechar a página, o resultado será guardado.",
+		"all_ok": "Nenhuma divergência encontrada",
+		"found": "Verificações com erros: {{errors}}, com avisos: {{warnings}}",
+		"auto": "Automático",
+		"partial": "Documentos verificados: {{checked}} de {{total}}. Para verificar o resto, escolha um período mais curto.",
+		"docs_checked": "Documentos verificados: {{n}}.",
+		"ops_checked": "Lançamentos verificados: {{n}}.",
+		"shown": "Mostrados {{n}} de {{total}}",
+		"server": "Não foi possível carregar os dados",
+		"check": {
+			"chain": "Cadeia de lançamentos",
+			"numbers": "Números dos lançamentos",
+			"structure": "Conteúdo dos lançamentos",
+			"balances": "Totais mensais",
+			"reversals": "Estornos",
+			"duplicates": "Lançamento duplicado",
+			"closed": "Períodos fechados",
+			"dimensions": "Dimensões das contas",
+			"queue": "Filas de processamento",
+			"documents": "Documentos e lançamentos",
+			"money": "Caixas e contas bancárias",
+			"settlements": "Contas correntes",
+			"stock": "Inventários",
+			"assets": "Ativos fixos e intangíveis"
+		},
+		"chelp": {
+			"chain": "Cada lançamento contém o código de controlo do anterior. Uma quebra significa que os dados foram alterados na base fora do sistema.",
+			"numbers": "Os números de lançamento do ano são sequenciais. Uma falha significa um lançamento eliminado ou um número alterado manualmente na numeração.",
+			"structure": "Os lançamentos têm linhas, os valores e as datas coincidem e as contas pertencem ao plano do livro.",
+			"balances": "Os totais mensais usados nos relatórios são iguais à soma dos lançamentos.",
+			"reversals": "Cada estorno está ligado ao seu lançamento e é igual com sinal contrário.",
+			"duplicates": "Um documento tem apenas um lançamento válido no livro.",
+			"closed": "Nos períodos fechados não há lançamentos efetuados após o fecho.",
+			"dimensions": "As dimensões obrigatórias estão preenchidas e os seus valores existem nas listas.",
+			"queue": "Documentos e produtos que o sistema não conseguiu processar.",
+			"documents": "Os documentos do período estão lançados exatamente com os dados atuais.",
+			"money": "Os saldos de caixas e bancos são iguais às contas de dinheiro do livro. Causa frequente de diferença: faltam saldos iniciais ou há um lançamento manual.",
+			"settlements": "Os saldos de clientes e fornecedores são iguais às contas de terceiros do livro.",
+			"stock": "O valor das mercadorias nos armazéns é igual às contas de inventário. As diferenças de arredondamento são lançadas no fecho do mês.",
+			"assets": "O valor dos ativos nas fichas é igual às contas de ativos do livro."
+		},
+		"status": {
+			"ok": "Correto",
+			"warning": "Aviso",
+			"error": "Erro",
+			"failed": "Não executado",
+			"skipped": "Ignorado"
+		},
+		"reason": {
+			"no_numbers": "Ainda não foram emitidos números neste período.",
+			"no_accounts": "Não há contas para verificar.",
+			"no_assets": "Não há ativos."
+		},
+		"run": {
+			"running": "Em curso",
+			"done": "Concluído",
+			"failed": "Interrompido"
+		},
+		"fix": {
+			"balances": "Recalcular totais",
+			"documents": "Lançar documentos de novo",
+			"queue": "Repetir o processamento"
+		},
+		"fixq": {
+			"balances": "Recalcular os totais do livro a partir dos lançamentos? Os lançamentos não mudam.",
+			"documents": "Lançar de novo os documentos encontrados? Os lançamentos antigos serão estornados e criados novos com os dados atuais. Os documentos de períodos fechados serão lançados com data aberta.",
+			"queue": "Repetir o processamento de todos os documentos e produtos com erros?"
+		},
+		"fixed": {
+			"balances": "Totais recalculados. Execute a verificação novamente.",
+			"documents": "Documentos em fila: {{n}}. Serão processados em poucos minutos.",
+			"queue": "Em fila: {{n}}. O processamento demora alguns minutos."
+		},
+		"kind": {
+			"broken": "A cadeia quebra no lançamento",
+			"number": "Número emitido, lançamento em falta",
+			"no_entries": "Lançamento sem linhas",
+			"total": "O valor do lançamento difere da soma das linhas",
+			"head": "A data ou o livro das linhas difere do lançamento",
+			"account": "A conta não está no plano do livro",
+			"orphan": "Linhas sem lançamento efetuado",
+			"month": "Total da conta no mês",
+			"month_dims": "Dimensões ou quantidade no total mensal",
+			"reversal_none": "Lançamento marcado como estornado, mas falta o estorno",
+			"reversal_sum": "O valor do estorno difere do lançamento",
+			"reversal_link": "O estorno não está ligado ao lançamento",
+			"duplicate": "Documento lançado várias vezes",
+			"after_close": "Lançado após o fecho do período",
+			"dim_empty": "Dimensão obrigatória por preencher",
+			"dim_lost": "O valor da dimensão não está na lista",
+			"queue": "Documento não processado",
+			"valuation": "Custo não calculado",
+			"doc_missing": "Documento não lançado",
+			"doc_changed": "Documento alterado após o lançamento",
+			"doc_rules": "Regras alteradas após o lançamento",
+			"doc_extra": "Lançamento sem documento",
+			"doc_no_rules": "Não há regra de lançamento",
+			"doc_failed": "Não foi possível verificar o documento",
+			"money": "O saldo difere",
+			"money_none": "Lançamentos sem caixa ou conta bancária",
+			"party_client": "Cliente",
+			"party_supplier": "Fornecedor",
+			"party_none": "Lançamentos sem terceiro",
+			"stock_unposted": "Movimento de armazém sem lançamento",
+			"stock_manual": "Lançamento sem movimento de armazém",
+			"stock_different": "O valor do lançamento difere do armazém",
+			"asset": "Valor na conta"
+		},
+		"e": {
+			"ledger": "Livro não encontrado ou desativado",
+			"forbidden": "Sem acesso a este livro",
+			"chart": "O livro não tem plano de contas",
+			"range": "Verifique as datas: até um ano, não posterior a hoje",
+			"running": "Já está em curso uma verificação deste livro",
+			"fix": "Esta correção não está disponível",
+			"server": "Erro do servidor"
+		},
+		"n_title": "{{org}}: o controlo de integridade encontrou novos erros ({{n}})"
+	}
+}

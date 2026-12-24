@@ -1,0 +1,210 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('approvals.routes') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('approvals.routes') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('header.nav.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/approvals/"><%= i18n.__('approvals.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('approvals.routes') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/approvals/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="d-flex gap-3 align-items-start mb-3">
+					<div class="small text-muted"><%= i18n.__('approvals.routes_help') %></div>
+					<% if (perm.add) { %><button type="button" class="btn btn-sm btn-primary rounded-0 ms-auto text-nowrap" id="add"><i class="fa-solid fa-plus"></i> <%= i18n.__('approvals.add') %></button><% } %>
+				</div>
+				<div class="card border-primary rounded-0">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('approvals.routes') %></span></div>
+					<div id="rows"></div>
+				</div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="form">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('approvals.route') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('approvals.cancel') %>"></button></div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-md-8"><label class="form-label small mb-1" for="r-name"><%= i18n.__('approvals.f.name') %></label><input class="form-control form-control-sm rounded-0" id="r-name" maxlength="191" required /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="r-sort"><%= i18n.__('approvals.f.sort') %></label><input type="number" min="0" class="form-control form-control-sm rounded-0" id="r-sort" /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="r-type"><%= i18n.__('approvals.f.doc_type') %></label><select class="form-select form-select-sm rounded-0" id="r-type"><% types.forEach((t) => { %><option value="<%= t.type %>"><%= t.name %></option><% }) %></select></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="r-kind"><%= i18n.__('approvals.f.kind') %></label><select class="form-select form-select-sm rounded-0" id="r-kind"></select></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="r-org"><%= i18n.__('approvals.f.organization') %></label><select class="form-select form-select-sm rounded-0" id="r-org"><option value=""><%= i18n.__('approvals.all_orgs') %></option><% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="r-from"><%= i18n.__('approvals.f.from') %>, <%= currency %></label><input class="form-control form-control-sm rounded-0" id="r-from" inputmode="decimal" /></div>
+							<div class="col-md-4"><label class="form-label small mb-1" for="r-to"><%= i18n.__('approvals.f.to') %>, <%= currency %></label><input class="form-control form-control-sm rounded-0" id="r-to" inputmode="decimal" /></div>
+							<div class="col-12">
+								<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="r-author" /><label class="form-check-label" for="r-author"><%= i18n.__('approvals.f.allow_author') %></label></div>
+								<div class="form-check" id="auto-box"><input class="form-check-input rounded-0" type="checkbox" id="r-auto" /><label class="form-check-label" for="r-auto"><%= i18n.__('approvals.f.auto_complete') %></label></div>
+								<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="r-active" /><label class="form-check-label" for="r-active"><%= i18n.__('approvals.f.active') %></label></div>
+							</div>
+						</div>
+						<div class="d-flex align-items-center mt-3 mb-2"><b><%= i18n.__('approvals.f.steps') %></b><button type="button" class="btn btn-sm btn-secondary rounded-0 ms-auto" id="add-step"><i class="fa-solid fa-plus"></i> <%= i18n.__('approvals.add_step') %></button></div>
+						<div id="steps"></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('approvals.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('approvals.save') %></button></div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(() => {
+				const TYPES = <%- JSON.stringify(types).replace(/</g, '\\u003c') %>;
+				const USERS = <%- JSON.stringify(users).replace(/</g, '\\u003c') %>;
+				const GROUPS = <%- JSON.stringify(groups).replace(/</g, '\\u003c') %>;
+				const ORGS = <%- JSON.stringify(organizations.map((o) => ({ id: o.id, name: o.name }))).replace(/</g, '\\u003c') %>;
+				const PERM = <%- JSON.stringify(perm) %>;
+				const $ = (id) => document.getElementById(id);
+				const rowsTable = new Tabulator("#rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('approvals.routes_empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('approvals.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('approvals.f.doc_type') %>", field: "doc_type", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('approvals.f.organization') %>", field: "organization", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('approvals.f.amount') %>, <%= currency %>", field: "amount", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('approvals.f.steps') %>", field: "steps", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const nameOf = (a) => (a.user ? (USERS.find((u) => u.id === a.user) || { name: "#" + a.user }).name : (GROUPS.find((g) => g.id === a.group) || { name: "#" + a.group }).name);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('approvals.e.server') %>");
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+				let ROWS = [];
+				let CUR = null;
+				const modal = new bootstrap.Modal($("modal"));
+
+				async function load() {
+					ROWS = (await post("/api/approvals/routes/")).rows;
+					rowsTable.setData(
+						ROWS.map((r) => {
+							const t = TYPES.find((x) => x.type === r.doc_type) || { name: r.doc_type, kinds: [] };
+							const k = t.kinds.find((x) => x.kind === r.doc_kind);
+							const o = ORGS.find((x) => x.id === r.id_organization);
+							return {
+								_attr: { class: r.active ? "" : "text-muted" },
+								name: `${esc(r.name)}${r.active ? "" : ` <span class="badge rounded-0 text-bg-secondary"><%= i18n.__('approvals.off') %></span>`}${r.auto_complete ? ` <span class="badge rounded-0 text-bg-info"><%= i18n.__('approvals.auto') %></span>` : ""}`,
+								doc_type: `${esc(t.name)}<div class="small text-muted">${esc(k ? k.name : "<%= i18n.__('approvals.all_kinds') %>")}</div>`,
+								organization: esc(r.id_organization ? (o ? o.name : "#" + r.id_organization) : "<%= i18n.__('approvals.all_orgs') %>"),
+								amount: `${esc(r.amount_from || "0")} – ${esc(r.amount_to || "∞")}`,
+								steps: `${r.steps.map((s, i) => `<div>${i + 1}. ${s.name ? esc(s.name) + ": " : ""}${esc(s.approvers.map(nameOf).join(", "))}${s.approvers.length > 1 ? ` (${esc(({ server: "<%= i18n.__('approvals.e.server') %>", empty: "<%= i18n.__('approvals.routes_empty') %>", all_kinds: "<%= i18n.__('approvals.all_kinds') %>", all_orgs: "<%= i18n.__('approvals.all_orgs') %>", any: "<%= i18n.__('approvals.need.any') %>", all: "<%= i18n.__('approvals.need.all') %>", step_name: "<%= i18n.__('approvals.f.step_name') %>", days: "<%= i18n.__('approvals.f.days') %>", users: "<%= i18n.__('approvals.f.users') %>", groups: "<%= i18n.__('approvals.f.groups') %>", add_approver: "<%= i18n.__('approvals.add_approver') %>", remove: "<%= i18n.__('approvals.remove') %>", edit: "<%= i18n.__('approvals.edit') %>", remove_q: "<%= i18n.__('approvals.remove_q') %>", saved: "<%= i18n.__('approvals.saved') %>", off: "<%= i18n.__('approvals.off') %>", auto: "<%= i18n.__('approvals.auto') %>", step: "<%= i18n.__('approvals.w.step') %>" })[s.need])})` : ""}</div>`).join("")}`,
+								actions: `${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-edit="${r.id}" title="<%= i18n.__('approvals.edit') %>"><i class="fa-solid fa-pen"></i></button>` : ""} ${PERM.delete ? `<button type="button" class="btn btn-sm btn-danger rounded-0" data-del="${r.id}" title="<%= i18n.__('approvals.remove') %>"><i class="fa-solid fa-trash"></i></button>` : ""}`,
+							};
+						})
+					);
+				}
+				function kinds(value) {
+					const t = TYPES.find((x) => x.type === $("r-type").value);
+					$("r-kind").innerHTML = `<option value=""><%= i18n.__('approvals.all_kinds') %></option>` + t.kinds.map((k) => `<option value="${esc(k.kind)}">${esc(k.name)}</option>`).join("");
+					$("r-kind").value = value || "";
+					$("auto-box").classList.toggle("d-none", !t.can_complete);
+				}
+				function renderSteps() {
+					$("steps").innerHTML = CUR.steps
+						.map(
+							(s, i) => `<div class="border p-2 mb-2" data-step="${i}"><div class="row g-2 align-items-end">
+						<div class="col-md-5"><label class="form-label small mb-1">${esc("<%= i18n.__('approvals.w.step') %>".replace("[n]", i + 1))}: <%= i18n.__('approvals.f.step_name') %></label><input class="form-control form-control-sm rounded-0" data-f="name" maxlength="100" value="${esc(s.name)}" /></div>
+						<div class="col-md-4"><select class="form-select form-select-sm rounded-0" data-f="need"><option value="any"${s.need === "any" ? " selected" : ""}><%= i18n.__('approvals.need.any') %></option><option value="all"${s.need === "all" ? " selected" : ""}><%= i18n.__('approvals.need.all') %></option></select></div>
+						<div class="col-md-2"><label class="form-label small mb-1"><%= i18n.__('approvals.f.days') %></label><input type="number" min="0" max="365" class="form-control form-control-sm rounded-0" data-f="days" value="${s.days || ""}" /></div>
+						<div class="col-md-1 text-end"><button type="button" class="btn btn-sm btn-danger rounded-0" data-rm-step title="<%= i18n.__('approvals.remove') %>"><i class="fa-solid fa-trash"></i></button></div>
+						<div class="col-12 d-flex flex-wrap gap-1 align-items-center">${s.approvers.map((a, k) => `<span class="badge rounded-0 text-bg-light border">${a.group ? '<i class="fa-solid fa-users"></i> ' : ""}${esc(nameOf(a))} <a href="#" class="text-danger" data-rm-a="${k}" title="<%= i18n.__('approvals.remove') %>"><i class="fa-solid fa-xmark"></i></a></span>`).join("")}
+						<select class="form-select form-select-sm rounded-0 w-auto" data-add-a><option value=""><%= i18n.__('approvals.add_approver') %></option><optgroup label="<%= i18n.__('approvals.f.users') %>">${USERS.map((u) => `<option value="user:${u.id}">${esc(u.name)}</option>`).join("")}</optgroup><optgroup label="<%= i18n.__('approvals.f.groups') %>">${GROUPS.map((g) => `<option value="group:${g.id}">${esc(g.name)}</option>`).join("")}</optgroup></select></div></div></div>`
+						)
+						.join("");
+				}
+				function open(r) {
+					CUR = r ? JSON.parse(JSON.stringify(r)) : { id: null, steps: [{ name: "", need: "any", days: 0, approvers: [] }], active: true };
+					$("r-name").value = CUR.name || "";
+					$("r-sort").value = CUR.sort || "";
+					$("r-type").value = CUR.doc_type || TYPES[0].type;
+					kinds(CUR.doc_kind);
+					$("r-org").value = CUR.id_organization || "";
+					$("r-from").value = CUR.amount_from || "";
+					$("r-to").value = CUR.amount_to || "";
+					$("r-author").checked = !!CUR.allow_author;
+					$("r-auto").checked = !!CUR.auto_complete;
+					$("r-active").checked = !!CUR.active;
+					renderSteps();
+					modal.show();
+				}
+				$("r-type").addEventListener("change", () => kinds(""));
+				if ($("add")) $("add").addEventListener("click", () => open(null));
+				$("add-step").addEventListener("click", () => (CUR.steps.push({ name: "", need: "any", days: 0, approvers: [] }), renderSteps()));
+				const stepOf = (e) => CUR.steps[Number(e.target.closest("[data-step]").dataset.step)];
+				$("steps").addEventListener("input", (e) => {
+					const f = e.target.dataset.f;
+					if (f) stepOf(e)[f] = f === "days" ? Number(e.target.value) || 0 : e.target.value;
+				});
+				$("steps").addEventListener("change", (e) => {
+					if (!("addA" in e.target.dataset) || !e.target.value) return;
+					const [k, v] = e.target.value.split(":");
+					const s = stepOf(e);
+					if (!s.approvers.some((a) => a[k] === Number(v))) s.approvers.push({ [k]: Number(v) });
+					renderSteps();
+				});
+				$("steps").addEventListener("click", (e) => {
+					const a = e.target.closest("[data-rm-a]");
+					if (a) (e.preventDefault(), stepOf(e).approvers.splice(Number(a.dataset.rmA), 1), renderSteps());
+					else if (e.target.closest("[data-rm-step]")) (CUR.steps.splice(CUR.steps.indexOf(stepOf(e)), 1), renderSteps());
+				});
+				$("form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						await post("/api/approvals/routes/save/", {
+							id: CUR.id || null, name: $("r-name").value.trim(), sort: Number($("r-sort").value) || 0, doc_type: $("r-type").value, doc_kind: $("r-kind").value, id_organization: Number($("r-org").value) || null,
+							amount_from: $("r-from").value.trim() || null, amount_to: $("r-to").value.trim() || null, allow_author: $("r-author").checked, auto_complete: $("r-auto").checked, active: $("r-active").checked,
+							steps: CUR.steps.map((s) => ({ name: s.name || "", need: s.need, days: s.days || 0, approvers: s.approvers })),
+						});
+						modal.hide();
+						gcDialog.success("<%= i18n.__('approvals.saved') %>");
+						load().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-edit], [data-del]");
+					if (!b) return;
+					if (b.dataset.edit) return open(ROWS.find((r) => r.id === Number(b.dataset.edit)));
+					if (!(await gcDialog.confirm("<%= i18n.__('approvals.remove_q') %>", { danger: true }))) return;
+					post("/api/approvals/routes/delete/", { id: Number(b.dataset.del) }).then(load).catch(fail);
+				});
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

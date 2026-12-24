@@ -1,0 +1,2236 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= project.code %> · <%= project.name %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.pj-board { display: flex; gap: 0.75rem; overflow-x: auto; align-items: flex-start; padding-bottom: 0.5rem; }
+			.pj-col { flex: 0 0 290px; background: var(--bs-tertiary-bg); border-top: 3px solid var(--pj-c, #6c757d); }
+			.pj-col.pj-over { outline: 2px dashed var(--bs-primary); }
+			.pj-col.pj-wip .pj-col-count { color: var(--bs-danger); font-weight: 600; }
+			.pj-cards { min-height: 40px; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+			.pj-card { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); padding: 0.5rem; cursor: pointer; }
+			.pj-card:focus-visible, .pj-card:hover { border-color: var(--bs-primary); }
+			.pj-card.pj-drag { opacity: 0.5; }
+			.pj-pr-urgent { border-left: 3px solid var(--bs-danger); }
+			.pj-pr-high { border-left: 3px solid var(--bs-warning); }
+			.pj-done-title { text-decoration: line-through; color: var(--bs-secondary-color); }
+			.gt-wrap { display: flex; border: 1px solid var(--bs-border-color); overflow: hidden; }
+			.gt-left { flex: 0 0 300px; border-right: 1px solid var(--bs-border-color); background: var(--bs-body-bg); z-index: 2; }
+			.gt-right { flex: 1 1 auto; overflow-x: auto; position: relative; }
+			.gt-row, .gt-head { height: 30px; border-bottom: 1px solid var(--bs-border-color-translucent); white-space: nowrap; }
+			.gt-head { height: 44px; position: relative; background: var(--bs-tertiary-bg); }
+			.gt-label { padding: 0 0.5rem; line-height: 30px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+			.gt-canvas { position: relative; }
+			.gt-bar { position: absolute; height: 20px; top: 5px; border-radius: 2px; color: #fff; font-size: 0.75rem; line-height: 20px; padding: 0 6px; overflow: hidden; white-space: nowrap; cursor: grab; min-width: 8px; }
+			.gt-bar:focus-visible { outline: 3px solid var(--bs-warning); }
+			.gt-bar.gt-done { opacity: 0.55; }
+			.gt-handle { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; background: rgba(0, 0, 0, 0.2); }
+			.gt-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bs-danger); z-index: 1; pointer-events: none; }
+			.gt-weekend { position: absolute; top: 0; bottom: 0; background: var(--bs-tertiary-bg); pointer-events: none; }
+			.gt-svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+			.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-left: 1px solid var(--bs-border-color); border-top: 1px solid var(--bs-border-color); }
+			.cal-cell { min-height: 110px; border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: 2px 4px; font-size: 0.8rem; }
+			.cal-cell.cal-other { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
+			.cal-cell.cal-today .cal-day { background: var(--bs-primary); color: #fff; border-radius: 50%; padding: 0 5px; }
+			.cal-chip { display: block; width: 100%; text-align: left; border: 0; color: #fff; margin-top: 2px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.wl-over { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); font-weight: 600; }
+			.wl-mid { background: var(--bs-warning-bg-subtle); }
+			.gc-md h1, .gc-md h2, .gc-md h3, .gc-md h4 { margin-top: 1rem; }
+			.gc-md pre { background: var(--bs-tertiary-bg); padding: 0.5rem; overflow-x: auto; }
+			.gc-md blockquote { border-left: 3px solid var(--bs-border-color); padding-left: 0.75rem; color: var(--bs-secondary-color); }
+			.gc-md code { background: var(--bs-tertiary-bg); padding: 0 0.2rem; }
+			.gc-md table { border-collapse: collapse; } .gc-md td, .gc-md th { border: 1px solid var(--bs-border-color); padding: 0.2rem 0.4rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><span class="d-inline-block me-1 align-middle" style="width: 12px; height: 12px; background: <%= project.color %>" aria-hidden="true"></span><%= project.code %> · <%= project.name %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/" aria-label="<%= i18n.__('projects.home') %>"><i class="fas fa-home"></i></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/projects/"><%= i18n.__('projects.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= project.code %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/projects/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<%- include('../../partials/trail-history', { trailUrl: '/api/projects/' + project.id + '/trail/' }) %>
+			</div>
+		</div>
+
+		<main class="container-fluid mt-3 mb-4">
+			<div class="d-flex flex-wrap gap-3 align-items-center small mb-3">
+				<span class="badge rounded-0 text-bg-primary" id="pj-status"><%= i18n.__('projects.st.' + project.status) %></span>
+				<span><span class="text-muted"><%= i18n.__('projects.owner') %>:</span> <%= project.owner_name || '—' %></span>
+				<% if (project.id_client) { %><span><span class="text-muted"><%= i18n.__('projects.client') %>:</span> <a href="/clients/<%= project.id_client %>/"><%= project.client_name || ('#' + project.id_client) %></a></span><% } %>
+				<% if (project.id_deal) { %><span><span class="text-muted"><%= i18n.__('projects.deal') %>:</span> <a href="/deals/<%= project.id_deal %>"><%= project.deal_title || ('#' + project.id_deal) %></a></span><% } %>
+				<% if (project.date_start || project.date_end) { %><span><span class="text-muted"><%= i18n.__('projects.dates') %>:</span> <span data-date="<%= project.date_start || '' %>"></span> — <span data-date="<%= project.date_end || '' %>"></span></span><% } %>
+				<span class="text-muted"><%= i18n.__('projects.your_role') %>: <%= i18n.__('projects.roles.' + role) %></span>
+			</div>
+
+			<div class="alert alert-success rounded-0 py-1 px-2 small d-flex align-items-center gap-2 d-none" id="pj-timer" role="status">
+				<i class="fa-solid fa-stopwatch"></i><span><%= i18n.__('projects.timer_running') %>:</span><span class="fw-semibold text-truncate" id="pj-timer-text"></span>
+				<a class="ms-auto" href="/projects/timesheet/"><%= i18n.__('projects.timesheet') %></a>
+				<button type="button" class="btn btn-sm btn-danger rounded-0 py-0" id="pj-timer-stop"><i class="fa-solid fa-stop me-1"></i><%= i18n.__('projects.timer_stop') %></button>
+			</div>
+			<ul class="nav nav-tabs" role="tablist">
+				<li class="nav-item" role="presentation"><button class="nav-link active rounded-0" id="tab-list" data-bs-toggle="tab" data-bs-target="#pane-list" type="button" role="tab" aria-controls="pane-list" aria-selected="true"><i class="fa-solid fa-list me-1"></i><%= i18n.__('projects.tab_list') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-board" data-bs-toggle="tab" data-bs-target="#pane-board" type="button" role="tab" aria-controls="pane-board" aria-selected="false"><i class="fa-solid fa-table-columns me-1"></i><%= i18n.__('projects.tab_board') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-agile" data-bs-toggle="tab" data-bs-target="#pane-agile" type="button" role="tab" aria-controls="pane-agile" aria-selected="false"><i class="fa-solid fa-person-running me-1"></i><%= i18n.__('projects.tab_agile') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-gantt" data-bs-toggle="tab" data-bs-target="#pane-gantt" type="button" role="tab" aria-controls="pane-gantt" aria-selected="false"><i class="fa-solid fa-bars-progress me-1"></i><%= i18n.__('projects.tab_gantt') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-calendar" data-bs-toggle="tab" data-bs-target="#pane-calendar" type="button" role="tab" aria-controls="pane-calendar" aria-selected="false"><i class="fa-regular fa-calendar me-1"></i><%= i18n.__('projects.tab_calendar') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-load" data-bs-toggle="tab" data-bs-target="#pane-load" type="button" role="tab" aria-controls="pane-load" aria-selected="false"><i class="fa-solid fa-users-gear me-1"></i><%= i18n.__('projects.tab_load') %></button></li>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-wiki" data-bs-toggle="tab" data-bs-target="#pane-wiki" type="button" role="tab" aria-controls="pane-wiki" aria-selected="false"><i class="fa-solid fa-book me-1"></i><%= i18n.__('projects.tab_wiki') %></button></li>
+				<% if (role !== 'viewer' && vaultView) { %><li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-vault" data-bs-toggle="tab" data-bs-target="#pane-vault" type="button" role="tab" aria-controls="pane-vault" aria-selected="false"><i class="fa-solid fa-key me-1"></i><%= i18n.__('projects.tab_vault') %></button></li><% } %>
+				<% if (role === 'manager' && finView) { %><li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-finance" data-bs-toggle="tab" data-bs-target="#pane-finance" type="button" role="tab" aria-controls="pane-finance" aria-selected="false"><i class="fa-solid fa-coins me-1"></i><%= i18n.__('projects.tab_finance') %></button></li><% } %>
+				<li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-fields" data-bs-toggle="tab" data-bs-target="#pane-fields" type="button" role="tab" aria-controls="pane-fields" aria-selected="false"><i class="fa-solid fa-sliders me-1"></i><%= i18n.__('fields.section') %></button></li>
+				<% if (role === 'manager') { %><li class="nav-item" role="presentation"><button class="nav-link rounded-0" id="tab-settings" data-bs-toggle="tab" data-bs-target="#pane-settings" type="button" role="tab" aria-controls="pane-settings" aria-selected="false"><i class="fa-solid fa-gear me-1"></i><%= i18n.__('projects.tab_settings') %></button></li><% } %>
+			</ul>
+
+			<div class="border border-top-0 p-2 d-flex flex-wrap gap-2 align-items-center" id="pj-filters">
+				<label class="visually-hidden" for="f-q"><%= i18n.__('projects.task_search') %></label>
+				<input type="search" class="form-control form-control-sm rounded-0 w-auto" id="f-q" placeholder="<%= i18n.__('projects.task_search') %>" style="min-width: 220px" />
+				<label class="visually-hidden" for="f-assignee"><%= i18n.__('projects.assignee') %></label>
+				<select class="form-select form-select-sm rounded-0 w-auto" id="f-assignee"><option value=""><%= i18n.__('projects.all_assignees') %></option></select>
+				<label class="visually-hidden" for="f-type"><%= i18n.__('projects.type') %></label>
+				<select class="form-select form-select-sm rounded-0 w-auto" id="f-type"><option value=""><%= i18n.__('projects.all_types') %></option><% types.forEach(function (t) { %><option value="<%= t %>"><%= i18n.__('projects.ty.' + t) %></option><% }) %></select>
+				<label class="visually-hidden" for="f-priority"><%= i18n.__('projects.priority') %></label>
+				<select class="form-select form-select-sm rounded-0 w-auto" id="f-priority"><option value=""><%= i18n.__('projects.all_priorities') %></option><% priorities.forEach(function (p) { %><option value="<%= p %>"><%= i18n.__('projects.pr.' + p) %></option><% }) %></select>
+				<label class="visually-hidden" for="f-sprint"><%= i18n.__('projects.sprint') %></label>
+				<select class="form-select form-select-sm rounded-0 w-auto" id="f-sprint"><option value=""><%= i18n.__('projects.all_sprints') %></option><option value="active"><%= i18n.__('projects.active_sprint') %></option><option value="backlog"><%= i18n.__('projects.backlog') %></option></select>
+				<div class="form-check form-check-inline mb-0"><input class="form-check-input rounded-0" type="checkbox" id="f-mine" /><label class="form-check-label" for="f-mine"><%= i18n.__('projects.my_tasks') %></label></div>
+				<div class="form-check form-check-inline mb-0"><input class="form-check-input rounded-0" type="checkbox" id="f-open" checked /><label class="form-check-label" for="f-open"><%= i18n.__('projects.only_open') %></label></div>
+				<div class="form-check form-check-inline mb-0"><input class="form-check-input rounded-0" type="checkbox" id="f-overdue" /><label class="form-check-label" for="f-overdue"><%= i18n.__('projects.overdue') %></label></div>
+			</div>
+
+			<div class="tab-content border border-top-0 p-2">
+				<div class="tab-pane fade show active" id="pane-list" role="tabpanel" aria-labelledby="tab-list" tabindex="0">
+					<% if (role !== 'viewer') { %>
+					<form class="input-group input-group-sm mb-2" id="quick-add">
+						<label class="visually-hidden" for="qa-title"><%= i18n.__('projects.new_task') %></label>
+						<input class="form-control rounded-0" id="qa-title" maxlength="255" placeholder="<%= i18n.__('projects.quick_add_ph') %>" />
+						<button class="btn btn-primary rounded-0" type="submit"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.add') %></button>
+					</form>
+					<% } %>
+					<div class="table-responsive">
+						<table class="table table-sm table-hover align-middle mb-0">
+							<thead>
+								<tr>
+									<th scope="col"><%= i18n.__('projects.number') %></th>
+									<th scope="col"><%= i18n.__('projects.task') %></th>
+									<th scope="col"><%= i18n.__('projects.status') %></th>
+									<th scope="col"><%= i18n.__('projects.assignee') %></th>
+									<th scope="col"><%= i18n.__('projects.priority') %></th>
+									<th scope="col"><%= i18n.__('projects.due') %></th>
+								</tr>
+							</thead>
+							<tbody id="list-body"></tbody>
+						</table>
+					</div>
+				</div>
+				<div class="tab-pane fade" id="pane-board" role="tabpanel" aria-labelledby="tab-board" tabindex="0">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('projects.board_hint') %></div>
+					<div class="pj-board" id="board"></div>
+				</div>
+				<div class="tab-pane fade" id="pane-agile" role="tabpanel" aria-labelledby="tab-agile" tabindex="0">
+					<div class="row g-3">
+						<div class="col-xl-7">
+							<div id="ag-active"></div>
+							<div class="d-flex align-items-center mb-1 mt-2"><h3 class="h6 mb-0 me-auto"><%= i18n.__('projects.sprints') %></h3>
+								<% if (role === 'manager') { %><button type="button" class="btn btn-sm btn-primary rounded-0" id="ag-new-sprint"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.new_sprint') %></button><% } %>
+							</div>
+							<div id="ag-sprints"></div>
+							<div class="d-flex flex-wrap align-items-center gap-2 mb-1 mt-3">
+								<h3 class="h6 mb-0 me-auto"><%= i18n.__('projects.backlog') %> <span class="small text-muted fw-normal" id="ag-backlog-sum"></span></h3>
+								<% if (role !== 'viewer') { %>
+								<label class="visually-hidden" for="ag-move-to"><%= i18n.__('projects.move_to_sprint') %></label>
+								<select class="form-select form-select-sm rounded-0 w-auto" id="ag-move-to"></select>
+								<button type="button" class="btn btn-sm btn-secondary rounded-0" id="ag-move"><%= i18n.__('projects.move_to_sprint') %></button>
+								<% } %>
+							</div>
+							<div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><tbody id="ag-backlog"></tbody></table></div>
+						</div>
+						<div class="col-xl-5">
+							<div class="card rounded-0 mb-3"><div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.velocity') %> <span class="small text-muted fw-normal" id="ag-vel-avg"></span></div><div class="card-body" id="ag-velocity"></div></div>
+							<div class="card rounded-0 mb-3">
+								<div class="card-header rounded-0 fw-semibold d-flex align-items-center"><span class="me-auto"><%= i18n.__('projects.releases') %></span><% if (role === 'manager') { %><button type="button" class="btn btn-sm btn-primary rounded-0 py-0" id="ag-new-release"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.new_release') %></button><% } %></div>
+								<div class="list-group list-group-flush" id="ag-releases"></div>
+							</div>
+							<div class="card rounded-0"><div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.roadmap') %></div><div class="card-body" id="ag-roadmap"></div></div>
+						</div>
+					</div>
+				</div>
+				<div class="tab-pane fade" id="pane-wiki" role="tabpanel" aria-labelledby="tab-wiki" tabindex="0">
+					<div class="row g-3">
+						<div class="col-lg-3">
+							<% if (role !== 'viewer') { %><button type="button" class="btn btn-sm btn-primary rounded-0 w-100 mb-2" id="wk-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.wiki_new') %></button><% } %>
+							<nav aria-label="<%= i18n.__('projects.tab_wiki') %>"><ul class="list-unstyled small mb-0" id="wk-tree"></ul></nav>
+						</div>
+						<div class="col-lg-9">
+							<div id="wk-view">
+								<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+									<h3 class="h5 mb-0 me-auto" id="wk-title"></h3>
+									<span class="small text-muted" id="wk-meta"></span>
+									<% if (role !== 'viewer') { %>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0 d-none" id="wk-edit"><i class="fa-solid fa-pen me-1"></i><%= i18n.__('projects.edit') %></button>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0 d-none" id="wk-sub"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.wiki_sub') %></button>
+									<% } %>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0 d-none" id="wk-hist"><i class="fa-solid fa-clock-rotate-left me-1"></i><%= i18n.__('projects.versions') %></button>
+									<% if (role !== 'viewer') { %><button type="button" class="btn btn-sm btn-danger rounded-0 d-none" id="wk-del" aria-label="<%= i18n.__('projects.delete') %>"><i class="fa-solid fa-trash"></i></button><% } %>
+								</div>
+								<article class="border p-3 gc-md" id="wk-body"></article>
+								<div class="list-group list-group-flush small mt-2 d-none" id="wk-versions"></div>
+							</div>
+							<form class="d-none" id="wk-form">
+								<div class="row g-2 mb-2">
+									<div class="col-md-8"><label class="form-label small" for="wk-f-title"><%= i18n.__('projects.name') %></label><input class="form-control rounded-0" id="wk-f-title" maxlength="255" required /></div>
+									<div class="col-md-4"><label class="form-label small" for="wk-f-parent"><%= i18n.__('projects.wiki_parent') %></label><select class="form-select rounded-0" id="wk-f-parent"></select></div>
+								</div>
+								<div class="row g-2">
+									<div class="col-lg-6"><label class="form-label small" for="wk-f-body"><%= i18n.__('projects.wiki_text') %></label><textarea class="form-control rounded-0 font-monospace" id="wk-f-body" rows="20" maxlength="1000000"></textarea><div class="form-text"><%= i18n.__('projects.md_hint') %></div></div>
+									<div class="col-lg-6"><div class="form-label small"><%= i18n.__('projects.preview') %></div><div class="border p-2 gc-md" id="wk-preview" style="min-height: 200px"></div></div>
+								</div>
+								<div class="d-flex gap-2 mt-2"><button type="submit" class="btn btn-primary btn-sm rounded-0"><%= i18n.__('projects.save') %></button><button type="button" class="btn btn-secondary btn-sm rounded-0" id="wk-cancel"><%= i18n.__('projects.cancel') %></button></div>
+							</form>
+						</div>
+					</div>
+				</div>
+				<% if (role !== 'viewer' && vaultView) { %>
+				<div class="tab-pane fade" id="pane-vault" role="tabpanel" aria-labelledby="tab-vault" tabindex="0">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('projects.vault_hint') %></div>
+					<% if (vaultEdit) { %>
+					<form class="card rounded-0 mb-3" id="vt-form">
+						<div class="card-body row g-2">
+							<input type="hidden" id="vt-id" />
+							<div class="col-md-3"><label class="form-label small" for="vt-title"><%= i18n.__('projects.name') %></label><input class="form-control form-control-sm rounded-0" id="vt-title" maxlength="255" required /></div>
+							<div class="col-md-3"><label class="form-label small" for="vt-url"><%= i18n.__('projects.vault_url') %></label><input class="form-control form-control-sm rounded-0" id="vt-url" maxlength="500" /></div>
+							<div class="col-md-2"><label class="form-label small" for="vt-login"><%= i18n.__('projects.vault_login') %></label><input class="form-control form-control-sm rounded-0" id="vt-login" maxlength="255" autocomplete="off" /></div>
+							<div class="col-md-2"><label class="form-label small" for="vt-secret"><%= i18n.__('projects.vault_secret') %></label><input type="password" class="form-control form-control-sm rounded-0" id="vt-secret" maxlength="4000" autocomplete="new-password" /></div>
+							<div class="col-md-2"><label class="form-label small" for="vt-note"><%= i18n.__('projects.vault_note') %></label><input class="form-control form-control-sm rounded-0" id="vt-note" maxlength="1000" /></div>
+							<div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('projects.save') %></button><button type="button" class="btn btn-sm btn-secondary rounded-0" id="vt-reset"><%= i18n.__('projects.cancel') %></button><span class="form-text m-0 align-self-center" id="vt-keep"></span></div>
+						</div>
+					</form>
+					<% } %>
+					<div class="table-responsive mb-3"><table class="table table-sm align-middle mb-0"><thead><tr><th scope="col"><%= i18n.__('projects.name') %></th><th scope="col"><%= i18n.__('projects.vault_login') %></th><th scope="col"><%= i18n.__('projects.vault_secret') %></th><th scope="col"><%= i18n.__('projects.vault_note') %></th><th scope="col"><span class="visually-hidden"><%= i18n.__('projects.actions') %></span></th></tr></thead><tbody id="vt-body"></tbody></table></div>
+					<% if (role === 'manager') { %>
+					<details id="vt-journal-box"><summary class="small fw-semibold"><%= i18n.__('projects.vault_journal') %></summary><div class="table-responsive mt-2"><table class="table table-sm small mb-0"><tbody id="vt-journal"></tbody></table></div></details>
+					<% } %>
+				</div>
+				<% } %>
+				<div class="tab-pane fade" id="pane-fields" role="tabpanel" aria-labelledby="tab-fields" tabindex="0">
+					<div class="text-muted small d-none" id="cf-empty"><%= i18n.__('fields.card.none') %> <% if (can('settings.fields', 'view')) { %><a href="/settings/fields/"><%= i18n.__('fields.title') %></a><% } %></div>
+					<%- include('../../partials/custom-fields', { cfEntity: 'project', cfId: project.id, cfApi: '', cfEdit: role !== 'viewer' }) %>
+				</div>
+				<div class="tab-pane fade" id="pane-gantt" role="tabpanel" aria-labelledby="tab-gantt" tabindex="0">
+					<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+						<label class="small" for="gt-zoom"><%= i18n.__('projects.scale') %></label>
+						<select class="form-select form-select-sm rounded-0 w-auto" id="gt-zoom">
+							<option value="30"><%= i18n.__('projects.scale_day') %></option>
+							<option value="12" selected><%= i18n.__('projects.scale_week') %></option>
+							<option value="4"><%= i18n.__('projects.scale_month') %></option>
+						</select>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="gt-today"><%= i18n.__('projects.today') %></button>
+						<span class="form-text m-0"><%= i18n.__('projects.gantt_hint') %></span>
+					</div>
+					<div class="gt-wrap" id="gantt"></div>
+					<div class="small text-muted mt-2" id="gt-undated"></div>
+				</div>
+				<div class="tab-pane fade" id="pane-calendar" role="tabpanel" aria-labelledby="tab-calendar" tabindex="0">
+					<div class="d-flex align-items-center gap-2 mb-2">
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="cal-prev" aria-label="<%= i18n.__('projects.prev_month') %>"><i class="fa-solid fa-chevron-left"></i></button>
+						<h3 class="h6 mb-0" id="cal-title" aria-live="polite"></h3>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="cal-next" aria-label="<%= i18n.__('projects.next_month') %>"><i class="fa-solid fa-chevron-right"></i></button>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0 ms-2" id="cal-now"><%= i18n.__('projects.today') %></button>
+					</div>
+					<div class="cal-grid" id="calendar"></div>
+				</div>
+				<div class="tab-pane fade" id="pane-load" role="tabpanel" aria-labelledby="tab-load" tabindex="0">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('projects.load_hint') %></div>
+					<div class="table-responsive" id="load"></div>
+				</div>
+				<% if (role === 'manager' && finView) { %>
+				<div class="tab-pane fade" id="pane-finance" role="tabpanel" aria-labelledby="tab-finance" tabindex="0">
+					<div class="row g-3">
+						<div class="col-xl-4">
+							<form class="card rounded-0" id="fin-budget">
+								<div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.budget') %></div>
+								<div class="card-body">
+									<div class="mb-2"><label class="form-label small" for="fb-billing"><%= i18n.__('projects.billing') %></label><select class="form-select form-select-sm rounded-0" id="fb-billing" <%= finEdit ? '' : 'disabled' %>><% ['none', 'fixed', 'hourly', 'retainer'].forEach(function (b) { %><option value="<%= b %>"<%= project.billing === b ? ' selected' : '' %>><%= i18n.__('projects.bl.' + b) %></option><% }) %></select></div>
+									<div class="row g-2 mb-2">
+										<div class="col-6"><label class="form-label small" for="fb-amount"><%= i18n.__('projects.budget_amount') %></label><input type="number" step="0.01" min="0" class="form-control form-control-sm rounded-0" id="fb-amount" value="<%= project.budget_amount ?? '' %>" <%= finEdit ? '' : 'disabled' %> /></div>
+										<div class="col-6"><label class="form-label small" for="fb-currency"><%= i18n.__('projects.currency') %></label><input class="form-control form-control-sm rounded-0 text-uppercase" id="fb-currency" maxlength="3" value="<%= project.currency || '' %>" <%= finEdit ? '' : 'disabled' %> /></div>
+										<div class="col-6"><label class="form-label small" for="fb-hours"><%= i18n.__('projects.budget_hours') %></label><input type="number" step="0.25" min="0" class="form-control form-control-sm rounded-0" id="fb-hours" value="<%= project.budget_hours ?? '' %>" <%= finEdit ? '' : 'disabled' %> /></div>
+										<div class="col-6"><label class="form-label small" for="fb-rate"><%= i18n.__('projects.hourly_rate') %></label><input type="number" step="0.01" min="0" class="form-control form-control-sm rounded-0" id="fb-rate" value="<%= project.hourly_rate ?? '' %>" <%= finEdit ? '' : 'disabled' %> /></div>
+										<div class="col-6"><label class="form-label small" for="fb-retainer"><%= i18n.__('projects.retainer_hours') %></label><input type="number" step="0.25" min="0" class="form-control form-control-sm rounded-0" id="fb-retainer" value="<%= project.retainer_hours ?? '' %>" <%= finEdit ? '' : 'disabled' %> /></div>
+									</div>
+									<div class="form-text"><%= i18n.__('projects.billing_hint') %></div>
+								</div>
+								<% if (finEdit) { %><div class="card-footer rounded-0"><button type="submit" class="btn btn-primary btn-sm rounded-0"><%= i18n.__('projects.save') %></button></div><% } %>
+							</form>
+						</div>
+						<div class="col-xl-8">
+							<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+								<label class="small" for="fin-from"><%= i18n.__('projects.period') %></label>
+								<input type="date" class="form-control form-control-sm rounded-0 w-auto" id="fin-from" aria-label="<%= i18n.__('projects.date_start') %>" />
+								<input type="date" class="form-control form-control-sm rounded-0 w-auto" id="fin-to" aria-label="<%= i18n.__('projects.date_end') %>" />
+							</div>
+							<div class="row g-2 mb-3" id="fin-kpi"></div>
+							<div class="table-responsive mb-3" id="fin-people"></div>
+							<div class="card rounded-0 mb-3">
+								<div class="card-header rounded-0 fw-semibold d-flex align-items-center"><span class="me-auto"><%= i18n.__('projects.unbilled') %></span><span class="small" id="fin-unbilled-sum"></span></div>
+								<div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody id="fin-unbilled"></tbody></table></div>
+								<% if (finEdit) { %>
+								<div class="card-footer rounded-0 d-flex flex-wrap gap-2 align-items-center">
+									<label class="visually-hidden" for="fin-ref"><%= i18n.__('projects.invoice_ref') %></label>
+									<input class="form-control form-control-sm rounded-0 w-auto" id="fin-ref" maxlength="64" placeholder="<%= i18n.__('projects.invoice_ref') %>" />
+									<button type="button" class="btn btn-sm btn-primary rounded-0" id="fin-mark"><%= i18n.__('projects.mark_billed') %></button>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0" id="fin-csv"><i class="fa-solid fa-file-csv me-1"></i>CSV</button>
+								</div>
+								<% } %>
+							</div>
+							<div class="card rounded-0">
+								<div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.rates') %></div>
+								<div class="card-body">
+									<div class="form-text mt-0 mb-2"><%= i18n.__('projects.rates_hint') %></div>
+									<table class="table table-sm align-middle mb-2"><thead><tr><th scope="col"><%= i18n.__('projects.person') %></th><th scope="col"><%= i18n.__('projects.bill_rate') %></th><th scope="col"><%= i18n.__('projects.cost_rate') %></th></tr></thead><tbody id="rate-body"></tbody></table>
+								</div>
+								<% if (finEdit) { %><div class="card-footer rounded-0"><button type="button" class="btn btn-primary btn-sm rounded-0" id="rate-save"><%= i18n.__('projects.save') %></button></div><% } %>
+							</div>
+						</div>
+					</div>
+				</div>
+				<% } %>
+				<% if (role === 'manager') { %>
+				<div class="tab-pane fade" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0">
+					<div class="row g-3">
+						<div class="col-lg-6">
+							<form class="card rounded-0" id="s-project">
+								<div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.project') %></div>
+								<div class="card-body">
+									<div class="row g-2 mb-2">
+										<div class="col-md-8"><label class="form-label small" for="s-name"><%= i18n.__('projects.name') %></label><input class="form-control rounded-0" id="s-name" maxlength="255" required value="<%= project.name %>" /></div>
+										<div class="col-md-2"><label class="form-label small" for="s-code"><%= i18n.__('projects.code') %></label><input class="form-control rounded-0 text-uppercase" id="s-code" maxlength="10" required value="<%= project.code %>" /></div>
+										<div class="col-md-2"><label class="form-label small" for="s-color"><%= i18n.__('projects.color') %></label><input type="color" class="form-control form-control-color rounded-0 w-100" id="s-color" value="<%= project.color %>" /></div>
+									</div>
+									<div class="row g-2 mb-2">
+										<div class="col-md-4"><label class="form-label small" for="s-status"><%= i18n.__('projects.status') %></label><select class="form-select rounded-0" id="s-status"><% statuses.forEach(function (s) { %><option value="<%= s %>"<%= s === project.status ? ' selected' : '' %>><%= i18n.__('projects.st.' + s) %></option><% }) %></select></div>
+										<div class="col-md-4"><label class="form-label small" for="s-priority"><%= i18n.__('projects.priority') %></label><select class="form-select rounded-0" id="s-priority"><% priorities.forEach(function (p) { %><option value="<%= p %>"<%= p === project.priority ? ' selected' : '' %>><%= i18n.__('projects.pr.' + p) %></option><% }) %></select></div>
+										<div class="col-md-4"><label class="form-label small" for="s-owner"><%= i18n.__('projects.owner') %></label><select class="form-select rounded-0 js-users" id="s-owner" data-value="<%= project.id_owner || '' %>"></select></div>
+									</div>
+									<div class="row g-2 mb-2">
+										<div class="col-md-6"><label class="form-label small" for="s-start"><%= i18n.__('projects.date_start') %></label><input type="date" class="form-control rounded-0" id="s-start" value="<%= project.date_start || '' %>" /></div>
+										<div class="col-md-6"><label class="form-label small" for="s-end"><%= i18n.__('projects.date_end') %></label><input type="date" class="form-control rounded-0" id="s-end" value="<%= project.date_end || '' %>" /></div>
+									</div>
+									<div class="form-check mb-2"><input class="form-check-input rounded-0" type="checkbox" id="s-weekly" <%= project.weekly_report ? 'checked' : '' %> /><label class="form-check-label small" for="s-weekly"><%= i18n.__('projects.weekly_report') %></label></div>
+									<div class="mb-2"><label class="form-label small" for="s-desc"><%= i18n.__('projects.description') %></label><textarea class="form-control rounded-0" id="s-desc" rows="4" maxlength="100000"><%= project.description || '' %></textarea></div>
+								</div>
+								<div class="card-footer rounded-0 d-flex gap-2">
+									<button type="submit" class="btn btn-primary btn-sm rounded-0"><%= i18n.__('projects.save') %></button>
+									<button type="button" class="btn btn-secondary btn-sm rounded-0" id="s-template"><i class="fa-solid fa-copy me-1"></i><%= i18n.__('projects.save_template') %></button>
+									<% if (canDelete) { %><button type="button" class="btn btn-danger btn-sm rounded-0 ms-auto" id="s-delete"><i class="fa-solid fa-trash me-1"></i><%= i18n.__('projects.delete_project') %></button><% } %>
+								</div>
+							</form>
+						</div>
+						<div class="col-lg-6">
+							<div class="card rounded-0 mb-3">
+								<div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.team') %></div>
+								<div class="card-body">
+									<div class="form-text mt-0 mb-2"><%= i18n.__('projects.team_hint') %></div>
+									<table class="table table-sm align-middle mb-2"><tbody id="m-body"></tbody></table>
+									<div class="row g-2">
+										<div class="col-md-5"><label class="visually-hidden" for="m-user"><%= i18n.__('projects.add_people') %></label><select class="form-select form-select-sm rounded-0 js-users" id="m-user" data-empty="<%= i18n.__('projects.add_people') %>"></select></div>
+										<div class="col-md-5"><label class="visually-hidden" for="m-dep"><%= i18n.__('projects.add_department') %></label><select class="form-select form-select-sm rounded-0" id="m-dep"><option value=""><%= i18n.__('projects.add_department') %></option><% departments.forEach(function (d) { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+										<div class="col-md-2"><button type="button" class="btn btn-sm btn-primary rounded-0 w-100" id="m-add"><%= i18n.__('projects.add') %></button></div>
+									</div>
+								</div>
+								<div class="card-footer rounded-0"><button type="button" class="btn btn-primary btn-sm rounded-0" id="m-save"><%= i18n.__('projects.save') %></button></div>
+							</div>
+							<div class="card rounded-0">
+								<div class="card-header rounded-0 fw-semibold"><%= i18n.__('projects.columns') %></div>
+								<div class="card-body">
+									<div class="form-text mt-0 mb-2"><%= i18n.__('projects.columns_hint') %></div>
+									<table class="table table-sm align-middle mb-2">
+										<thead><tr><th scope="col"><%= i18n.__('projects.name') %></th><th scope="col"><%= i18n.__('projects.kind') %></th><th scope="col"><%= i18n.__('projects.color') %></th><th scope="col"><%= i18n.__('projects.wip') %></th><th scope="col"><span class="visually-hidden"><%= i18n.__('projects.actions') %></span></th></tr></thead>
+										<tbody id="st-body"></tbody>
+									</table>
+									<button type="button" class="btn btn-sm btn-primary rounded-0" id="st-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.add_column') %></button>
+								</div>
+								<div class="card-footer rounded-0"><button type="button" class="btn btn-primary btn-sm rounded-0" id="st-save"><%= i18n.__('projects.save') %></button></div>
+							</div>
+							<div class="card rounded-0 mt-3">
+								<div class="card-header rounded-0 fw-semibold"><i class="fa-brands fa-git-alt me-1"></i><%= i18n.__('projects.git') %></div>
+								<div class="card-body">
+									<div class="form-text mt-0 mb-2"><%= i18n.__('projects.git_hint', { code: project.code }) %></div>
+									<div class="list-group list-group-flush mb-2" id="git-list"></div>
+									<form class="row g-2" id="git-form">
+										<div class="col-md-3"><label class="visually-hidden" for="git-provider"><%= i18n.__('projects.git_provider') %></label><select class="form-select form-select-sm rounded-0" id="git-provider"><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></div>
+										<div class="col-md-5"><label class="visually-hidden" for="git-repo"><%= i18n.__('projects.git_repo') %></label><input type="url" class="form-control form-control-sm rounded-0" id="git-repo" placeholder="https://github.com/org/repo" required /></div>
+										<div class="col-md-4"><label class="visually-hidden" for="git-status"><%= i18n.__('projects.git_merged_status') %></label><select class="form-select form-select-sm rounded-0" id="git-status"></select></div>
+										<div class="col-12"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('projects.git_connect') %></button></div>
+									</form>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<!-- Нотатки релізу -->
+		<div class="modal fade" id="m-notes" tabindex="-1" aria-labelledby="m-notes-title" aria-hidden="true">
+			<div class="modal-dialog modal-lg">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h2 class="modal-title h5" id="m-notes-title"><%= i18n.__('projects.release_notes') %></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('projects.close') %>"></button></div>
+					<div class="modal-body">
+						<label class="visually-hidden" for="rn-text"><%= i18n.__('projects.release_notes') %></label>
+						<textarea class="form-control rounded-0 font-monospace" id="rn-text" rows="14" maxlength="100000"></textarea>
+						<div class="form-text"><%= i18n.__('projects.notes_hint') %></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0 me-auto" id="rn-regen"><i class="fa-solid fa-rotate me-1"></i><%= i18n.__('projects.notes_regen') %></button>
+						<button type="button" class="btn btn-secondary rounded-0" id="rn-copy"><i class="fa-regular fa-copy me-1"></i><%= i18n.__('projects.copy') %></button>
+						<button type="button" class="btn btn-primary rounded-0" id="rn-save"><%= i18n.__('projects.save') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Картка задачі -->
+		<div class="modal fade" id="m-task" tabindex="-1" aria-labelledby="t-key" aria-hidden="true">
+			<div class="modal-dialog modal-xl modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header">
+						<h2 class="modal-title h6 text-muted me-2 mb-0" id="t-key"></h2>
+						<label class="visually-hidden" for="t-title"><%= i18n.__('projects.task') %></label>
+						<input class="form-control form-control-lg rounded-0 border-0 fw-semibold px-1" id="t-title" maxlength="255" />
+						<button type="button" class="btn-close ms-2" data-bs-dismiss="modal" aria-label="<%= i18n.__('projects.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-3">
+							<div class="col-lg-8">
+								<div class="small text-muted mb-1" id="t-parent"></div>
+								<label class="form-label small fw-semibold" for="t-desc"><%= i18n.__('projects.description') %></label>
+								<textarea class="form-control rounded-0 mb-3" id="t-desc" rows="6" maxlength="200000"></textarea>
+
+								<div class="d-flex align-items-center mb-1"><h3 class="h6 mb-0 me-auto"><%= i18n.__('projects.checklist') %></h3><span class="small text-muted" id="t-check-count"></span></div>
+								<ul class="list-group list-group-flush mb-1" id="t-check"></ul>
+								<form class="input-group input-group-sm mb-3 t-edit" id="t-check-add"><label class="visually-hidden" for="t-check-text"><%= i18n.__('projects.check_add') %></label><input class="form-control rounded-0" id="t-check-text" maxlength="500" placeholder="<%= i18n.__('projects.check_add') %>" /><button class="btn btn-secondary rounded-0" type="submit"><%= i18n.__('projects.add') %></button></form>
+
+								<div class="d-flex align-items-center gap-2 mb-1">
+									<h3 class="h6 mb-0 me-auto"><%= i18n.__('projects.time') %> <span class="small text-muted fw-normal" id="t-time-total"></span></h3>
+									<button type="button" class="btn btn-sm btn-success rounded-0 t-edit" id="t-timer" aria-live="polite"></button>
+								</div>
+								<ul class="list-group list-group-flush mb-1 small" id="t-time"></ul>
+								<form class="row g-1 mb-3 t-edit" id="t-time-add">
+									<div class="col-4 col-md-3"><label class="visually-hidden" for="tt-date"><%= i18n.__('projects.work_date') %></label><input type="date" class="form-control form-control-sm rounded-0" id="tt-date" /></div>
+									<div class="col-3 col-md-2"><label class="visually-hidden" for="tt-hours"><%= i18n.__('projects.hours') %></label><input type="number" min="0.02" max="24" step="0.25" class="form-control form-control-sm rounded-0" id="tt-hours" placeholder="<%= i18n.__('projects.hours') %>" /></div>
+									<div class="col-5 col-md-4"><label class="visually-hidden" for="tt-note"><%= i18n.__('projects.time_note') %></label><input class="form-control form-control-sm rounded-0" id="tt-note" maxlength="500" placeholder="<%= i18n.__('projects.time_note') %>" /></div>
+									<div class="col-6 col-md-2 d-flex align-items-center"><div class="form-check mb-0"><input class="form-check-input rounded-0" type="checkbox" id="tt-billable" checked /><label class="form-check-label small" for="tt-billable"><%= i18n.__('projects.billable') %></label></div></div>
+									<div class="col-6 col-md-1"><button type="submit" class="btn btn-sm btn-secondary rounded-0 w-100" aria-label="<%= i18n.__('projects.add_time') %>"><i class="fa-solid fa-plus"></i></button></div>
+								</form>
+
+								<h3 class="h6 mb-1"><%= i18n.__('projects.subtasks') %></h3>
+								<ul class="list-group list-group-flush mb-1" id="t-subs"></ul>
+								<form class="input-group input-group-sm mb-3 t-edit" id="t-sub-add"><label class="visually-hidden" for="t-sub-title"><%= i18n.__('projects.sub_add') %></label><input class="form-control rounded-0" id="t-sub-title" maxlength="255" placeholder="<%= i18n.__('projects.sub_add') %>" /><button class="btn btn-secondary rounded-0" type="submit"><%= i18n.__('projects.add') %></button></form>
+
+								<h3 class="h6 mb-1"><%= i18n.__('projects.links') %></h3>
+								<ul class="list-group list-group-flush mb-1" id="t-links"></ul>
+								<form class="input-group input-group-sm mb-3 t-edit" id="t-link-add">
+									<label class="visually-hidden" for="t-link-kind"><%= i18n.__('projects.link_kind') %></label>
+									<select class="form-select rounded-0" id="t-link-kind" style="max-width: 200px"><% links.forEach(function (k) { %><option value="<%= k %>"><%= i18n.__('projects.lk.' + k) %></option><% }) %></select>
+									<label class="visually-hidden" for="t-link-num"><%= i18n.__('projects.number') %></label>
+									<input class="form-control rounded-0" id="t-link-num" maxlength="20" placeholder="<%= i18n.__('projects.link_ph') %>" />
+									<button class="btn btn-secondary rounded-0" type="submit"><%= i18n.__('projects.add') %></button>
+								</form>
+
+								<div class="d-none" id="t-git-box"><h3 class="h6 mb-1"><i class="fa-brands fa-git-alt me-1"></i><%= i18n.__('projects.code_refs') %></h3><ul class="list-group list-group-flush small mb-3" id="t-git"></ul></div>
+
+								<h3 class="h6 mb-1"><%= i18n.__('projects.comments') %></h3>
+								<div class="list-group list-group-flush mb-2" id="t-comments"></div>
+								<form class="t-edit" id="t-comment-add">
+									<label class="visually-hidden" for="t-comment"><%= i18n.__('projects.comment_ph') %></label>
+									<textarea class="form-control rounded-0 mb-1" id="t-comment" rows="3" maxlength="20000" placeholder="<%= i18n.__('projects.comment_ph') %>"></textarea>
+									<button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('projects.send') %></button>
+								</form>
+							</div>
+							<div class="col-lg-4">
+								<div class="mb-2"><label class="form-label small" for="t-status"><%= i18n.__('projects.status') %></label><select class="form-select form-select-sm rounded-0 t-field" id="t-status" data-f="id_status"></select></div>
+								<div class="mb-2"><label class="form-label small" for="t-assignee"><%= i18n.__('projects.assignee') %></label><select class="form-select form-select-sm rounded-0 t-field js-users" id="t-assignee" data-f="id_assignee" data-empty="<%= i18n.__('projects.nobody') %>"></select></div>
+								<div class="mb-2">
+									<label class="form-label small" for="t-department"><%= i18n.__('projects.department') %></label>
+									<select class="form-select form-select-sm rounded-0 t-field" id="t-department" data-f="id_department"><option value=""><%= i18n.__('projects.no_department') %></option><% departments.forEach(function (d) { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select>
+									<div class="form-text"><%= i18n.__('projects.department_hint') %></div>
+									<button type="button" class="btn btn-sm btn-success rounded-0 mt-1 d-none" id="t-take"><i class="fa-solid fa-hand me-1"></i><%= i18n.__('projects.take') %></button>
+								</div>
+								<div class="row g-2 mb-2">
+									<div class="col-6"><label class="form-label small" for="t-type"><%= i18n.__('projects.type') %></label><select class="form-select form-select-sm rounded-0 t-field" id="t-type" data-f="type"><% types.forEach(function (t) { %><option value="<%= t %>"><%= i18n.__('projects.ty.' + t) %></option><% }) %></select></div>
+									<div class="col-6"><label class="form-label small" for="t-priority"><%= i18n.__('projects.priority') %></label><select class="form-select form-select-sm rounded-0 t-field" id="t-priority" data-f="priority"><% priorities.forEach(function (p) { %><option value="<%= p %>"><%= i18n.__('projects.pr.' + p) %></option><% }) %></select></div>
+								</div>
+								<div class="row g-2 mb-2">
+									<div class="col-6"><label class="form-label small" for="t-start"><%= i18n.__('projects.date_start') %></label><input type="date" class="form-control form-control-sm rounded-0 t-field" id="t-start" data-f="date_start" /></div>
+									<div class="col-6"><label class="form-label small" for="t-due"><%= i18n.__('projects.due') %></label><input type="date" class="form-control form-control-sm rounded-0 t-field" id="t-due" data-f="due_date" /></div>
+								</div>
+								<div class="row g-2 mb-2">
+									<div class="col-6"><label class="form-label small" for="t-estimate"><%= i18n.__('projects.estimate') %></label><input type="number" min="0" step="0.25" class="form-control form-control-sm rounded-0 t-field" id="t-estimate" data-f="estimate" /></div>
+									<div class="col-6"><label class="form-label small" for="t-tags"><%= i18n.__('projects.tags') %></label><input class="form-control form-control-sm rounded-0 t-field" id="t-tags" data-f="tags" maxlength="255" /></div>
+								</div>
+								<div class="row g-2 mb-2">
+									<div class="col-6"><label class="form-label small" for="t-points"><%= i18n.__('projects.story_points') %></label><input type="number" min="0" max="999" class="form-control form-control-sm rounded-0 t-field" id="t-points" data-f="story_points" /></div>
+									<div class="col-6"><label class="form-label small" for="t-sprint"><%= i18n.__('projects.sprint') %></label><select class="form-select form-select-sm rounded-0 t-field" id="t-sprint" data-f="id_sprint"></select></div>
+									<div class="col-6"><label class="form-label small" for="t-release"><%= i18n.__('projects.release') %></label><select class="form-select form-select-sm rounded-0 t-field" id="t-release" data-f="id_release"></select></div>
+									<div class="col-6"><label class="form-label small" for="t-epic"><%= i18n.__('projects.epic') %></label><select class="form-select form-select-sm rounded-0 t-field" id="t-epic" data-f="id_epic"></select></div>
+								</div>
+								<div class="row g-2 mb-2">
+									<div class="col-6">
+										<label class="form-label small" for="t-repeat"><%= i18n.__('projects.repeat') %></label>
+										<select class="form-select form-select-sm rounded-0 t-field" id="t-repeat" data-f="repeat_unit"><option value=""><%= i18n.__('projects.no_repeat') %></option><% ['day', 'week', 'month', 'year'].forEach(function (u) { %><option value="<%= u %>"><%= i18n.__('projects.rp.' + u) %></option><% }) %></select>
+									</div>
+									<div class="col-6"><label class="form-label small" for="t-every"><%= i18n.__('projects.repeat_every') %></label><input type="number" min="1" max="999" class="form-control form-control-sm rounded-0 t-field" id="t-every" data-f="repeat_every" /></div>
+									<div class="col-12"><label class="form-label small" for="t-until"><%= i18n.__('projects.repeat_until') %></label><input type="date" class="form-control form-control-sm rounded-0 t-field" id="t-until" data-f="repeat_until" /><div class="form-text"><%= i18n.__('projects.repeat_hint') %></div></div>
+								</div>
+								<div class="mb-2 small d-none" id="t-ref"></div>
+								<div class="mb-2">
+									<div class="small fw-semibold mb-1"><%= i18n.__('projects.watchers') %></div>
+									<div class="small" id="t-watchers"></div>
+									<button type="button" class="btn btn-sm btn-secondary rounded-0 mt-1 t-edit" id="t-watch"></button>
+								</div>
+								<div class="small text-muted border-top pt-2" id="t-meta"></div>
+								<div class="d-flex gap-2 mt-2">
+									<button type="button" class="btn btn-sm btn-secondary rounded-0 js-trail-open" id="t-history" data-url=""><i class="fa-solid fa-clock-rotate-left me-1"></i><%= i18n.__('changes.history') %></button>
+									<% if (canDelete) { %><button type="button" class="btn btn-sm btn-danger rounded-0 ms-auto t-edit" id="t-delete"><i class="fa-solid fa-trash me-1"></i><%= i18n.__('projects.delete') %></button><% } %>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+ <script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('projects')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const PID = <%- JSON.stringify(project.id) %>;
+				const CODE = <%- JSON.stringify(project.code).replace(/</g, '\\u003c') %>;
+				const ROLE = <%- JSON.stringify(role) %>;
+				const ME = <%- JSON.stringify(me) %>;
+				const MY_DEP = <%- JSON.stringify(myDepartment || null) %>;
+				const CAN_EDIT = ROLE !== "viewer";
+				let STATUSES = <%- JSON.stringify(project.statuses).replace(/</g, '\\u003c') %>;
+				let MEMBERS = <%- JSON.stringify(project.members).replace(/</g, '\\u003c') %>;
+				const DEPARTMENTS = <%- JSON.stringify(departments).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const agBacklogGrid = gcGrid("ag-backlog");
+				const vtBodyGrid = gcGrid("vt-body");
+				const vtJournalGrid = gcGrid("vt-journal");
+				const finUnbilledGrid = gcGrid("fin-unbilled");
+				const rateBodyGrid = gcGrid("rate-body");
+				const mBodyGrid = gcGrid("m-body");
+				const stBodyGrid = gcGrid("st-body");
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const fd = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				const fdt = (d) => (d ? new Date(String(d).replace(" ", "T")).toLocaleString(LOCALE) : "");
+				const PR_CLS = { low: "text-bg-light border", normal: "text-bg-light border", high: "text-bg-warning", urgent: "text-bg-danger" };
+				const TY_ICON = { task: "fa-square-check", bug: "fa-bug text-danger", feature: "fa-star text-primary", improvement: "fa-arrow-up text-success", question: "fa-circle-question text-info", epic: "fa-bolt text-warning" };
+				const isDone = (k) => k === "done" || k === "canceled";
+				const keyOf = (n) => CODE + "-" + n;
+				document.querySelectorAll("[data-date]").forEach((el) => (el.textContent = fd(el.dataset.date) || "…"));
+
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+
+				/* ─── Користувачі для вибору ─── */
+				let USERS = [];
+				async function loadUsers() {
+					try {
+						USERS = (await post("/api/projects/users/", {})).rows;
+					} catch (e) {
+						USERS = [];
+					}
+					document.querySelectorAll(".js-users").forEach(fillUsers);
+					const fa = $("f-assignee");
+					const ids = new Set(MEMBERS.filter((m) => m.id_user).map((m) => m.id_user));
+					const list = USERS.filter((u) => ids.has(u.id) || u.id === ME);
+					fa.insertAdjacentHTML("beforeend", (list.length ? list : USERS).map((u) => `<option value="${u.id}">${esc(u.name || "#" + u.id)}</option>`).join(""));
+				}
+				function fillUsers(sel) {
+					const v = sel.dataset.value || sel.value || "";
+					sel.innerHTML = `<option value="">${esc(sel.dataset.empty || "—")}</option>` + USERS.map((u) => `<option value="${u.id}">${esc(u.name || "#" + u.id)}</option>`).join("");
+					sel.value = v;
+				}
+				const userName = (id) => (USERS.find((u) => u.id === Number(id)) || {}).name || "#" + id;
+
+				/* ─── Задачі ─── */
+				let TASKS = [];
+				const filters = () => ({ sprint: $("f-sprint").value, q: $("f-q").value.trim(), id_assignee: Number($("f-assignee").value) || null, type: $("f-type").value, priority: $("f-priority").value, mine: $("f-mine").checked, open: $("f-open").checked, overdue: $("f-overdue").checked });
+				async function loadTasks() {
+					try {
+						TASKS = (await post(`/api/projects/${PID}/tasks/`, filters())).rows;
+						drawList();
+						drawBoard();
+						if (typeof refreshTab === "function") refreshTab();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				const statusOf = (id) => STATUSES.find((s) => s.id === id) || { name: "—", kind: "todo", color: "#6c757d" };
+				function badges(t) {
+					const b = [];
+					if (t.subtasks > 0) b.push(`<span class="text-muted" title="${esc(L.subtasks)}"><i class="fa-solid fa-sitemap"></i> ${t.subtasks}</span>`);
+					if (t.check_total > 0) b.push(`<span class="text-muted" title="${esc(L.checklist)}"><i class="fa-regular fa-square-check"></i> ${t.check_done}/${t.check_total}</span>`);
+					if (t.comments > 0) b.push(`<span class="text-muted" title="${esc(L.comments)}"><i class="fa-regular fa-comment"></i> ${t.comments}</span>`);
+					return b.join(" ");
+				}
+				const who = (t) => (t.assignee_name ? esc(t.assignee_name) : t.department_name ? `<span class="text-muted"><i class="fa-solid fa-people-group me-1"></i>${esc(t.department_name)}</span>` : `<span class="text-muted">${esc(L.nobody)}</span>`);
+				function drawList() {
+					gcGrid("list-body").innerHTML =
+						TASKS.map((t) => {
+							const s = statusOf(t.id_status);
+							return `<tr role="button" tabindex="0" data-task="${t.id}">
+								<td class="text-nowrap"><i class="fa-solid ${TY_ICON[t.type] || ""} me-1" title="${esc(L.ty[t.type])}"></i>${esc(keyOf(t.number))}</td>
+								<td><span class="${isDone(t.status_kind) ? "pj-done-title" : ""}">${esc(t.title)}</span> <span class="small ms-1">${badges(t)}</span></td>
+								<td><span class="badge rounded-0" style="background:${esc(s.color)}">${esc(s.name)}</span></td>
+								<td>${who(t)}</td>
+								<td><span class="badge rounded-0 ${PR_CLS[t.priority] || ""}">${esc(L.pr[t.priority])}</span></td>
+								<td class="text-nowrap ${t.overdue ? "text-danger fw-semibold" : ""}">${esc(fd(t.due_date) || "—")}</td></tr>`;
+						}).join("") || `<tr><td colspan="6" class="text-center text-muted py-3">${esc(L.no_tasks)}</td></tr>`;
+				}
+				function card(t) {
+					return `<div class="pj-card pj-pr-${esc(t.priority)}" draggable="${CAN_EDIT}" tabindex="0" data-task="${t.id}" aria-label="${esc(keyOf(t.number) + " " + t.title)}">
+						<div class="small text-muted"><i class="fa-solid ${TY_ICON[t.type] || ""} me-1"></i>${esc(keyOf(t.number))}${t.overdue ? ` <span class="text-danger ms-1"><i class="fa-regular fa-clock"></i> ${esc(fd(t.due_date))}</span>` : t.due_date ? ` · ${esc(fd(t.due_date))}` : ""}</div>
+						<div class="${isDone(t.status_kind) ? "pj-done-title" : ""}">${esc(t.title)}</div>
+						<div class="d-flex flex-wrap gap-2 small mt-1"><span>${who(t)}</span><span class="ms-auto">${badges(t)}</span></div></div>`;
+				}
+				function drawBoard() {
+					$("board").innerHTML = STATUSES.map((s) => {
+						const list = TASKS.filter((t) => t.id_status === s.id);
+						const wip = s.wip_limit && list.length > s.wip_limit;
+						return `<section class="pj-col${wip ? " pj-wip" : ""}" style="--pj-c:${esc(s.color)}" data-status="${s.id}" aria-label="${esc(s.name)}">
+							<div class="d-flex align-items-center p-2 pb-0"><h3 class="h6 mb-0 me-auto">${esc(s.name)}</h3><span class="small pj-col-count">${list.length}${s.wip_limit ? " / " + s.wip_limit : ""}</span></div>
+							<div class="pj-cards">${list.map(card).join("")}</div>
+							${CAN_EDIT ? `<form class="px-2 pb-2 pj-col-add"><label class="visually-hidden" for="ca-${s.id}">${esc(L.new_task)}</label><input class="form-control form-control-sm rounded-0" id="ca-${s.id}" maxlength="255" placeholder="+ ${esc(L.new_task)}" /></form>` : ""}
+						</section>`;
+					}).join("");
+				}
+				// Нова задача — у списку або в колонці дошки
+				async function quickCreate(title, idStatus) {
+					if (!title) return;
+					try {
+						await post(`/api/projects/${PID}/tasks/create/`, { title, id_status: idStatus || null });
+						loadTasks();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				if ($("quick-add"))
+					$("quick-add").addEventListener("submit", (e) => {
+						e.preventDefault();
+						const v = $("qa-title").value.trim();
+						$("qa-title").value = "";
+						quickCreate(v);
+					});
+				$("board").addEventListener("submit", (e) => {
+					const f = e.target.closest(".pj-col-add");
+					if (!f) return;
+					e.preventDefault();
+					const inp = f.querySelector("input");
+					const v = inp.value.trim();
+					inp.value = "";
+					quickCreate(v, Number(f.closest("[data-status]").dataset.status));
+				});
+				// Відкрити задачу — клік або Enter
+				const openFrom = (e) => {
+					const el = e.target.closest("[data-task]");
+					if (el && !e.target.closest("a,button,input,select,form")) openTask(Number(el.dataset.task));
+				};
+				["list-body", "board"].forEach((id) => {
+					const box = id === "board" ? $(id) : gcGrid(id);
+					box.addEventListener("click", openFrom);
+					box.addEventListener("keydown", (e) => {
+						if (e.key === "Enter" && e.target.matches("[data-task]")) openTask(Number(e.target.dataset.task));
+					});
+				});
+
+				// Перетягування на дошці
+				let dragId = null;
+				$("board").addEventListener("dragstart", (e) => {
+					const c = e.target.closest(".pj-card");
+					if (!c) return;
+					dragId = Number(c.dataset.task);
+					c.classList.add("pj-drag");
+					e.dataTransfer.effectAllowed = "move";
+				});
+				$("board").addEventListener("dragend", (e) => {
+					const c = e.target.closest(".pj-card");
+					if (c) c.classList.remove("pj-drag");
+					document.querySelectorAll(".pj-over").forEach((x) => x.classList.remove("pj-over"));
+				});
+				$("board").addEventListener("dragover", (e) => {
+					const col = e.target.closest(".pj-col");
+					if (!col || !dragId) return;
+					e.preventDefault();
+					document.querySelectorAll(".pj-over").forEach((x) => x !== col && x.classList.remove("pj-over"));
+					col.classList.add("pj-over");
+				});
+				$("board").addEventListener("drop", async (e) => {
+					const col = e.target.closest(".pj-col");
+					if (!col || !dragId) return;
+					e.preventDefault();
+					const idStatus = Number(col.dataset.status);
+					const cards = [...col.querySelectorAll(".pj-card")].filter((c) => Number(c.dataset.task) !== dragId);
+					const after = cards.find((c) => e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+					const idx = after ? cards.indexOf(after) : cards.length;
+					const sortOf = (c) => (TASKS.find((t) => t.id === Number(c.dataset.task)) || {}).sort || 0;
+					const prev = idx > 0 ? sortOf(cards[idx - 1]) : null;
+					const next = idx < cards.length ? sortOf(cards[idx]) : null;
+					const sort = prev === null && next === null ? 1000 : prev === null ? next - 1000 : next === null ? prev + 1000 : (prev + next) / 2;
+					const id = dragId;
+					dragId = null;
+					try {
+						await post(`/api/projects/tasks/${id}/move/`, { id_status: idStatus, sort });
+						loadTasks();
+					} catch (err) {
+						fail(err);
+						loadTasks();
+					}
+				});
+
+				let qt = null;
+				$("f-q").addEventListener("input", () => {
+					clearTimeout(qt);
+					qt = setTimeout(loadTasks, 300);
+				});
+				["f-sprint", "f-assignee", "f-type", "f-priority", "f-mine", "f-open", "f-overdue"].forEach((id) => $(id).addEventListener("change", loadTasks));
+
+				/* ─── Картка задачі ─── */
+				let TASK = null;
+				const modal = () => bootstrap.Modal.getOrCreateInstance($("m-task"));
+				$("t-status").innerHTML = STATUSES.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+				async function openTask(id, keep) {
+					try {
+						const d = await post(`/api/projects/tasks/${id}/`);
+						TASK = d.task;
+						drawTask(d.role);
+						if (!keep) modal().show();
+						const u = new URL(location.href);
+						u.searchParams.set("task", id);
+						history.replaceState(null, "", u);
+						loadComments();
+						loadTime();
+						loadGitRefs();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				$("m-task").addEventListener("hidden.bs.modal", () => {
+					const u = new URL(location.href);
+					u.searchParams.delete("task");
+					history.replaceState(null, "", u);
+					TASK = null;
+					loadTasks();
+				});
+				function drawTask(role) {
+					const t = TASK;
+					const edit = role !== "viewer";
+					$("t-key").textContent = t.key;
+					$("t-title").value = t.title;
+					$("t-title").readOnly = !edit;
+					$("t-desc").value = t.description || "";
+					$("t-desc").readOnly = !edit;
+					$("t-parent").innerHTML = t.id_parent ? `${esc(L.subtask_of)} <a href="#" data-open="${t.id_parent}">${esc(keyOf(t.parent_number))} ${esc(t.parent_title)}</a>` : "";
+					const setv = (id, v) => ($(id).value = v == null ? "" : v);
+					setv("t-status", t.id_status);
+					$("t-assignee").dataset.value = t.id_assignee || "";
+					fillUsers($("t-assignee"));
+					setv("t-department", t.id_department);
+					setv("t-type", t.type);
+					setv("t-priority", t.priority);
+					setv("t-start", t.date_start ? String(t.date_start).slice(0, 10) : "");
+					setv("t-due", t.due_date ? String(t.due_date).slice(0, 10) : "");
+					setv("t-estimate", t.estimate);
+					setv("t-tags", t.tags);
+					fillAgileSelects();
+					setv("t-points", t.story_points);
+					setv("t-sprint", t.id_sprint);
+					setv("t-release", t.id_release);
+					setv("t-epic", t.id_epic);
+					$("t-epic").closest(".col-6").classList.toggle("d-none", t.type === "epic");
+					setv("t-repeat", t.repeat_unit);
+					setv("t-every", t.repeat_every || (t.repeat_unit ? 1 : ""));
+					setv("t-until", t.repeat_until ? String(t.repeat_until).slice(0, 10) : "");
+					$("t-every").closest(".col-6").classList.toggle("d-none", !t.repeat_unit);
+					$("t-until").closest(".col-12").classList.toggle("d-none", !t.repeat_unit);
+					$("t-ref").classList.toggle("d-none", !t.ref);
+					$("t-ref").innerHTML = t.ref ? `<span class="text-muted">${esc(L.source)}:</span> ${esc(L.ref[t.ref.type] || t.ref.type)} ${t.ref.url ? `<a href="${esc(t.ref.url)}">${esc(t.ref.name)}</a>` : esc(t.ref.name)}` : "";
+					document.querySelectorAll("#m-task .t-field").forEach((el) => (el.disabled = !edit));
+					document.querySelectorAll("#m-task .t-edit").forEach((el) => el.classList.toggle("d-none", !edit));
+					$("t-take").classList.toggle("d-none", !(edit && !t.id_assignee && t.id_department && t.id_department === MY_DEP));
+					// Чек-лист
+					const done = t.checklist.filter((c) => c.is_done).length;
+					$("t-check-count").textContent = t.checklist.length ? `${done}/${t.checklist.length}` : "";
+					$("t-check").innerHTML = t.checklist
+						.map(
+							(c) => `<li class="list-group-item px-0 py-1 d-flex align-items-center gap-2">
+							<input class="form-check-input rounded-0 mt-0" type="checkbox" id="ck-${c.id}" data-check="${c.id}" ${c.is_done ? "checked" : ""} ${edit ? "" : "disabled"} />
+							<label class="form-check-label flex-grow-1 ${c.is_done ? "pj-done-title" : ""}" for="ck-${c.id}">${esc(c.text)}</label>
+							${edit ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-check-del="${c.id}" aria-label="${esc(L.remove)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</li>`
+						)
+						.join("");
+					// Підзадачі
+					$("t-subs").innerHTML =
+						t.subtasks.map((s) => `<li class="list-group-item px-0 py-1 d-flex gap-2"><a href="#" data-open="${s.id}" class="${isDone(s.status_kind) ? "pj-done-title" : ""}">${esc(keyOf(s.number))} ${esc(s.title)}</a><span class="ms-auto small text-muted">${esc(s.status_name || "")}${s.assignee_name ? " · " + esc(s.assignee_name) : ""}</span></li>`).join("") ||
+						`<li class="list-group-item px-0 py-1 small text-muted">${esc(L.none)}</li>`;
+					// Зв'язки
+					$("t-links").innerHTML =
+						t.links
+							.map((l) => {
+								const label = l.dir === "out" ? L.lk[l.kind] : L.lk_in[l.kind];
+								return `<li class="list-group-item px-0 py-1 d-flex gap-2 align-items-center"><span class="small text-muted">${esc(label)}</span><a href="#" data-open="${l.id_task}" class="${isDone(l.status_kind) ? "pj-done-title" : ""}">${esc(keyOf(l.number))} ${esc(l.title)}</a>${edit ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1 ms-auto" data-link-del="${l.id}" aria-label="${esc(L.remove)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</li>`;
+							})
+							.join("") || `<li class="list-group-item px-0 py-1 small text-muted">${esc(L.none)}</li>`;
+					// Спостерігачі
+					$("t-watchers").textContent = t.watchers.map((w) => w.name).join(", ") || L.none;
+					const watching = t.watchers.some((w) => w.id_user === ME);
+					$("t-watch").innerHTML = watching ? `<i class="fa-regular fa-eye-slash me-1"></i>${esc(L.unwatch)}` : `<i class="fa-regular fa-eye me-1"></i>${esc(L.watch)}`;
+					$("t-watch").dataset.on = watching ? "0" : "1";
+					$("t-meta").innerHTML = `${esc(L.created)}: ${esc(fdt(t.date_add))}${t.creator_name ? " · " + esc(t.creator_name) : ""}${t.date_done ? `<br>${esc(L.done_at)}: ${esc(fdt(t.date_done))}` : ""}`;
+					$("t-history").dataset.url = `/api/projects/tasks/${t.id}/trail/`;
+				}
+				async function saveField(f, v) {
+					if (!TASK) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/update/`, { [f]: v });
+						openTask(TASK.id, true);
+					} catch (e) {
+						fail(e);
+						openTask(TASK.id, true);
+					}
+				}
+				document.querySelectorAll("#m-task .t-field").forEach((el) =>
+					el.addEventListener("change", () => {
+						const f = el.dataset.f;
+						let v = el.value;
+						if (["id_status", "id_assignee", "id_department", "id_sprint", "id_release", "id_epic", "story_points"].includes(f)) v = Number(v) || null;
+						if (f === "estimate") v = Number(v) || 0;
+						saveField(f, v);
+					})
+				);
+				$("t-title").addEventListener("change", () => $("t-title").value.trim() && saveField("title", $("t-title").value.trim()));
+				$("t-desc").addEventListener("change", () => saveField("description", $("t-desc").value));
+				$("t-take").addEventListener("click", async () => {
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/take/`);
+						openTask(TASK.id, true);
+					} catch (e) {
+						fail(e);
+					}
+				});
+				$("t-watch").addEventListener("click", async () => {
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/watch/`, { on: $("t-watch").dataset.on === "1" });
+						openTask(TASK.id, true);
+					} catch (e) {
+						fail(e);
+					}
+				});
+				$("t-check-add").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const v = $("t-check-text").value.trim();
+					if (!v) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/checklist/add/`, { text: v });
+						$("t-check-text").value = "";
+						openTask(TASK.id, true);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("t-check").addEventListener("change", async (e) => {
+					const id = e.target.dataset.check;
+					if (!id) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/checklist/${id}/`, { is_done: e.target.checked });
+						openTask(TASK.id, true);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("t-check").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-check-del]");
+					if (!b) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/checklist/${b.dataset.checkDel}/delete/`);
+						openTask(TASK.id, true);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("t-sub-add").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const v = $("t-sub-title").value.trim();
+					if (!v) return;
+					try {
+						await post(`/api/projects/${PID}/tasks/create/`, { title: v, id_parent: TASK.id });
+						$("t-sub-title").value = "";
+						openTask(TASK.id, true);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("t-link-add").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const v = $("t-link-num").value.trim();
+					if (!v) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/link/`, { kind: $("t-link-kind").value, number: v });
+						$("t-link-num").value = "";
+						openTask(TASK.id, true);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("t-links").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-link-del]");
+					if (!b) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/links/${b.dataset.linkDel}/delete/`);
+						openTask(TASK.id, true);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("m-task").addEventListener("click", (e) => {
+					const a = e.target.closest("[data-open]");
+					if (!a) return;
+					e.preventDefault();
+					openTask(Number(a.dataset.open), true);
+				});
+				if ($("t-delete"))
+					$("t-delete").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm(L.delete_task_q, { danger: true }))) return;
+						try {
+							await post(`/api/projects/tasks/${TASK.id}/delete/`);
+							modal().hide();
+						} catch (e) {
+							fail(e);
+						}
+					});
+
+				/* Час і таймер */
+				const hm = (m) => {
+					const h = Math.floor(m / 60);
+					const mm = Math.round(m % 60);
+					return h ? `${h} ${L.h} ${mm ? mm + " " + L.min : ""}`.trim() : `${mm} ${L.min}`;
+				};
+				const ST_BADGE = { draft: "text-bg-light border", submitted: "text-bg-info", approved: "text-bg-success", rejected: "text-bg-danger" };
+				let TIMER = null;
+				let timerTick = null;
+				async function loadTimer() {
+					try {
+						TIMER = (await post("/api/projects/timer/")).timer;
+					} catch (e) {
+						TIMER = null;
+					}
+					drawTimer();
+				}
+				function drawTimer() {
+					clearInterval(timerTick);
+					const b = $("t-timer");
+					const running = TIMER && TASK && TIMER.id_task === TASK.id;
+					const sec0 = TIMER ? Number(TIMER.seconds) : 0;
+					const t0 = Date.now();
+					const fmt = () => {
+						const s = sec0 + Math.floor((Date.now() - t0) / 1000);
+						return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+					};
+					if (running) {
+						b.className = "btn btn-sm btn-danger rounded-0 t-edit";
+						b.innerHTML = `<i class="fa-solid fa-stop me-1"></i>${esc(L.timer_stop)} <span class="font-monospace">${fmt()}</span>`;
+						timerTick = setInterval(() => {
+							const sp = b.querySelector(".font-monospace");
+							if (sp) sp.textContent = fmt();
+						}, 1000);
+					} else {
+						b.className = "btn btn-sm btn-success rounded-0 t-edit";
+						b.innerHTML = `<i class="fa-solid fa-play me-1"></i>${esc(L.timer_start)}`;
+					}
+					$("pj-timer").classList.toggle("d-none", !TIMER);
+					if (TIMER) $("pj-timer-text").textContent = `${TIMER.code ? TIMER.code + "-" + TIMER.number : "#" + TIMER.id_task} ${TIMER.title}`;
+				}
+				async function loadTime() {
+					if (!TASK) return;
+					$("tt-date").value = todayIso();
+					drawTimer();
+					try {
+						const d = await post(`/api/projects/tasks/${TASK.id}/time/`);
+						$("t-time-total").textContent = d.total ? "· " + hm(d.total) : "";
+						$("t-time").innerHTML = d.rows
+							.map(
+								(r) => `<li class="list-group-item px-0 py-1 d-flex gap-2 align-items-center">
+								<span class="text-nowrap">${esc(fd(r.work_date))}</span><span class="fw-semibold text-nowrap">${esc(hm(r.minutes))}</span>
+								<span class="text-truncate">${esc(r.user_name || "")}${r.note ? " · " + esc(r.note) : ""}</span>
+								${r.billable ? "" : `<span class="badge text-bg-light border rounded-0">${esc(L.not_billable)}</span>`}
+								<span class="badge rounded-0 ms-auto ${ST_BADGE[r.status] || ""}">${esc(L.ts[r.status] || r.status)}</span>
+								${(r.id_user === ME && ["draft", "rejected"].includes(r.status)) || (ROLE === "manager" && !r.billed_at) ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-time-del="${r.id}" aria-label="${esc(L.remove)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</li>`
+							)
+							.join("");
+					} catch (e) {
+						fail(e);
+					}
+				}
+				$("t-timer").addEventListener("click", async () => {
+					try {
+						if (TIMER && TASK && TIMER.id_task === TASK.id) {
+							const r = await post("/api/projects/timer/stop/");
+							if (r.minutes) gcDialog.success(L.time_saved.replace("[t]", hm(r.minutes)));
+						} else await post(`/api/projects/tasks/${TASK.id}/timer/start/`);
+						await loadTimer();
+						loadTime();
+					} catch (e) {
+						fail(e);
+					}
+				});
+				$("t-time-add").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const h = Number($("tt-hours").value);
+					if (!h) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/time/add/`, { hours: h, work_date: $("tt-date").value, note: $("tt-note").value, billable: $("tt-billable").checked });
+						$("tt-hours").value = "";
+						$("tt-note").value = "";
+						loadTime();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("t-time").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-time-del]");
+					if (!b || !(await gcDialog.confirm(L.delete_time_q, { danger: true }))) return;
+					try {
+						await post(`/api/projects/time/${b.dataset.timeDel}/delete/`);
+						loadTime();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("pj-timer-stop").addEventListener("click", async () => {
+					try {
+						const r = await post("/api/projects/timer/stop/");
+						if (r.minutes) gcDialog.success(L.time_saved.replace("[t]", hm(r.minutes)));
+						await loadTimer();
+						if (TASK) loadTime();
+					} catch (e) {
+						fail(e);
+					}
+				});
+				loadTimer();
+
+				/* Коментарі */
+				async function loadComments() {
+					try {
+						const rows = (await post(`/api/projects/tasks/${TASK.id}/comments/`)).rows;
+						$("t-comments").innerHTML =
+							rows
+								.map(
+									(c) => `<div class="list-group-item px-0">
+									<div class="small"><span class="fw-semibold">${esc(c.user_name || L.system)}</span> <span class="text-muted">${esc(fdt(c.date_add))}</span>
+									${c.id_user === ME || ROLE === "manager" ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1 float-end" data-comment-del="${c.id}" aria-label="${esc(L.remove)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</div>
+									<div style="white-space: pre-wrap">${esc(c.body)}</div></div>`
+								)
+								.join("") || `<div class="list-group-item px-0 small text-muted">${esc(L.no_comments)}</div>`;
+					} catch (e) {
+						fail(e);
+					}
+				}
+				$("t-comment-add").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const v = $("t-comment").value.trim();
+					if (!v) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/comment/`, { body: v });
+						$("t-comment").value = "";
+						loadComments();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("t-comments").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-comment-del]");
+					if (!b || !(await gcDialog.confirm(L.delete_comment_q, { danger: true }))) return;
+					try {
+						await post(`/api/projects/tasks/${TASK.id}/comments/${b.dataset.commentDel}/delete/`);
+						loadComments();
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ─── Налаштування проєкту (керівник) ─── */
+				if (ROLE === "manager") {
+					$("s-project").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						try {
+							await post(`/api/projects/${PID}/update/`, {
+								name: $("s-name").value.trim(),
+								code: $("s-code").value.trim(),
+								color: $("s-color").value,
+								status: $("s-status").value,
+								priority: $("s-priority").value,
+								id_owner: Number($("s-owner").value) || null,
+								date_start: $("s-start").value,
+								date_end: $("s-end").value,
+								description: $("s-desc").value,
+								weekly_report: $("s-weekly").checked,
+							});
+							gcDialog.success(L.saved);
+							setTimeout(() => location.reload(), 600);
+						} catch (err) {
+							fail(err);
+						}
+					});
+					$("s-template").addEventListener("click", async () => {
+						const name = await gcDialog.prompt(L.template_name, <%- JSON.stringify(project.name).replace(/</g, '\\u003c') %>);
+						if (!name || !name.trim()) return;
+						try {
+							await post(`/api/projects/${PID}/save-template/`, { name: name.trim() });
+							gcDialog.success(L.template_saved);
+						} catch (err) {
+							fail(err);
+						}
+					});
+					if ($("s-delete"))
+						$("s-delete").addEventListener("click", async () => {
+							if (!(await gcDialog.confirm(L.delete_project_q, { danger: true }))) return;
+							try {
+								await post(`/api/projects/${PID}/delete/`);
+								location.href = "/projects/";
+							} catch (err) {
+								fail(err);
+							}
+						});
+
+					// Учасники
+					const ROLES = ["manager", "member", "viewer"];
+					const memberName = (m) => (m.id_user ? m.user_name || userName(m.id_user) : `<i class="fa-solid fa-people-group me-1"></i>${esc(m.department_name || (DEPARTMENTS.find((d) => d.id === m.id_department) || {}).name || "#" + m.id_department)}`);
+					function drawMembers() {
+						mBodyGrid.set(MEMBERS.map(
+								(m, i) => `<tr><td>${m.id_user ? esc(memberName(m)) : memberName(m)}</td>
+								<td><label class="visually-hidden" for="mr-${i}">${esc(L.role)}</label><select class="form-select form-select-sm rounded-0" id="mr-${i}" data-mi="${i}">${ROLES.map((r) => `<option value="${r}"${r === m.role ? " selected" : ""}>${esc(L.roles[r])}</option>`).join("")}</select></td>
+								<td class="text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-mdel="${i}" aria-label="${esc(L.remove)}"><i class="fa-solid fa-xmark"></i></button></td></tr>`
+							).join("") || `<tr><td class="text-muted small">${esc(L.no_members)}</td></tr>`);
+					}
+					drawMembers();
+					$("m-body").addEventListener("change", (e) => {
+						const i = e.target.dataset.mi;
+						if (i !== undefined) MEMBERS[i].role = e.target.value;
+					});
+					$("m-body").addEventListener("click", (e) => {
+						const b = e.target.closest("[data-mdel]");
+						if (!b) return;
+						MEMBERS.splice(Number(b.dataset.mdel), 1);
+						drawMembers();
+					});
+					$("m-add").addEventListener("click", () => {
+						const u = Number($("m-user").value) || null;
+						const d = Number($("m-dep").value) || null;
+						if (u && !MEMBERS.some((m) => m.id_user === u)) MEMBERS.push({ id_user: u, role: "member", user_name: userName(u) });
+						if (d && !MEMBERS.some((m) => m.id_department === d)) MEMBERS.push({ id_department: d, role: "member" });
+						$("m-user").value = "";
+						$("m-dep").value = "";
+						drawMembers();
+					});
+					$("m-save").addEventListener("click", async () => {
+						try {
+							const r = await post(`/api/projects/${PID}/members/`, { members: MEMBERS.map((m) => ({ id_user: m.id_user || null, id_department: m.id_department || null, role: m.role })) });
+							MEMBERS = r.members;
+							drawMembers();
+							gcDialog.success(L.saved);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+					// Колонки дошки (статуси задач)
+					let ST = STATUSES.map((s) => ({ ...s }));
+					const KINDS = ["todo", "doing", "done", "canceled"];
+					function drawStatuses() {
+						stBodyGrid.set(ST.map(
+							(s, i) => `<tr>
+								<td><label class="visually-hidden" for="sn-${i}">${esc(L.name)}</label><input class="form-control form-control-sm rounded-0" id="sn-${i}" data-si="${i}" data-k="name" maxlength="64" value="${esc(s.name)}" /></td>
+								<td><label class="visually-hidden" for="sk-${i}">${esc(L.kind)}</label><select class="form-select form-select-sm rounded-0" id="sk-${i}" data-si="${i}" data-k="kind">${KINDS.map((k) => `<option value="${k}"${k === s.kind ? " selected" : ""}>${esc(L.kinds[k])}</option>`).join("")}</select></td>
+								<td><label class="visually-hidden" for="sc-${i}">${esc(L.color)}</label><input type="color" class="form-control form-control-sm form-control-color rounded-0" id="sc-${i}" data-si="${i}" data-k="color" value="${esc(s.color)}" /></td>
+								<td style="width:80px"><label class="visually-hidden" for="sw-${i}">${esc(L.wip)}</label><input type="number" min="0" class="form-control form-control-sm rounded-0" id="sw-${i}" data-si="${i}" data-k="wip_limit" value="${s.wip_limit || ""}" /></td>
+								<td class="text-nowrap text-end">
+									<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-up="${i}" aria-label="${esc(L.up)}" ${i ? "" : "disabled"}><i class="fa-solid fa-arrow-up"></i></button>
+									<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-down="${i}" aria-label="${esc(L.down)}" ${i < ST.length - 1 ? "" : "disabled"}><i class="fa-solid fa-arrow-down"></i></button>
+									<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1 ms-1" data-sdel="${i}" aria-label="${esc(L.remove)}" ${ST.length > 1 ? "" : "disabled"}><i class="fa-solid fa-xmark"></i></button>
+								</td></tr>`
+						).join(""));
+					}
+					drawStatuses();
+					$("st-body").addEventListener("input", (e) => {
+						const i = e.target.dataset.si;
+						if (i === undefined) return;
+						ST[i][e.target.dataset.k] = e.target.dataset.k === "wip_limit" ? Number(e.target.value) || null : e.target.value;
+					});
+					$("st-body").addEventListener("click", (e) => {
+						const b = e.target.closest("button");
+						if (!b) return;
+						const swap = (a, c) => ([ST[a], ST[c]] = [ST[c], ST[a]]);
+						if (b.dataset.up) swap(Number(b.dataset.up), Number(b.dataset.up) - 1);
+						else if (b.dataset.down) swap(Number(b.dataset.down), Number(b.dataset.down) + 1);
+						else if (b.dataset.sdel) ST.splice(Number(b.dataset.sdel), 1);
+						drawStatuses();
+					});
+					$("st-add").addEventListener("click", () => {
+						ST.push({ id: null, name: "", kind: "doing", color: "#6c757d", wip_limit: null });
+						drawStatuses();
+					});
+					$("st-save").addEventListener("click", async () => {
+						try {
+							const r = await post(`/api/projects/${PID}/statuses/`, { statuses: ST.map((s) => ({ id: s.id || null, name: String(s.name || "").trim(), kind: s.kind, color: s.color, wip_limit: s.wip_limit || 0 })) });
+							STATUSES = r.statuses;
+							ST = STATUSES.map((s) => ({ ...s }));
+							drawStatuses();
+							$("t-status").innerHTML = STATUSES.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+							loadTasks();
+							gcDialog.success(L.saved);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				/* ─── Діаграма Ганта ─── */
+				const DAY = 86400000;
+				const toDay = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+				const iso = (t) => new Date(t).toISOString().slice(0, 10);
+				const todayIso = () => {
+					const n = new Date();
+					return iso(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()));
+				};
+				let GT = { rows: [], links: [] };
+				let gtFrom = 0;
+				async function loadGantt() {
+					try {
+						GT = await post(`/api/projects/${PID}/gantt/`, filters());
+						drawGantt();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				function spanOf(t) {
+					const a = t.date_start ? String(t.date_start).slice(0, 10) : null;
+					const b = t.due_date ? String(t.due_date).slice(0, 10) : null;
+					if (!a && !b) return null;
+					let s = toDay(a || b);
+					let e = toDay(b || a);
+					if (s > e) [s, e] = [e, s];
+					return { s, e };
+				}
+				function drawGantt() {
+					const px = Number($("gt-zoom").value);
+					// Порядок: батьківська задача, під нею підзадачі
+					const byParent = new Map();
+					GT.rows.forEach((t) => {
+						const k = t.id_parent || 0;
+						if (!byParent.has(k)) byParent.set(k, []);
+						byParent.get(k).push(t);
+					});
+					const ordered = [];
+					const walk = (k, depth) => (byParent.get(k) || []).forEach((t) => {
+						ordered.push({ t, depth });
+						walk(t.id, depth + 1);
+					});
+					walk(0, 0);
+					const seen = new Set(ordered.map((x) => x.t.id));
+					GT.rows.forEach((t) => !seen.has(t.id) && ordered.push({ t, depth: 1 }));
+					const dated = ordered.filter((x) => spanOf(x.t));
+					const undated = ordered.filter((x) => !spanOf(x.t));
+					$("gt-undated").textContent = undated.length ? L.undated_n.replace("[n]", undated.length) : "";
+					const today = toDay(todayIso());
+					let min = today - 7 * DAY;
+					let max = today + 30 * DAY;
+					dated.forEach(({ t }) => {
+						const sp = spanOf(t);
+						min = Math.min(min, sp.s - 3 * DAY);
+						max = Math.max(max, sp.e + 10 * DAY);
+					});
+					const d0 = new Date(min);
+					min = min - ((d0.getUTCDay() + 6) % 7) * DAY; // з понеділка
+					gtFrom = min;
+					const days = Math.round((max - min) / DAY) + 1;
+					const width = days * px;
+					const H = 30;
+					// Шкала: місяці зверху, дні (або тижні) знизу
+					let head = "";
+					let shade = "";
+					for (let i = 0; i < days; i++) {
+						const d = new Date(min + i * DAY);
+						const x = i * px;
+						if (d.getUTCDate() === 1 || i === 0) head += `<div class="position-absolute small fw-semibold px-1" style="left:${x}px;top:2px">${esc(d.toLocaleDateString(LOCALE, { month: "short", year: "numeric", timeZone: "UTC" }))}</div>`;
+						const dow = d.getUTCDay();
+						if (px >= 20) head += `<div class="position-absolute small text-muted text-center" style="left:${x}px;top:22px;width:${px}px">${d.getUTCDate()}</div>`;
+						else if (dow === 1 && px >= 8) head += `<div class="position-absolute small text-muted" style="left:${x}px;top:22px">${d.getUTCDate()}</div>`;
+						if ((dow === 0 || dow === 6) && px >= 8) shade += `<div class="gt-weekend" style="left:${x}px;width:${px}px"></div>`;
+					}
+					const left = [`<div class="gt-head d-flex align-items-end px-2 small fw-semibold">${esc(L.task)}</div>`];
+					const bars = [];
+					const pos = new Map();
+					dated.forEach(({ t, depth }, i) => {
+						const sp = spanOf(t);
+						const x = Math.round((sp.s - min) / DAY) * px;
+						const w = (Math.round((sp.e - sp.s) / DAY) + 1) * px;
+						const st = statusOf(t.id_status);
+						pos.set(t.id, { x, w, y: i * H + H / 2 });
+						left.push(`<div class="gt-row gt-label" style="padding-left:${0.5 + depth}rem" data-task="${t.id}" tabindex="-1" title="${esc(keyOf(t.number) + " " + t.title)}"><span class="text-muted small me-1">${esc(keyOf(t.number))}</span>${esc(t.title)}</div>`);
+						bars.push(
+							`<div class="gt-bar${isDone(t.status_kind) ? " gt-done" : ""}" role="button" tabindex="0" data-bar="${t.id}" style="left:${x}px;width:${w}px;top:${i * H + 5}px;background:${esc(st.color)}" aria-label="${esc(keyOf(t.number) + " " + t.title + ": " + fd(iso(sp.s)) + " — " + fd(iso(sp.e)))}" title="${esc(fd(iso(sp.s)) + " — " + fd(iso(sp.e)) + (t.assignee_name ? " · " + t.assignee_name : ""))}">${px >= 12 ? esc(t.title) : ""}${CAN_EDIT ? '<span class="gt-handle" data-handle="1"></span>' : ""}</div>`
+						);
+					});
+					// Стрілки "блокує": кінець A → початок B; червона, якщо B починається раніше, ніж закінчується A
+					const arrows = GT.links
+						.filter((l) => pos.has(l.a) && pos.has(l.b))
+						.map((l) => {
+							const a = pos.get(l.a);
+							const b = pos.get(l.b);
+							const x1 = a.x + a.w;
+							const x2 = b.x;
+							const bad = x2 < x1;
+							const mid = Math.max(x1 + 8, x2 - 8);
+							return `<path d="M${x1} ${a.y} H${mid} V${b.y} H${x2}" fill="none" stroke="${bad ? "#dc3545" : "#6c757d"}" stroke-width="1.5" marker-end="url(#gt-arrow)"/>`;
+						})
+						.join("");
+					const h = Math.max(dated.length, 1) * H;
+					const todayX = Math.round((today - min) / DAY) * px + px / 2;
+					$("gantt").innerHTML =
+						`<div class="gt-left">${left.join("") || ""}${dated.length ? "" : `<div class="p-2 small text-muted">${esc(L.no_dates)}</div>`}</div>` +
+						`<div class="gt-right" id="gt-right"><div style="width:${width}px"><div class="gt-head">${head}</div>
+						<div class="gt-canvas" style="height:${h}px">${shade}<div class="gt-today" style="left:${todayX}px" title="${esc(L.today)}"></div>
+						<svg class="gt-svg" width="${width}" height="${h}" aria-hidden="true"><defs><marker id="gt-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#6c757d"/></marker></defs>${arrows}</svg>
+						${dated.map((_, i) => `<div class="position-absolute w-100" style="top:${(i + 1) * H - 1}px;border-bottom:1px solid var(--bs-border-color-translucent)"></div>`).join("")}${bars.join("")}</div></div></div>`;
+					scrollToday(false);
+				}
+				function scrollToday(smooth) {
+					const r = $("gt-right");
+					if (!r) return;
+					const px = Number($("gt-zoom").value);
+					const x = Math.round((toDay(todayIso()) - gtFrom) / DAY) * px;
+					r.scrollTo({ left: Math.max(0, x - r.clientWidth / 3), behavior: smooth ? "smooth" : "auto" });
+				}
+				$("gt-zoom").addEventListener("change", drawGantt);
+				$("gt-today").addEventListener("click", () => scrollToday(true));
+				// Зміна дат: перетягування (зсув) і край (дедлайн); з клавіатури — стрілки (Shift — лише дедлайн)
+				async function shiftTask(id, ds, de) {
+					const t = GT.rows.find((x) => x.id === id);
+					const sp = t && spanOf(t);
+					if (!sp || (!ds && !de)) return;
+					try {
+						await post(`/api/projects/tasks/${id}/update/`, { date_start: iso(sp.s + ds * DAY), due_date: iso(Math.max(sp.e + de * DAY, sp.s + ds * DAY)) });
+						await loadGantt();
+						const el = document.querySelector(`[data-bar="${id}"]`);
+						if (el) el.focus();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				let drag = null;
+				$("gantt").addEventListener("mousedown", (e) => {
+					const bar = e.target.closest("[data-bar]");
+					if (!bar || !CAN_EDIT || e.button !== 0) return;
+					e.preventDefault();
+					drag = { id: Number(bar.dataset.bar), bar, x0: e.clientX, left: bar.offsetLeft, width: bar.offsetWidth, resize: !!e.target.dataset.handle, moved: false };
+				});
+				document.addEventListener("mousemove", (e) => {
+					if (!drag) return;
+					const dx = e.clientX - drag.x0;
+					if (Math.abs(dx) > 3) drag.moved = true;
+					if (drag.resize) drag.bar.style.width = Math.max(Number($("gt-zoom").value), drag.width + dx) + "px";
+					else drag.bar.style.left = drag.left + dx + "px";
+				});
+				document.addEventListener("mouseup", (e) => {
+					if (!drag) return;
+					const d = drag;
+					drag = null;
+					if (!d.moved) return openTask(d.id);
+					const days = Math.round((e.clientX - d.x0) / Number($("gt-zoom").value));
+					if (!days) return drawGantt();
+					d.resize ? shiftTask(d.id, 0, days) : shiftTask(d.id, days, days);
+				});
+				$("gantt").addEventListener("keydown", (e) => {
+					const bar = e.target.closest("[data-bar]");
+					if (!bar) return;
+					const id = Number(bar.dataset.bar);
+					if (e.key === "Enter") return openTask(id);
+					if (!CAN_EDIT || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+					e.preventDefault();
+					const d = e.key === "ArrowLeft" ? -1 : 1;
+					e.shiftKey ? shiftTask(id, 0, d) : shiftTask(id, d, d);
+				});
+				$("gantt").addEventListener("click", (e) => {
+					const l = e.target.closest(".gt-label");
+					if (l) openTask(Number(l.dataset.task));
+				});
+
+				/* ─── Календар ─── */
+				let calMonth = (() => {
+					const n = new Date();
+					return Date.UTC(n.getFullYear(), n.getMonth(), 1);
+				})();
+				async function loadCalendar() {
+					const m = new Date(calMonth);
+					const first = calMonth - ((m.getUTCDay() + 6) % 7) * DAY;
+					const last = first + 41 * DAY;
+					$("cal-title").textContent = m.toLocaleDateString(LOCALE, { month: "long", year: "numeric", timeZone: "UTC" });
+					let rows = [];
+					try {
+						rows = (await post(`/api/projects/${PID}/calendar/`, { ...filters(), from: iso(first), to: iso(last) })).rows;
+					} catch (e) {
+						fail(e);
+					}
+					// Задача — у день дедлайну (без дедлайну — у день початку)
+					const byDay = {};
+					rows.forEach((t) => {
+						const d = String(t.due_date || t.date_start).slice(0, 10);
+						(byDay[d] = byDay[d] || []).push(t);
+					});
+					const now = todayIso();
+					const names = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(LOCALE, { weekday: "short", timeZone: "UTC" }));
+					let html = names.map((n) => `<div class="cal-cell fw-semibold text-center" style="min-height:auto">${esc(n)}</div>`).join("");
+					for (let i = 0; i < 42; i++) {
+						const t = first + i * DAY;
+						const d = iso(t);
+						const other = new Date(t).getUTCMonth() !== m.getUTCMonth();
+						const items = (byDay[d] || [])
+							.map((x) => `<button type="button" class="cal-chip" style="background:${esc(statusOf(x.id_status).color)}" data-task="${x.id}" title="${esc(keyOf(x.number) + " " + x.title)}">${isDone(x.status_kind) ? "✓ " : ""}${esc(keyOf(x.number))} ${esc(x.title)}</button>`)
+							.join("");
+						html += `<div class="cal-cell${other ? " cal-other" : ""}${d === now ? " cal-today" : ""}"><span class="cal-day">${new Date(t).getUTCDate()}</span>${items}</div>`;
+					}
+					$("calendar").innerHTML = html;
+				}
+				$("cal-prev").addEventListener("click", () => {
+					const m = new Date(calMonth);
+					calMonth = Date.UTC(m.getUTCFullYear(), m.getUTCMonth() - 1, 1);
+					loadCalendar();
+				});
+				$("cal-next").addEventListener("click", () => {
+					const m = new Date(calMonth);
+					calMonth = Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1);
+					loadCalendar();
+				});
+				$("cal-now").addEventListener("click", () => {
+					const n = new Date();
+					calMonth = Date.UTC(n.getFullYear(), n.getMonth(), 1);
+					loadCalendar();
+				});
+				$("calendar").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-task]");
+					if (b) openTask(Number(b.dataset.task));
+				});
+
+				/* ─── Навантаження команди в проєкті ─── */
+				const WEEK_HOURS = 40;
+				async function loadLoad() {
+					try {
+						const d = await post(`/api/projects/${PID}/workload/`, { weeks: 8 });
+						$("load").innerHTML = loadTable(d);
+					} catch (e) {
+						fail(e);
+					}
+				}
+				function loadTable(d) {
+					if (!d.people.length) return `<div class="small text-muted p-2">${esc(L.load_empty)}</div>`;
+					const cls = (h) => (h > WEEK_HOURS ? "wl-over" : h > WEEK_HOURS * 0.8 ? "wl-mid" : "");
+					return `<table class="table table-sm table-bordered align-middle mb-0 text-center"><thead><tr><th scope="col" class="text-start">${esc(L.person)}</th><th scope="col">${esc(L.overdue)}</th>${d.weeks.map((w) => `<th scope="col">${esc(fd(w))}</th>`).join("")}<th scope="col">${esc(L.no_term)}</th></tr></thead><tbody>${d.people
+						.map((p) => `<tr><th scope="row" class="text-start fw-normal">${esc(p.name)} <span class="small text-muted">(${p.tasks})</span></th><td class="${p.overdue ? "text-danger" : ""}">${p.overdue || ""}</td>${p.weeks.map((h) => `<td class="${cls(h)}">${h || ""}</td>`).join("")}<td>${p.undated || ""}</td></tr>`)
+						.join("")}</tbody></table>`;
+				}
+
+				// Вкладки: дані підтягуються, коли вкладку відкрито
+				let TAB = "list";
+				const TABS = { "tab-wiki": ["wiki", () => loadWiki()], "tab-vault": ["vault", loadVault], "tab-settings": ["settings", loadGit], "tab-agile": ["agile", drawAgile], "tab-finance": ["finance", loadFinance], "tab-gantt": ["gantt", loadGantt], "tab-calendar": ["calendar", loadCalendar], "tab-load": ["load", loadLoad], "tab-list": ["list", null], "tab-board": ["board", null] };
+				document.querySelectorAll('[data-bs-toggle="tab"]').forEach((b) =>
+					b.addEventListener("shown.bs.tab", () => {
+						const x = TABS[b.id];
+						TAB = x ? x[0] : "settings";
+						if (x && x[1]) x[1]();
+					})
+				);
+				const refreshTab = () => ({ gantt: loadGantt, calendar: loadCalendar, load: loadLoad, agile: drawAgile })[TAB]?.();
+
+				/* ─── Agile ─── */
+				let AG = { sprints: [], backlog: [], releases: [], epics: [], velocity: { sprints: [], average: null } };
+				const SP_BADGE = { planned: "text-bg-light border", active: "text-bg-success", closed: "text-bg-secondary" };
+				function fillAgileSelects() {
+					const open = AG.sprints.filter((x) => x.status !== "closed");
+					const opt = (v, t) => `<option value="${v}">${esc(t)}</option>`;
+					const keep = (sel, html) => {
+						const v = sel.value;
+						sel.innerHTML = html;
+						sel.value = v;
+					};
+					keep($("t-sprint"), opt("", L.backlog) + open.map((x) => opt(x.id, x.name + (x.status === "active" ? " ●" : ""))).join(""));
+					keep($("t-release"), opt("", "—") + AG.releases.map((x) => opt(x.id, x.name + (x.status === "released" ? " ✓" : ""))).join(""));
+					keep($("t-epic"), opt("", "—") + AG.epics.map((x) => opt(x.id, keyOf(x.number) + " " + x.title)).join(""));
+					keep($("f-sprint"), opt("", L.all_sprints) + opt("active", L.active_sprint) + opt("backlog", L.backlog) + AG.sprints.map((x) => opt(x.id, x.name)).join(""));
+					if ($("ag-move-to")) keep($("ag-move-to"), opt("", L.backlog) + open.map((x) => opt(x.id, x.name)).join(""));
+				}
+				async function loadAgileData() {
+					try {
+						AG = await post(`/api/projects/${PID}/agile/`);
+						fillAgileSelects();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				const pts = (x) => (x.story_points ? `<span class="badge text-bg-light border rounded-0">${x.story_points}</span>` : "");
+				const taskRow = (x, check) =>
+					`<tr data-task="${x.id}" role="button">${check ? `<td style="width:1%"><input class="form-check-input rounded-0" type="checkbox" data-bl="${x.id}" aria-label="${esc(keyOf(x.number))}" /></td>` : ""}
+					<td class="text-nowrap small text-muted"><i class="fa-solid ${TY_ICON[x.type] || ""} me-1"></i>${esc(keyOf(x.number))}</td>
+					<td><span class="${isDone(x.status_kind) ? "pj-done-title" : ""}">${esc(x.title)}</span>${x.epic_title ? ` <span class="badge text-bg-info rounded-0">${esc(x.epic_title)}</span>` : ""}</td>
+					<td class="small">${esc(x.assignee_name || "")}</td><td class="text-end">${pts(x)}</td></tr>`;
+				function svgBurndown(d) {
+					const W = 520;
+					const H = 160;
+					const pad = 24;
+					const n = Math.max(1, d.days.length - 1);
+					const max = Math.max(1, d.total);
+					const X = (i) => pad + ((W - pad * 2) * i) / n;
+					const Y = (v) => H - pad - ((H - pad * 2) * v) / max;
+					const line = (k) => d.days.map((p, i) => (p[k] === null ? null : `${X(i)},${Y(p[k])}`)).filter(Boolean).join(" ");
+					return `<svg viewBox="0 0 ${W} ${H}" class="w-100" role="img" aria-label="${esc(L.burndown)}">
+						<line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#adb5bd"/><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}" stroke="#adb5bd"/>
+						<text x="${pad - 4}" y="${pad + 4}" font-size="10" text-anchor="end" fill="#6c757d">${max}</text>
+						<text x="${pad}" y="${H - 6}" font-size="10" fill="#6c757d">${esc(fd(d.days[0] && d.days[0].day))}</text>
+						<text x="${W - pad}" y="${H - 6}" font-size="10" text-anchor="end" fill="#6c757d">${esc(fd(d.days[d.days.length - 1] && d.days[d.days.length - 1].day))}</text>
+						<polyline points="${line("ideal")}" fill="none" stroke="#adb5bd" stroke-dasharray="4 3"/>
+						<polyline points="${line("actual")}" fill="none" stroke="#0d6efd" stroke-width="2"/></svg>
+						<div class="small text-muted"><span style="color:#0d6efd">━</span> ${esc(L.remaining)} (${esc(L.units[d.unit])}) · <span>┄</span> ${esc(L.ideal)}</div>`;
+				}
+				async function drawAgile() {
+					await loadAgileData();
+					const mgr = ROLE === "manager";
+					const act = AG.sprints.find((x) => x.status === "active");
+					// Активний спринт
+					if (act) {
+						const pct = act.tasks_total ? Math.round((act.tasks_closed / act.tasks_total) * 100) : 0;
+						$("ag-active").innerHTML = `<div class="card rounded-0 border-success mb-2"><div class="card-header rounded-0 d-flex flex-wrap gap-2 align-items-center">
+							<span class="badge text-bg-success rounded-0">${esc(L.sp.active)}</span><strong>${esc(act.name)}</strong><span class="small text-muted">${esc(fd(act.date_start))} — ${esc(fd(act.date_end))}</span>
+							${mgr ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 ms-auto" data-sp-close="${act.id}">${esc(L.close_sprint)}</button>` : ""}</div>
+							<div class="card-body">${act.goal ? `<div class="mb-2"><span class="text-muted">${esc(L.sprint_goal)}:</span> ${esc(act.goal)}</div>` : ""}
+							<div class="small mb-2">${esc(L.sprint_progress.replace("[done]", act.tasks_closed).replace("[total]", act.tasks_total).replace("[pd]", act.points_closed).replace("[pt]", act.points_total))}${act.capacity_hours ? " · " + esc(L.capacity_of.replace("[h]", act.hours_total).replace("[c]", act.capacity_hours)) : ""}</div>
+							<div class="progress rounded-0 mb-2" style="height:6px" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(L.progress)}"><div class="progress-bar bg-success" style="width:${pct}%"></div></div>
+							<div id="ag-burn"></div></div></div>`;
+						post(`/api/projects/${PID}/sprints/${act.id}/burndown/`).then((d) => ($("ag-burn").innerHTML = svgBurndown(d))).catch(fail);
+					} else $("ag-active").innerHTML = `<div class="small text-muted mb-2">${esc(L.no_active_sprint)}</div>`;
+					// Заплановані й закриті спринти
+					$("ag-sprints").innerHTML =
+						AG.sprints
+							.filter((x) => x.status !== "active")
+							.map(
+								(x) => `<details class="border mb-1" data-sp="${x.id}"><summary class="p-2 d-flex flex-wrap gap-2 align-items-center">
+								<span class="badge rounded-0 ${SP_BADGE[x.status]}">${esc(L.sp[x.status])}</span><strong>${esc(x.name)}</strong>
+								<span class="small text-muted">${x.date_start ? esc(fd(x.date_start)) + " — " + esc(fd(x.date_end)) : ""}</span>
+								<span class="small ms-auto">${x.status === "closed" ? esc(L.closed_result.replace("[d]", x.points_done ?? 0).replace("[c]", x.points_committed ?? 0)) : esc(L.sprint_load.replace("[n]", x.tasks_total).replace("[p]", x.points_total).replace("[h]", x.hours_total))}</span>
+								${mgr && x.status === "planned" ? `<button type="button" class="btn btn-sm btn-success rounded-0 py-0" data-sp-start="${x.id}">${esc(L.start_sprint)}</button><button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-sp-edit="${x.id}" aria-label="${esc(L.edit)}"><i class="fa-solid fa-pen"></i></button><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-sp-del="${x.id}" aria-label="${esc(L.delete)}"><i class="fa-solid fa-xmark"></i></button>` : ""}
+								</summary><div class="px-2 pb-2">${x.goal ? `<div class="small mb-1"><span class="text-muted">${esc(L.sprint_goal)}:</span> ${esc(x.goal)}</div>` : ""}<table class="table table-sm mb-0"><tbody data-sp-tasks="${x.id}"><tr><td class="small text-muted">…</td></tr></tbody></table></div></details>`
+							)
+							.join("") || `<div class="small text-muted">${esc(L.no_sprints)}</div>`;
+					// Беклог
+					const sumP = AG.backlog.reduce((a, x) => a + (Number(x.story_points) || 0), 0);
+					$("ag-backlog-sum").textContent = AG.backlog.length ? L.backlog_sum.replace("[n]", AG.backlog.length).replace("[p]", sumP) : "";
+					agBacklogGrid.set(AG.backlog.map((x) => taskRow(x, CAN_EDIT)).join("") || `<tr><td class="small text-muted">${esc(L.backlog_empty)}</td></tr>`);
+					// Швидкість
+					const v = AG.velocity;
+					$("ag-vel-avg").textContent = v.average !== null ? L.velocity_avg.replace("[n]", v.average) : "";
+					if (v.sprints.length) {
+						const max = Math.max(1, ...v.sprints.map((x) => Math.max(x.points_committed || 0, x.points_done || 0)));
+						const bw = 34;
+						const W = v.sprints.length * (bw * 2 + 16) + 16;
+						$("ag-velocity").innerHTML = `<svg viewBox="0 0 ${W} 140" class="w-100" style="max-height:160px" role="img" aria-label="${esc(L.velocity)}">${v.sprints
+							.map((x, i) => {
+								const x0 = 16 + i * (bw * 2 + 16);
+								const h1 = ((x.points_committed || 0) / max) * 100;
+								const h2 = ((x.points_done || 0) / max) * 100;
+								return `<rect x="${x0}" y="${110 - h1}" width="${bw}" height="${h1}" fill="#ced4da"><title>${esc(x.name)}: ${esc(L.committed)} ${x.points_committed || 0}</title></rect>
+									<rect x="${x0 + bw}" y="${110 - h2}" width="${bw}" height="${h2}" fill="#198754"><title>${esc(x.name)}: ${esc(L.completed)} ${x.points_done || 0}</title></rect>
+									<text x="${x0 + bw}" y="126" font-size="10" text-anchor="middle" fill="#6c757d">${esc(String(x.name).slice(0, 12))}</text>`;
+							})
+							.join("")}</svg><div class="small text-muted"><span style="color:#adb5bd">■</span> ${esc(L.committed)} · <span style="color:#198754">■</span> ${esc(L.completed)}</div>`;
+					} else $("ag-velocity").innerHTML = `<div class="small text-muted">${esc(L.velocity_empty)}</div>`;
+					// Релізи
+					$("ag-releases").innerHTML =
+						AG.releases
+							.map(
+								(r) => `<div class="list-group-item"><div class="d-flex flex-wrap gap-2 align-items-center">
+								<strong>${esc(r.name)}</strong><span class="badge rounded-0 ${r.status === "released" ? "text-bg-success" : "text-bg-light border"}">${esc(L.rs[r.status])}</span>
+								<span class="small text-muted">${esc(fd(r.date_release))}</span><span class="small ms-auto">${r.tasks_closed}/${r.tasks_total}</span></div>
+								${r.description ? `<div class="small">${esc(r.description)}</div>` : ""}
+								<div class="d-flex gap-2 mt-1">
+									<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-rl-notes="${r.id}">${esc(L.release_notes)}</button>
+									${mgr && r.status !== "released" ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-rl-edit="${r.id}">${esc(L.edit)}</button><button type="button" class="btn btn-sm btn-success rounded-0 py-0 px-1" data-rl-publish="${r.id}">${esc(L.publish_release)}</button><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1 ms-auto" data-rl-del="${r.id}">${esc(L.delete)}</button>` : ""}
+								</div></div>`
+							)
+							.join("") || `<div class="list-group-item small text-muted">${esc(L.no_releases)}</div>`;
+					// Дорожня карта: епіки по місяцях
+					const ep = AG.epics.filter((e) => e.start && e.end);
+					if (!AG.epics.length) $("ag-roadmap").innerHTML = `<div class="small text-muted">${esc(L.no_epics)}</div>`;
+					else {
+						const toM = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
+						const m0 = ep.length ? Math.min(...ep.map((e) => toM(e.start))) : toM(todayIso());
+						const m1 = ep.length ? Math.max(...ep.map((e) => toM(e.end))) : m0;
+						const months = Math.max(1, m1 - m0 + 1);
+						const head = Array.from({ length: months }, (_, i) => {
+							const m = m0 + i;
+							return `<div class="small text-muted text-center border-start" style="flex:1">${esc(new Date(Date.UTC(Math.floor(m / 12), m % 12, 1)).toLocaleDateString(LOCALE, { month: "short", year: "2-digit", timeZone: "UTC" }))}</div>`;
+						}).join("");
+						const rows = AG.epics
+							.map((e) => {
+								const pct = e.tasks_total ? Math.round((e.tasks_closed / e.tasks_total) * 100) : 0;
+								let bar = `<div class="small text-muted">${esc(L.no_dates_short)}</div>`;
+								if (e.start && e.end) {
+									const day = (d) => (toM(d) - m0 + (Number(d.slice(8, 10)) - 1) / 31) / months;
+									const left = Math.max(0, day(e.start)) * 100;
+									const width = Math.max(2, (day(e.end) - day(e.start) + 1 / (31 * months)) * 100);
+									bar = `<div class="position-relative" style="height:18px"><div class="position-absolute h-100" style="left:${left}%;width:${width}%;background:${esc(e.status_color || "#0d6efd")};opacity:.85" title="${esc(fd(e.start) + " — " + fd(e.end))}"><div class="h-100" style="width:${pct}%;background:rgba(0,0,0,.25)"></div></div></div>`;
+								}
+								return `<div class="mb-2"><a href="#" class="small" data-open="${e.id}">${esc(keyOf(e.number))} ${esc(e.title)}</a> <span class="small text-muted">${pct}% · ${e.tasks_closed}/${e.tasks_total}${e.points ? " · " + e.points + " " + esc(L.units.points) : ""}</span>${bar}</div>`;
+							})
+							.join("");
+						$("ag-roadmap").innerHTML = `<div class="d-flex mb-1">${head}</div>${rows}<div class="form-text">${esc(L.roadmap_hint)}</div>`;
+					}
+				}
+				$("pane-agile").addEventListener("toggle", async (e) => {
+					const d = e.target.closest("details[data-sp]");
+					if (!d || !d.open) return;
+					try {
+						const rows = (await post(`/api/projects/${PID}/sprints/${d.dataset.sp}/tasks/`)).rows;
+						gcGrid(d.querySelector("[data-sp-tasks]")).innerHTML = rows.map((x) => taskRow(x, false)).join("") || `<tr><td class="small text-muted">${esc(L.no_tasks)}</td></tr>`;
+					} catch (err) {
+						fail(err);
+					}
+				}, true);
+				async function sprintForm(x) {
+					const name = await gcDialog.prompt(L.sprint_name, x ? x.name : "");
+					if (name === null) return;
+					const goal = await gcDialog.prompt(L.sprint_goal, x ? x.goal || "" : "");
+					if (goal === null) return;
+					const start = await gcDialog.prompt(L.sprint_dates_start, x && x.date_start ? String(x.date_start).slice(0, 10) : todayIso());
+					if (start === null) return;
+					const end = await gcDialog.prompt(L.sprint_dates_end, x && x.date_end ? String(x.date_end).slice(0, 10) : iso(toDay(/^\d{4}-\d{2}-\d{2}$/.test(start) ? start : todayIso()) + 13 * DAY));
+					if (end === null) return;
+					const cap = await gcDialog.prompt(L.capacity, x && x.capacity_hours ? String(x.capacity_hours) : "");
+					if (cap === null) return;
+					try {
+						await post(`/api/projects/${PID}/sprints/save/`, { id: x ? x.id : null, name: name.trim(), goal: goal.trim(), date_start: start.trim(), date_end: end.trim(), capacity_hours: Number(String(cap).replace(",", ".")) || null });
+						drawAgile();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				async function releaseForm(x) {
+					const name = await gcDialog.prompt(L.release_name, x ? x.name : "");
+					if (!name || !name.trim()) return;
+					const date = await gcDialog.prompt(L.release_date, x && x.date_release ? String(x.date_release).slice(0, 10) : "");
+					if (date === null) return;
+					const desc = await gcDialog.prompt(L.description, x ? x.description || "" : "");
+					if (desc === null) return;
+					try {
+						await post(`/api/projects/${PID}/releases/save/`, { id: x ? x.id : null, name: name.trim(), date_release: date.trim(), description: desc.trim() });
+						drawAgile();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				$("pane-agile").addEventListener("click", async (e) => {
+					const b = e.target.closest("button,a,[data-task]");
+					if (!b) return;
+					const d = b.dataset;
+					try {
+						if (d.spStart) {
+							e.preventDefault();
+							await post(`/api/projects/${PID}/sprints/${d.spStart}/start/`);
+							drawAgile();
+						} else if (d.spClose) {
+							const others = AG.sprints.filter((x) => x.status === "planned");
+							let moveTo = null;
+							if (others.length && (await gcDialog.confirm(L.close_move_q.replace("[s]", others[0].name), {}))) moveTo = others[0].id;
+							else if (!(await gcDialog.confirm(L.close_sprint_q, {}))) return;
+							await post(`/api/projects/${PID}/sprints/${d.spClose}/close/`, { move_to: moveTo });
+							drawAgile();
+							loadTasks();
+						} else if (d.spEdit) {
+							e.preventDefault();
+							sprintForm(AG.sprints.find((x) => x.id === Number(d.spEdit)));
+						} else if (d.spDel) {
+							e.preventDefault();
+							if (!(await gcDialog.confirm(L.delete_sprint_q, { danger: true }))) return;
+							await post(`/api/projects/${PID}/sprints/${d.spDel}/delete/`);
+							drawAgile();
+						} else if (d.rlNotes) {
+							const rel = AG.releases.find((x) => x.id === Number(d.rlNotes));
+							NOTES_REL = rel;
+							$("rn-text").value = rel.notes || (await post(`/api/projects/${PID}/releases/${rel.id}/notes/`)).notes;
+							const editable = ROLE === "manager" && rel.status !== "released";
+							$("rn-text").readOnly = !editable;
+							$("rn-save").classList.toggle("d-none", !editable);
+							$("rn-regen").classList.toggle("d-none", !editable);
+							bootstrap.Modal.getOrCreateInstance($("m-notes")).show();
+						} else if (d.rlEdit) releaseForm(AG.releases.find((x) => x.id === Number(d.rlEdit)));
+						else if (d.rlPublish) {
+							if (!(await gcDialog.confirm(L.publish_release_q, {}))) return;
+							await post(`/api/projects/${PID}/releases/${d.rlPublish}/publish/`);
+							drawAgile();
+						} else if (d.rlDel) {
+							if (!(await gcDialog.confirm(L.delete_release_q, { danger: true }))) return;
+							await post(`/api/projects/${PID}/releases/${d.rlDel}/delete/`);
+							drawAgile();
+						} else if (d.open) {
+							e.preventDefault();
+							openTask(Number(d.open));
+						} else if (d.task && !e.target.closest("input")) openTask(Number(d.task));
+					} catch (err) {
+						fail(err);
+					}
+				});
+				let NOTES_REL = null;
+				$("rn-regen").addEventListener("click", async () => {
+					try {
+						$("rn-text").value = (await post(`/api/projects/${PID}/releases/${NOTES_REL.id}/notes/`)).notes;
+					} catch (e) {
+						fail(e);
+					}
+				});
+				$("rn-copy").addEventListener("click", async () => {
+					try {
+						await navigator.clipboard.writeText($("rn-text").value);
+						gcDialog.success(L.copied);
+					} catch (e) {
+						$("rn-text").select();
+					}
+				});
+				$("rn-save").addEventListener("click", async () => {
+					const r = NOTES_REL;
+					try {
+						await post(`/api/projects/${PID}/releases/save/`, { id: r.id, name: r.name, date_release: r.date_release ? String(r.date_release).slice(0, 10) : "", description: r.description || "", notes: $("rn-text").value });
+						bootstrap.Modal.getOrCreateInstance($("m-notes")).hide();
+						drawAgile();
+					} catch (e) {
+						fail(e);
+					}
+				});
+				if ($("ag-new-sprint")) $("ag-new-sprint").addEventListener("click", () => sprintForm(null));
+				if ($("ag-new-release")) $("ag-new-release").addEventListener("click", () => releaseForm(null));
+				if ($("ag-move"))
+					$("ag-move").addEventListener("click", async () => {
+						const ids = [...document.querySelectorAll("[data-bl]:checked")].map((c) => Number(c.dataset.bl));
+						if (!ids.length) return;
+						try {
+							await post(`/api/projects/${PID}/sprints/move/`, { ids, id_sprint: Number($("ag-move-to").value) || null });
+							drawAgile();
+							loadTasks();
+						} catch (e) {
+							fail(e);
+						}
+					});
+				loadAgileData();
+
+				/* ─── Markdown (безпечно: спершу екранування) ─── */
+				function md(src) {
+					const blocks = [];
+					let t = String(src || "").replace(/\r\n/g, "\n");
+					t = t.replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+						blocks.push(`<pre><code>${esc(code)}</code></pre>`);
+						return `\u0000${blocks.length - 1}\u0000`;
+					});
+					const inline = (x) =>
+						esc(x)
+							.replace(/`([^`]+)`/g, "<code>$1</code>")
+							.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+							.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+							.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, (_, a, u) => `<a href="${u.replace(/"/g, "&quot;")}" target="_blank" rel="noopener noreferrer">${a}</a>`)
+							.replace(new RegExp(`\\b${CODE}-(\\d+)\\b`, "g"), (m, n) => `<a href="#" data-open-num="${n}">${m}</a>`);
+					const out = [];
+					let list = null;
+					const closeList = () => {
+						if (list) out.push(`</${list}>`);
+						list = null;
+					};
+					let para = [];
+					const flush = () => {
+						if (para.length) out.push(`<p>${para.map(inline).join("<br>")}</p>`);
+						para = [];
+					};
+					for (const line of t.split("\n")) {
+						let m;
+						if (/^\u0000\d+\u0000$/.test(line.trim())) {
+							flush();
+							closeList();
+							out.push(blocks[Number(line.trim().slice(1, -1))]);
+						} else if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+							flush();
+							closeList();
+							out.push(`<h${Math.min(6, m[1].length + 1)}>${inline(m[2])}</h${Math.min(6, m[1].length + 1)}>`);
+						} else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+							flush();
+							closeList();
+							out.push("<hr>");
+						} else if ((m = line.match(/^\s*[-*+]\s+(.*)$/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+							flush();
+							const kind = /^\s*\d/.test(line) ? "ol" : "ul";
+							if (list !== kind) {
+								closeList();
+								out.push(`<${kind}>`);
+								list = kind;
+							}
+							const cb = m[1].match(/^\[( |x)\]\s+(.*)$/i);
+							out.push(cb ? `<li><input type="checkbox" class="form-check-input rounded-0" disabled ${cb[1].toLowerCase() === "x" ? "checked" : ""}> ${inline(cb[2])}</li>` : `<li>${inline(m[1])}</li>`);
+						} else if ((m = line.match(/^>\s?(.*)$/))) {
+							flush();
+							closeList();
+							out.push(`<blockquote>${inline(m[1])}</blockquote>`);
+						} else if (!line.trim()) {
+							flush();
+							closeList();
+						} else {
+							closeList();
+							para.push(line);
+						}
+					}
+					flush();
+					closeList();
+					return out.join("\n");
+				}
+
+				/* ─── Вікі ─── */
+				let WK = [];
+				let WK_PAGE = null;
+				async function loadWiki(openId) {
+					try {
+						WK = (await post(`/api/projects/${PID}/wiki/`)).rows;
+					} catch (e) {
+						return fail(e);
+					}
+					const kids = (p) => WK.filter((x) => (x.id_parent || null) === p);
+					const branch = (p, depth) =>
+						kids(p)
+							.map((x) => `<li><a href="#" class="d-block py-1${WK_PAGE && WK_PAGE.id === x.id ? " fw-semibold" : ""}" style="padding-left:${depth * 0.9}rem" data-wk="${x.id}">${esc(x.title)}</a>${branch(x.id, depth + 1)}</li>`)
+							.join("");
+					$("wk-tree").innerHTML = branch(null, 0) || `<li class="text-muted">${esc(L.wiki_empty)}</li>`;
+					const id = openId || (WK_PAGE && WK_PAGE.id) || (WK[0] && WK[0].id);
+					if (id && WK.some((x) => x.id === id)) openWiki(id);
+					else showWiki(null);
+				}
+				async function openWiki(id) {
+					try {
+						WK_PAGE = (await post(`/api/projects/${PID}/wiki/${id}/`)).page;
+						showWiki(WK_PAGE);
+						document.querySelectorAll("[data-wk]").forEach((a) => a.classList.toggle("fw-semibold", Number(a.dataset.wk) === id));
+					} catch (e) {
+						fail(e);
+					}
+				}
+				function showWiki(p) {
+					$("wk-form").classList.add("d-none");
+					$("wk-view").classList.remove("d-none");
+					$("wk-versions").classList.add("d-none");
+					$("wk-title").textContent = p ? p.title : "";
+					$("wk-meta").textContent = p ? `${fdt(p.date_edit)}${p.editor ? " · " + p.editor : ""}` : "";
+					$("wk-body").innerHTML = p ? md(p.body) || `<span class="text-muted">${esc(L.wiki_blank)}</span>` : `<span class="text-muted">${esc(L.wiki_empty)}</span>`;
+					["wk-edit", "wk-sub", "wk-hist", "wk-del"].forEach((id) => $(id) && $(id).classList.toggle("d-none", !p));
+				}
+				function editWiki(p, parent) {
+					$("wk-view").classList.add("d-none");
+					$("wk-form").classList.remove("d-none");
+					$("wk-form").dataset.id = p ? p.id : "";
+					$("wk-f-title").value = p ? p.title : "";
+					$("wk-f-body").value = p ? p.body || "" : "";
+					const opts = [`<option value="">${esc(L.wiki_root)}</option>`].concat(WK.filter((x) => !p || x.id !== p.id).map((x) => `<option value="${x.id}">${esc(x.title)}</option>`));
+					$("wk-f-parent").innerHTML = opts.join("");
+					$("wk-f-parent").value = p ? p.id_parent || "" : parent || "";
+					$("wk-preview").innerHTML = md($("wk-f-body").value);
+					$("wk-f-title").focus();
+				}
+				$("wk-tree").addEventListener("click", (e) => {
+					const a = e.target.closest("[data-wk]");
+					if (!a) return;
+					e.preventDefault();
+					openWiki(Number(a.dataset.wk));
+				});
+				$("wk-body").addEventListener("click", (e) => {
+					const a = e.target.closest("[data-open-num]");
+					if (!a) return;
+					e.preventDefault();
+					const t = TASKS.find((x) => x.number === Number(a.dataset.openNum));
+					if (t) openTask(t.id);
+				});
+				if ($("wk-new")) $("wk-new").addEventListener("click", () => editWiki(null, null));
+				if ($("wk-edit")) $("wk-edit").addEventListener("click", () => editWiki(WK_PAGE));
+				if ($("wk-sub")) $("wk-sub").addEventListener("click", () => editWiki(null, WK_PAGE && WK_PAGE.id));
+				$("wk-cancel").addEventListener("click", () => showWiki(WK_PAGE));
+				let pvT = null;
+				$("wk-f-body").addEventListener("input", () => {
+					clearTimeout(pvT);
+					pvT = setTimeout(() => ($("wk-preview").innerHTML = md($("wk-f-body").value)), 200);
+				});
+				$("wk-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						const r = await post(`/api/projects/${PID}/wiki/save/`, { id: Number($("wk-form").dataset.id) || null, title: $("wk-f-title").value.trim(), body: $("wk-f-body").value, id_parent: Number($("wk-f-parent").value) || null });
+						loadWiki(r.id);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("wk-del"))
+					$("wk-del").addEventListener("click", async () => {
+						if (!WK_PAGE || !(await gcDialog.confirm(L.wiki_delete_q, { danger: true }))) return;
+						try {
+							await post(`/api/projects/${PID}/wiki/${WK_PAGE.id}/delete/`);
+							WK_PAGE = null;
+							loadWiki();
+						} catch (e) {
+							fail(e);
+						}
+					});
+				$("wk-hist").addEventListener("click", async () => {
+					const box = $("wk-versions");
+					if (!box.classList.contains("d-none")) return box.classList.add("d-none");
+					try {
+						const rows = (await post(`/api/projects/${PID}/wiki/${WK_PAGE.id}/versions/`)).rows;
+						box.innerHTML = rows
+							.map((v) => `<div class="list-group-item d-flex gap-2 align-items-center"><span>${esc(fdt(v.date_add))}</span><span class="text-muted">${esc(v.user_name || "")}</span><button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1 ms-auto" data-wv-show="${v.id}">${esc(L.show)}</button>${CAN_EDIT ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-wv-restore="${v.id}">${esc(L.restore)}</button>` : ""}</div>`)
+							.join("");
+						box.classList.remove("d-none");
+					} catch (e) {
+						fail(e);
+					}
+				});
+				$("wk-versions").addEventListener("click", async (e) => {
+					const s1 = e.target.closest("[data-wv-show]");
+					const s2 = e.target.closest("[data-wv-restore]");
+					try {
+						if (s1) {
+							const v = (await post(`/api/projects/${PID}/wiki/${WK_PAGE.id}/versions/${s1.dataset.wvShow}/`)).version;
+							$("wk-body").innerHTML = `<div class="alert alert-secondary rounded-0 py-1 small">${esc(L.version_of.replace("[d]", fdt(v.date_add)))}</div>` + md(v.body);
+						} else if (s2 && (await gcDialog.confirm(L.restore_q, {}))) {
+							await post(`/api/projects/${PID}/wiki/${WK_PAGE.id}/versions/${s2.dataset.wvRestore}/restore/`);
+							loadWiki(WK_PAGE.id);
+						}
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ─── Сховище доступів ─── */
+				const VAULT_EDIT = <%- JSON.stringify(!!vaultEdit) %>;
+				const VAULT_DEL = <%- JSON.stringify(!!vaultDelete && role === 'manager') %>;
+				let VT = [];
+				async function loadVault() {
+					if (!$("vt-body")) return;
+					try {
+						VT = (await post(`/api/projects/${PID}/vault/`)).rows;
+						vtBodyGrid.set(VT.map(
+								(x) => `<tr><td>${x.url && /^https?:\/\//i.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>` : esc(x.title)}${x.url && !/^https?:\/\//i.test(x.url) ? `<div class="small text-muted">${esc(x.url)}</div>` : ""}</td>
+								<td>${esc(x.login || "")}</td>
+								<td>${x.has_secret ? `<span class="font-monospace" data-sec="${x.id}">••••••••</span> <button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-reveal="${x.id}" aria-label="${esc(L.show)}"><i class="fa-regular fa-eye"></i></button> <button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-copy="${x.id}" aria-label="${esc(L.copy)}"><i class="fa-regular fa-copy"></i></button>` : "—"}</td>
+								<td class="small">${esc(x.note || "")}</td>
+								<td class="text-end text-nowrap">${VAULT_EDIT ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1 me-2" data-vt-edit="${x.id}" aria-label="${esc(L.edit)}"><i class="fa-solid fa-pen"></i></button>` : ""}${VAULT_DEL ? ` <button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-vt-del="${x.id}" aria-label="${esc(L.delete)}"><i class="fa-solid fa-xmark"></i></button>` : ""}</td></tr>`
+							).join("") || `<tr><td colspan="5" class="small text-muted">${esc(L.vault_empty)}</td></tr>`);
+						if ($("vt-journal-box") && $("vt-journal-box").open) loadVaultJournal();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				async function loadVaultJournal() {
+					try {
+						const rows = (await post(`/api/projects/${PID}/vault/journal/`)).rows;
+						vtJournalGrid.set(rows.map((r) => `<tr><td class="text-nowrap">${esc(fdt(r.date_add))}</td><td>${esc(r.user_name || "")}</td><td>${esc(L.va[r.action] || r.action)}</td><td>${esc(r.title || "#" + r.id_item)}</td><td class="text-muted">${esc(r.ip || "")}</td></tr>`).join(""));
+					} catch (e) {
+						fail(e);
+					}
+				}
+				if ($("vt-journal-box")) $("vt-journal-box").addEventListener("toggle", () => $("vt-journal-box").open && loadVaultJournal());
+				if ($("pane-vault"))
+					$("pane-vault").addEventListener("click", async (e) => {
+						const b = e.target.closest("button");
+						if (!b) return;
+						const d = b.dataset;
+						try {
+							if (d.reveal) {
+								const el = document.querySelector(`[data-sec="${d.reveal}"]`);
+								if (el.dataset.open) {
+									el.textContent = "••••••••";
+									delete el.dataset.open;
+									return;
+								}
+								el.textContent = (await post(`/api/projects/${PID}/vault/${d.reveal}/reveal/`, { action: "view" })).secret || "";
+								el.dataset.open = "1";
+								setTimeout(() => {
+									el.textContent = "••••••••";
+									delete el.dataset.open;
+								}, 30000);
+							} else if (d.copy) {
+								const secret = (await post(`/api/projects/${PID}/vault/${d.copy}/reveal/`, { action: "copy" })).secret || "";
+								await navigator.clipboard.writeText(secret);
+								gcDialog.success(L.copied);
+							} else if (d.vtEdit) {
+								const x = VT.find((v) => v.id === Number(d.vtEdit));
+								$("vt-id").value = x.id;
+								$("vt-title").value = x.title;
+								$("vt-url").value = x.url || "";
+								$("vt-login").value = x.login || "";
+								$("vt-secret").value = "";
+								$("vt-note").value = x.note || "";
+								$("vt-keep").textContent = L.vault_keep;
+								$("vt-title").focus();
+							} else if (d.vtDel) {
+								if (!(await gcDialog.confirm(L.vault_delete_q, { danger: true }))) return;
+								await post(`/api/projects/${PID}/vault/${d.vtDel}/delete/`);
+								loadVault();
+							}
+						} catch (err) {
+							fail(err);
+						}
+					});
+				const vtReset = () => {
+					["vt-id", "vt-title", "vt-url", "vt-login", "vt-secret", "vt-note"].forEach((id) => ($(id).value = ""));
+					$("vt-keep").textContent = "";
+				};
+				if ($("vt-form")) {
+					$("vt-reset").addEventListener("click", vtReset);
+					$("vt-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const id = Number($("vt-id").value) || null;
+						const body = { id, title: $("vt-title").value.trim(), url: $("vt-url").value.trim(), login: $("vt-login").value.trim(), note: $("vt-note").value.trim() };
+						// Порожнє поле секрету під час зміни — секрет лишається як був
+						if (!id || $("vt-secret").value) body.secret = $("vt-secret").value;
+						try {
+							await post(`/api/projects/${PID}/vault/save/`, body);
+							vtReset();
+							loadVault();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				/* ─── Git ─── */
+				async function loadGitRefs() {
+					if (!TASK) return;
+					try {
+						const rows = (await post(`/api/projects/tasks/${TASK.id}/git/`)).rows;
+						$("t-git-box").classList.toggle("d-none", !rows.length);
+						const ST = { open: "text-bg-primary", merged: "text-bg-success", closed: "text-bg-secondary" };
+						$("t-git").innerHTML = rows
+							.map(
+								(r) => `<li class="list-group-item px-0 py-1 d-flex gap-2 align-items-center">
+								<i class="fa-solid ${r.kind === "pr" ? "fa-code-pull-request" : "fa-code-commit"} text-muted"></i>
+								${r.url && /^https?:\/\//i.test(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="font-monospace">${esc(r.kind === "pr" ? "#" + r.ext_id : r.ext_id.slice(0, 8))}</a>` : esc(r.ext_id)}
+								<span class="text-truncate">${esc(String(r.title || "").split("\n")[0])}</span>
+								${r.state ? `<span class="badge rounded-0 ${ST[r.state] || ""}">${esc(L.git_st[r.state] || r.state)}</span>` : ""}
+								<span class="ms-auto text-muted text-nowrap">${esc(r.author || "")} · ${esc(fdt(r.date_event))}</span></li>`
+							)
+							.join("");
+					} catch (e) {
+						fail(e);
+					}
+				}
+				async function loadGit() {
+					if (!$("git-list")) return;
+					$("git-status").innerHTML = `<option value="">${esc(L.git_no_move)}</option>` + STATUSES.map((s) => `<option value="${s.id}">${esc(L.git_move_to.replace("[s]", s.name))}</option>`).join("");
+					try {
+						const rows = (await post(`/api/projects/${PID}/git/`)).rows;
+						$("git-list").innerHTML = rows
+							.map(
+								(g) => `<div class="list-group-item px-0"><div class="d-flex flex-wrap gap-2 align-items-center"><i class="fa-brands fa-${g.provider === "gitlab" ? "gitlab" : "github"}"></i><a href="${esc(g.repo_url)}" target="_blank" rel="noopener noreferrer">${esc(g.repo_url)}</a>
+								<span class="small text-muted ms-auto">${esc(L.git_events.replace("[n]", g.events))}${g.last_event_at ? " · " + esc(fdt(g.last_event_at)) : ""}</span>
+								<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-git-secret="${g.id}">${esc(L.git_new_secret)}</button>
+								<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-git-del="${g.id}" aria-label="${esc(L.delete)}"><i class="fa-solid fa-xmark"></i></button></div>
+								<div class="small"><span class="text-muted">${esc(L.git_hook_url)}:</span> <code class="user-select-all">${esc(g.hook_url)}</code></div>
+								${g.last_error ? `<div class="small text-danger">${esc(L.git_error)}: ${esc(L.git_err[g.last_error] || g.last_error)}</div>` : ""}</div>`
+							)
+							.join("");
+					} catch (e) {
+						fail(e);
+					}
+				}
+				const showSecret = (r) => gcDialog.alert(L.git_secret_once.replace("[s]", r.secret));
+				if ($("git-form")) {
+					$("git-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						try {
+							const r = await post(`/api/projects/${PID}/git/save/`, { provider: $("git-provider").value, repo_url: $("git-repo").value.trim(), id_status_merged: Number($("git-status").value) || null });
+							$("git-repo").value = "";
+							await loadGit();
+							showSecret(r);
+						} catch (err) {
+							fail(err);
+						}
+					});
+					$("git-list").addEventListener("click", async (e) => {
+						const b = e.target.closest("button");
+						if (!b) return;
+						try {
+							if (b.dataset.gitDel) {
+								if (!(await gcDialog.confirm(L.git_delete_q, { danger: true }))) return;
+								await post(`/api/projects/${PID}/git/${b.dataset.gitDel}/delete/`);
+								loadGit();
+							} else if (b.dataset.gitSecret) {
+								if (!(await gcDialog.confirm(L.git_new_secret_q, {}))) return;
+								const rows = (await post(`/api/projects/${PID}/git/`)).rows;
+								const g = rows.find((x) => x.id === Number(b.dataset.gitSecret));
+								const r = await post(`/api/projects/${PID}/git/save/`, { id: g.id, provider: g.provider, repo_url: g.repo_url, id_status_merged: g.id_status_merged, new_secret: true });
+								showSecret(r);
+							}
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				/* ─── Фінанси проєкту ─── */
+				const FIN_EDIT = <%- JSON.stringify(!!finEdit) %>;
+				const CUR = () => ($("fb-currency") ? $("fb-currency").value.toUpperCase() : "");
+				const fmoney = (v) => (v === null || v === undefined ? "—" : new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) + (CUR() ? " " + CUR() : ""));
+				let UNBILLED = [];
+				async function loadFinance() {
+					if (!$("fin-kpi")) return;
+					try {
+						const d = await post(`/api/projects/${PID}/finance/`, { from: $("fin-from").value, to: $("fin-to").value });
+						const f = d.fact;
+						const pl = d.plan;
+						const card = (label, value, sub, cls) => `<div class="col-6 col-md-4 col-xl-3"><div class="border p-2 h-100${cls ? " " + cls : ""}"><div class="small text-muted">${esc(label)}</div><div class="fs-5 fw-semibold">${esc(value)}</div>${sub ? `<div class="small text-muted">${esc(sub)}</div>` : ""}</div></div>`;
+						const overH = pl.budget_hours && f.hours > pl.budget_hours;
+						const billing = d.project.billing;
+						let html =
+							card(L.hours_fact, f.hours + " " + L.h, L.plan_tasks.replace("[n]", pl.hours) + (pl.budget_hours ? " · " + L.budget_h.replace("[n]", pl.budget_hours) : ""), overH ? "border-danger" : "") +
+							card(L.billable_hours, f.billable_hours + " " + L.h, f.pending_hours ? L.pending_h.replace("[n]", f.pending_hours) : "") +
+							card(L.revenue, fmoney(f.revenue), billing === "hourly" ? L.bl.hourly : billing === "none" ? L.bl.none : L.budget_amount + ": " + fmoney(pl.budget_amount)) +
+							card(L.cost, fmoney(f.cost), "") +
+							card(L.margin, fmoney(f.margin), f.margin_pct !== null ? f.margin_pct + "%" : "", f.margin < 0 ? "border-danger" : "") +
+							card(L.unbilled, fmoney(f.unbilled_amount), f.unbilled_hours + " " + L.h);
+						if (billing === "retainer") html += card(L.retainer_month, f.month_hours + " " + L.h, d.project.retainer_hours ? L.of_n.replace("[n]", d.project.retainer_hours) : "", d.project.retainer_hours && f.month_hours > d.project.retainer_hours ? "border-danger" : "");
+						if (billing === "fixed" && pl.budget_amount) html += card(L.amount_by_rates, fmoney(f.amount), "");
+						$("fin-kpi").innerHTML = html;
+						$("fin-people").innerHTML = d.people.length
+							? `<table class="table table-sm table-bordered align-middle mb-0"><thead><tr><th scope="col">${esc(L.person)}</th><th scope="col" class="text-end">${esc(L.hours_fact)}</th><th scope="col" class="text-end">${esc(L.billable_hours)}</th><th scope="col" class="text-end">${esc(L.amount_by_rates)}</th><th scope="col" class="text-end">${esc(L.cost)}</th></tr></thead><tbody>${d.people
+									.map((p) => `<tr><td>${esc(p.name)}</td><td class="text-end">${p.hours}</td><td class="text-end">${p.billable_hours}</td><td class="text-end">${esc(fmoney(p.amount))}</td><td class="text-end">${esc(fmoney(p.cost))}</td></tr>`)
+									.join("")}</tbody></table>`
+							: `<div class="small text-muted">${esc(L.no_time)}</div>`;
+						UNBILLED = (await post(`/api/projects/${PID}/unbilled/`)).rows;
+						$("fin-unbilled-sum").textContent = UNBILLED.length ? fmoney(UNBILLED.reduce((a, r) => a + r.amount, 0)) : "";
+						finUnbilledGrid.set(UNBILLED.map(
+								(r) => `<tr>${FIN_EDIT ? `<td><input class="form-check-input rounded-0" type="checkbox" checked data-ub="${r.id}" aria-label="${esc(keyOf(r.number))}" /></td>` : ""}
+								<td class="text-nowrap">${esc(fd(r.work_date))}</td><td>${esc(keyOf(r.number))} ${esc(r.title)}</td><td>${esc(r.user_name || "")}</td><td class="text-end text-nowrap">${r.hours} ${esc(L.h)}</td><td class="text-end text-nowrap">${esc(fmoney(r.amount))}</td></tr>`
+							).join("") || `<tr><td class="small text-muted">${esc(L.nothing_unbilled)}</td></tr>`);
+						if (FIN_EDIT || $("rate-body")) loadRates();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				async function loadRates() {
+					try {
+						const rows = (await post(`/api/projects/${PID}/rates/`)).rows;
+						const own = new Map(rows.filter((r) => r.id_project === PID).map((r) => [r.id_user, r]));
+						const def = new Map(rows.filter((r) => r.id_project === 0).map((r) => [r.id_user, r]));
+						const ids = new Set([...MEMBERS.filter((m) => m.id_user).map((m) => m.id_user), ...own.keys()]);
+						rateBodyGrid.set([...ids]
+								.map((u) => {
+									const o = own.get(u) || {};
+									const d = def.get(u) || {};
+									const inp = (k, ph) => `<input type="number" step="0.01" min="0" class="form-control form-control-sm rounded-0" data-rate="${u}" data-k="${k}" value="${o[k] ?? ""}" placeholder="${esc(ph ?? "")}" aria-label="${esc(userName(u) + " " + L[k])}" ${FIN_EDIT ? "" : "disabled"} />`;
+									return `<tr><td>${esc(userName(u))}</td><td>${inp("bill_rate", d.bill_rate)}</td><td>${inp("cost_rate", d.cost_rate)}</td></tr>`;
+								})
+								.join("") || `<tr><td class="small text-muted">${esc(L.no_members)}</td></tr>`);
+					} catch (e) {
+						fail(e);
+					}
+				}
+				if ($("fin-budget")) {
+					["fin-from", "fin-to"].forEach((id) => $(id).addEventListener("change", loadFinance));
+					$("fin-budget").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const n = (id) => ($(id).value === "" ? null : Number($(id).value));
+						try {
+							await post(`/api/projects/${PID}/budget/`, { billing: $("fb-billing").value, currency: $("fb-currency").value.trim(), budget_amount: n("fb-amount"), budget_hours: n("fb-hours"), hourly_rate: n("fb-rate"), retainer_hours: n("fb-retainer") });
+							gcDialog.success(L.saved);
+							loadFinance();
+						} catch (err) {
+							fail(err);
+						}
+					});
+					if ($("rate-save"))
+						$("rate-save").addEventListener("click", async () => {
+							const map = new Map();
+							document.querySelectorAll("[data-rate]").forEach((i) => {
+								const u = Number(i.dataset.rate);
+								if (!map.has(u)) map.set(u, { id_user: u, bill_rate: null, cost_rate: null });
+								map.get(u)[i.dataset.k] = i.value === "" ? null : Number(i.value);
+							});
+							try {
+								await post(`/api/projects/${PID}/rates/save/`, { rates: [...map.values()] });
+								gcDialog.success(L.saved);
+							} catch (err) {
+								fail(err);
+							}
+						});
+					if ($("fin-mark"))
+						$("fin-mark").addEventListener("click", async () => {
+							const ids = [...document.querySelectorAll("[data-ub]:checked")].map((c) => Number(c.dataset.ub));
+							if (!ids.length || !(await gcDialog.confirm(L.mark_billed_q.replace("[n]", ids.length), {}))) return;
+							try {
+								const r = await post(`/api/projects/${PID}/mark-billed/`, { ids, ref: $("fin-ref").value.trim() });
+								gcDialog.success(L.marked_n.replace("[n]", r.count));
+								loadFinance();
+							} catch (err) {
+								fail(err);
+							}
+						});
+					if ($("fin-csv"))
+						$("fin-csv").addEventListener("click", () => {
+							const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+							const lines = [[L.work_date, L.task, L.person, L.time_note, L.hours, L.bill_rate, L.amount_by_rates].map(q).join(";")].concat(
+								UNBILLED.map((r) => [r.work_date, keyOf(r.number) + " " + r.title, r.user_name, r.note, String(r.hours).replace(".", ","), String(r.bill_rate ?? "").replace(".", ","), String(r.amount).replace(".", ",")].map(q).join(";"))
+							);
+							const a = document.createElement("a");
+							a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+							a.download = `${CODE}-unbilled-${todayIso()}.csv`;
+							a.click();
+							setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+						});
+				}
+
+				loadUsers().then(() => {
+					loadTasks();
+					const t = Number(new URLSearchParams(location.search).get("task"));
+					if (t) openTask(t);
+				});
+			})();
+		</script>
+	</body>
+</html>

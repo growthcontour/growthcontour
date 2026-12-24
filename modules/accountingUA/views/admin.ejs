@@ -1,0 +1,244 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('modules.accountingUA.title') %></title>
+		<%- include('../../../views/partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.mono { font-family: var(--bs-font-monospace); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../views/partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('modules.accountingUA.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('modules.accountingUA.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/modules/"><%= i18n.__('modules.accountingUA.modules') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('modules.accountingUA.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/modules/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-3"><%= i18n.__('modules.accountingUA.help') %> <a href="/finance/packs/"><%= i18n.__('modules.accountingUA.packs_link') %></a></div>
+				<a class="btn btn-sm btn-primary rounded-0 mb-3" href="/modules/accountingUA/taxes/"><i class="fa-solid fa-file-invoice me-1"></i><%= i18n.__('modules.accountingUA.taxes_link') %></a>
+				<a class="btn btn-sm btn-primary rounded-0 mb-3 ms-1" href="/modules/accountingUA/forms/"><i class="fa-solid fa-print me-1"></i><%= i18n.__('modules.accountingUA.forms_link') %></a>
+				<a class="btn btn-sm btn-primary rounded-0 mb-3 ms-1" href="/modules/accountingUA/reports/"><i class="fa-solid fa-file-contract me-1"></i><%= i18n.__('modules.accountingUA.reports_link') %></a>
+				<a class="btn btn-sm btn-primary rounded-0 mb-3 ms-1" href="/modules/accountingUA/persons/"><i class="fa-solid fa-users me-1"></i><%= i18n.__('modules.accountingUA.persons_link') %></a>
+				<a class="btn btn-sm btn-primary rounded-0 mb-3 ms-1" href="/modules/accountingUA/other-taxes/"><i class="fa-solid fa-landmark me-1"></i><%= i18n.__('modules.accountingUA.other_link') %></a>
+				<div class="row g-3">
+					<div class="col-xl-8">
+						<div>
+							<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.classifiers_help') %></div>
+							<div class="card border-primary rounded-0 mb-3">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.classifiers') %></span></div>
+								<div id="c-body"></div>
+							</div>
+							<% if (perm.edit) { %>
+							<form class="row g-2 align-items-end border-top pt-3" id="i-form">
+								<div class="col-sm-4"><label class="form-label small mb-1" for="i-cl"><%= i18n.__('modules.accountingUA.f.classifier') %></label><select class="form-select form-select-sm rounded-0" id="i-cl"><% classifiers.forEach((c) => { %><option value="<%= c %>"><%= i18n.__('modules.accountingUA.cl.' + c) %></option><% }) %></select></div>
+								<div class="col-sm-5"><label class="form-label small mb-1" for="i-file"><%= i18n.__('modules.accountingUA.f.file') %></label><input type="file" class="form-control form-control-sm rounded-0" id="i-file" accept=".csv,.txt,.tsv" /></div>
+								<div class="col-sm-3"><label class="form-label small mb-1" for="i-enc"><%= i18n.__('modules.accountingUA.f.encoding') %></label><select class="form-select form-select-sm rounded-0" id="i-enc"><option value="utf-8">UTF-8</option><option value="windows-1251">Windows-1251</option></select></div>
+								<div class="col-12 d-none" id="i-map">
+									<div class="row g-2 align-items-end">
+										<div class="col-sm-3"><label class="form-label small mb-1" for="i-code"><%= i18n.__('modules.accountingUA.f.col_code') %></label><select class="form-select form-select-sm rounded-0" id="i-code"></select></div>
+										<div class="col-sm-3"><label class="form-label small mb-1" for="i-name"><%= i18n.__('modules.accountingUA.f.col_name') %></label><select class="form-select form-select-sm rounded-0" id="i-name"></select></div>
+										<div class="col-sm-3"><label class="form-label small mb-1" for="i-parent"><%= i18n.__('modules.accountingUA.f.col_parent') %></label><select class="form-select form-select-sm rounded-0" id="i-parent"></select></div>
+										<div class="col-sm-3"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="i-header" checked /><label class="form-check-label small" for="i-header"><%= i18n.__('modules.accountingUA.f.header') %></label></div></div>
+										<div class="col-12 small text-muted" id="i-preview"></div>
+										<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0" id="i-go"><%= i18n.__('modules.accountingUA.import') %></button></div>
+										<div class="col"><div class="progress rounded-0 d-none" id="i-progress" style="height: 1.25rem"><div class="progress-bar" role="progressbar" style="width: 0%"></div></div></div>
+									</div>
+								</div>
+							</form>
+							<% } %>
+							<div class="row g-2 align-items-end border-top pt-3 mt-3">
+								<div class="col-sm-4"><label class="form-label small mb-1" for="s-cl"><%= i18n.__('modules.accountingUA.f.classifier') %></label><select class="form-select form-select-sm rounded-0" id="s-cl"><% classifiers.forEach((c) => { %><option value="<%= c %>"><%= i18n.__('modules.accountingUA.cl.' + c) %></option><% }) %></select></div>
+								<div class="col-sm-8"><label class="form-label small mb-1" for="s-q"><%= i18n.__('modules.accountingUA.f.search') %></label><input type="search" class="form-control form-control-sm rounded-0" id="s-q" maxlength="100" /></div>
+								<div class="col-12"><div class="card border-primary rounded-0">
+									<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.title') %></span></div>
+									<div class="table-responsive" style="max-height: 360px"><table class="table table-sm mb-0"><tbody id="s-body"></tbody></table></div>
+								</div></div>
+							</div>
+						</div>
+					</div>
+					<div class="col-xl-4">
+						<div class="bg-white border p-3">
+							<h6><%= i18n.__('modules.accountingUA.validate') %></h6>
+							<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.validate_help') %></div>
+							<form class="row g-2 align-items-end" id="v-form">
+								<div class="col-sm-5"><label class="form-label small mb-1" for="v-type"><%= i18n.__('modules.accountingUA.f.type') %></label><select class="form-select form-select-sm rounded-0" id="v-type"><% ['edrpou', 'rnokpp', 'vat_ipn'].forEach((t) => { %><option value="<%= t %>"><%= i18n.__('modules.accountingUA.id.' + t) %></option><% }) %></select></div>
+								<div class="col-sm-5"><label class="form-label small mb-1" for="v-value"><%= i18n.__('modules.accountingUA.f.value') %></label><input type="text" class="form-control form-control-sm rounded-0 mono" id="v-value" maxlength="20" required /></div>
+								<div class="col-sm-2"><button type="submit" class="btn btn-sm btn-primary rounded-0 w-100"><%= i18n.__('modules.accountingUA.check') %></button></div>
+								<div class="col-12" id="v-result"></div>
+							</form>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../../views/partials/footer'); %>
+		<%- include('../../../views/partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const API = "/api/module/accountingUA/";
+				const LANG = document.documentElement.lang || undefined;
+				const $ = (id) => document.getElementById(id);
+				const sBodyGrid = gcGrid("s-body");
+				const cBodyTable = new Tabulator("#c-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.f.classifier') %>", field: "classifier", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.f.rows') %>", field: "rows", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "mono", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.f.imported') %>", field: "imported", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.f.source') %>", field: "source", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const dtfmt = (d) => (d ? new Date(d).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				async function post(url, body) {
+					const r = await fetch(API + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.error || "<%= i18n.__('modules.accountingUA.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+
+				async function load() {
+					const d = await post("classifiers/", {});
+					cBodyTable.setData(
+						d.rows.map((r) => ({
+							classifier: esc(<%- JSON.stringify(i18n.__('modules.accountingUA.cl')) %>[r.code] || r.code),
+							rows: r.rows ? r.rows.toLocaleString(LANG) : "—",
+							imported: `${r.date_import ? `${esc(dtfmt(r.date_import))} · ${esc(r.file)} ${esc(r.user)}` : "<%= i18n.__('modules.accountingUA.none') %>"}`,
+							source: `<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a>`,
+						}))
+					);
+				}
+
+				/* ═══ Розбір CSV ═══ */
+				function parseCsv(text) {
+					const first = text.split(/\r?\n/, 1)[0] || "";
+					const counts = { ";": (first.match(/;/g) || []).length, ",": (first.match(/,/g) || []).length, "\t": (first.match(/\t/g) || []).length, "|": (first.match(/\|/g) || []).length };
+					const sep = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+					const rows = [];
+					let row = [];
+					let cell = "";
+					let q = false;
+					for (let i = 0; i < text.length; i++) {
+						const ch = text[i];
+						if (q) {
+							if (ch === '"' && text[i + 1] === '"') (cell += '"'), i++;
+							else if (ch === '"') q = false;
+							else cell += ch;
+						} else if (ch === '"') q = true;
+						else if (ch === sep) row.push(cell), (cell = "");
+						else if (ch === "\n" || ch === "\r") {
+							if (ch === "\r" && text[i + 1] === "\n") i++;
+							row.push(cell), rows.push(row), (row = []), (cell = "");
+						} else cell += ch;
+					}
+					if (cell || row.length) row.push(cell), rows.push(row);
+					return rows.filter((r) => r.some((c) => String(c).trim()));
+				}
+				let ROWS = null;
+				async function readFile() {
+					const f = $("i-file").files[0];
+					ROWS = null;
+					$("i-map").classList.add("d-none");
+					if (!f) return;
+					const buf = await f.arrayBuffer();
+					const text = new TextDecoder($("i-enc").value).decode(buf).replace(/^﻿/, "");
+					ROWS = parseCsv(text);
+					if (!ROWS.length || ROWS[0].length < 2) return ((ROWS = null), gcDialog.alert("<%= i18n.__('modules.accountingUA.e.file') %>"));
+					const head = ROWS[0];
+					const opts = (withEmpty) => (withEmpty ? `<option value="">—</option>` : "") + head.map((h, i) => `<option value="${i}">${esc("<%= i18n.__('modules.accountingUA.col') %>".replace("{{n}}", i + 1))}: ${esc(String(h).slice(0, 40))}</option>`).join("");
+					$("i-code").innerHTML = opts(false);
+					$("i-name").innerHTML = opts(false);
+					$("i-parent").innerHTML = opts(true);
+					$("i-code").value = "0";
+					$("i-name").value = "1";
+					$("i-preview").textContent = "<%= i18n.__('modules.accountingUA.preview') %>".replace("{{n}}", ROWS.length).replace("{{example}}", ROWS.slice(1, 3).map((r) => r.slice(0, 3).join(" | ")).join(" ; "));
+					$("i-map").classList.remove("d-none");
+				}
+				if ($("i-file")) {
+					$("i-file").addEventListener("change", () => readFile().catch(fail));
+					$("i-enc").addEventListener("change", () => readFile().catch(fail));
+					$("i-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!ROWS) return;
+						const cl = $("i-cl").value;
+						if (!(await gcDialog.confirm(<%- JSON.stringify(i18n.__('modules.accountingUA.confirm')) %>.replace("{{name}}", <%- JSON.stringify(i18n.__('modules.accountingUA.cl')) %>[cl])))) return;
+						const ci = Number($("i-code").value);
+						const ni = Number($("i-name").value);
+						const pi = $("i-parent").value === "" ? null : Number($("i-parent").value);
+						const data = ($("i-header").checked ? ROWS.slice(1) : ROWS).map((r) => ({ code: String(r[ci] || "").trim(), name: String(r[ni] || "").trim(), parent: pi === null ? null : String(r[pi] || "").trim() || null })).filter((r) => r.code && r.name);
+						const bar = $("i-progress");
+						bar.classList.remove("d-none");
+						$("i-go").disabled = true;
+						try {
+							const size = 2000;
+							let saved = 0;
+							for (let i = 0; i < Math.max(1, data.length); i += size) {
+								const part = data.slice(i, i + size);
+								const r = await post("classifiers/import/", { classifier: cl, rows: part, first: i === 0, last: i + size >= data.length, file: $("i-file").files[0].name });
+								saved += r.saved;
+								bar.firstElementChild.style.width = Math.round((Math.min(i + size, data.length) / Math.max(1, data.length)) * 100) + "%";
+							}
+							notyf.success("<%= i18n.__('modules.accountingUA.done') %>".replace("{{n}}", saved.toLocaleString(LANG)));
+							load().catch(fail);
+						} catch (err) {
+							fail(err);
+						} finally {
+							$("i-go").disabled = false;
+							setTimeout(() => bar.classList.add("d-none"), 1500);
+						}
+					});
+				}
+
+				/* ═══ Пошук ═══ */
+				let timer = null;
+				const search = async () => {
+					const q = $("s-q").value.trim();
+					if (!q) return (sBodyGrid.set(""));
+					const d = await post("classifiers/search/", { classifier: $("s-cl").value, q });
+					sBodyGrid.set(d.rows.length ? d.rows.map((r) => `<tr><td class="mono text-nowrap">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mono small text-muted">${esc(r.parent_code || "")}</td></tr>`).join("") : `<tr><td class="text-muted"><%= i18n.__('modules.accountingUA.empty') %></td></tr>`);
+				};
+				$("s-q").addEventListener("input", () => (clearTimeout(timer), (timer = setTimeout(() => search().catch(fail), 300))));
+				$("s-cl").addEventListener("change", () => search().catch(fail));
+
+				/* ═══ Перевірка номерів ═══ */
+				$("v-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					try {
+						const d = await post("validate/", { type: $("v-type").value, value: $("v-value").value });
+						$("v-result").innerHTML = `<span class="badge rounded-0 ${d.valid ? "text-bg-success" : "text-bg-danger"}">${esc(d.valid ? "<%= i18n.__('modules.accountingUA.valid') %>" : "<%= i18n.__('modules.accountingUA.invalid') %>")}</span> <span class="mono small">${esc(d.value)}</span>`;
+					} catch (err) {
+						fail(err);
+					}
+				});
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

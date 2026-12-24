@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title><%= i18n.__('settlements.act_title') %> · <%= act.party.name %></title>
+		<style>
+			body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 24px; }
+			h1 { font-size: 16px; text-align: center; margin: 0 0 4px; }
+			.sub { text-align: center; margin-bottom: 16px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+			th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+			th { background: #f0f0f0; }
+			.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+			.tot td { font-weight: bold; }
+			.parties { display: flex; gap: 24px; margin-top: 28px; }
+			.parties > div { flex: 1; }
+			.sign { margin-top: 36px; border-top: 1px solid #000; padding-top: 2px; font-size: 11px; }
+			.toolbar { margin-bottom: 16px; }
+			.result { margin-top: 12px; font-weight: bold; }
+			img.stamp { max-height: 90px; }
+			@media print { .toolbar { display: none; } body { margin: 10mm; } }
+		</style>
+	</head>
+	<body>
+		<% const fmt = (v) => { if (v === null || v === undefined) return ''; const dp = String(v).includes('.') ? String(v).split('.')[1].length : 0; return Number(v).toLocaleString(i18n.__('lang_iso'), { minimumFractionDigits: dp, maximumFractionDigits: dp }); }; %>
+		<% const cl = Number(act.closing); %>
+		<div class="toolbar"><button type="button" id="print"><%= i18n.__('settlements.print') %></button></div>
+		<h1><%= i18n.__('settlements.act_title') %></h1>
+		<div class="sub">
+			<%= i18n.__('settlements.act_period', { from: act.from, to: act.to }) %><br />
+			<%= i18n.__('settlements.act_between', { a: act.seller.name, b: act.party.name }) %>
+			<% if (act.contract) { %><br /><%= i18n.__('settlements.act_contract', { number: act.contract.number, date: act.contract.date_sign || '' }) %><% } %>
+			<br /><%= i18n.__('settlements.f.currency') %>: <%= act.currency %>
+		</div>
+		<table>
+			<thead>
+				<tr>
+					<th style="width: 12%"><%= i18n.__('settlements.f.date') %></th>
+					<th><%= i18n.__('settlements.f.document') %></th>
+					<th style="width: 16%" class="num"><%= i18n.__('settlements.act_debit', { name: act.seller.name }) %></th>
+					<th style="width: 16%" class="num"><%= i18n.__('settlements.act_credit', { name: act.seller.name }) %></th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr class="tot">
+					<td colspan="2"><%= i18n.__('settlements.act_opening', { date: act.from }) %></td>
+					<td class="num"><%= Number(act.opening) > 0 ? fmt(act.opening) : '' %></td>
+					<td class="num"><%= Number(act.opening) < 0 ? fmt(String(act.opening).replace('-', '')) : '' %></td>
+				</tr>
+				<% act.lines.forEach(function (l) { %>
+				<tr>
+					<td><%= l.doc_date %></td>
+					<td><%= i18n.__('settlements.kind.' + l.kind) %><%= l.document ? ' ' + l.document : '' %><%= l.description && l.kind !== 'receipt' ? ' · ' + l.description : '' %></td>
+					<td class="num"><%= fmt(l.debit) %></td>
+					<td class="num"><%= fmt(l.credit) %></td>
+				</tr>
+				<% }) %>
+				<tr class="tot">
+					<td colspan="2"><%= i18n.__('settlements.act_turnover') %></td>
+					<td class="num"><%= fmt(act.debit) %></td>
+					<td class="num"><%= fmt(act.credit) %></td>
+				</tr>
+				<tr class="tot">
+					<td colspan="2"><%= i18n.__('settlements.act_closing', { date: act.to }) %></td>
+					<td class="num"><%= cl > 0 ? fmt(act.closing) : '' %></td>
+					<td class="num"><%= cl < 0 ? fmt(String(act.closing).replace('-', '')) : '' %></td>
+				</tr>
+			</tbody>
+		</table>
+		<div class="result">
+			<% if (cl > 0) { %><%= i18n.__('settlements.act_result_owes', { debtor: act.party.name, creditor: act.seller.name, amount: fmt(act.closing) + ' ' + act.currency, date: act.to }) %>
+			<% } else if (cl < 0) { %><%= i18n.__('settlements.act_result_owes', { debtor: act.seller.name, creditor: act.party.name, amount: fmt(String(act.closing).replace('-', '')) + ' ' + act.currency, date: act.to }) %>
+			<% } else { %><%= i18n.__('settlements.act_result_zero', { date: act.to }) %><% } %>
+		</div>
+		<div class="parties">
+			<div>
+				<b><%= act.seller.name %></b><br />
+				<%= act.seller.code || '' %><br />
+				<%= act.seller.address || '' %>
+				<div class="sign"><%= act.seller.signer || act.seller.director || '' %> &nbsp; <%= i18n.__('settlements.signature') %></div>
+				<% if (act.seller.stamp) { %><img class="stamp" src="<%= act.seller.stamp %>" alt="" /><% } %>
+			</div>
+			<div>
+				<b><%= act.party.name %></b>
+				<div class="sign" style="margin-top: 72px"><%= i18n.__('settlements.signature') %></div>
+			</div>
+		</div>
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

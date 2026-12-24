@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uk">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<%
+			const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+			const day = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('.') : '');
+		%>
+		<title><%= doc.title %><% if (doc.number) { %> № <%= doc.number %><% } %></title>
+		<style>
+			body { font-family: "Times New Roman", Times, serif; font-size: 13px; color: #000; margin: 20px auto; max-width: 190mm; }
+			h1 { font-size: 17px; text-align: center; margin: 14px 0 2px; }
+			h2 { font-size: 14px; margin: 14px 0 0; }
+			.sub { text-align: center; margin-bottom: 12px; }
+			.top { display: flex; justify-content: space-between; gap: 24px; }
+			.form { text-align: right; font-size: 11px; }
+			.approve { min-width: 240px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+			th, td { border: 1px solid #000; padding: 3px 5px; vertical-align: top; text-align: left; }
+			th { font-weight: normal; background: #f2f2f2; }
+			.fields td:first-child { width: 38%; }
+			.num { text-align: right; white-space: nowrap; }
+			.tot td { font-weight: bold; }
+			.line { border-bottom: 1px solid #000; min-height: 18px; margin: 4px 0; }
+			.sign { display: flex; align-items: flex-end; gap: 8px; margin-top: 18px; page-break-inside: avoid; }
+			.sign .lbl { min-width: 230px; }
+			.sign .s { flex: 0 0 120px; border-bottom: 1px solid #000; }
+			.sign .nm { border-bottom: 1px solid #000; min-width: 180px; }
+			.stamp { color: #b00; font-size: 26px; font-weight: bold; text-align: center; border: 3px solid #b00; margin: 8px 0; }
+			.muted { color: #555; font-size: 11px; }
+			body.wide { max-width: 285mm; font-size: 10px; }
+			body.wide th, body.wide td { padding: 2px 3px; }
+			.toolbar { margin-bottom: 14px; }
+			@media print { .toolbar { display: none; } body { margin: 0; max-width: none; } @page { margin: 12mm; } }
+			<% if (doc.wide) { %>@page { size: A4 landscape; }<% } %>
+		</style>
+	</head>
+	<body<% if (doc.wide) { %> class="wide"<% } %>>
+		<div class="toolbar"><button type="button" id="print"><%= L.print %></button></div>
+		<% if (doc.void) { %><div class="stamp"><%= doc.stamp || L.void %></div><% } %>
+		<div class="top">
+			<div><%= org.name %><br /><span class="muted"><%= L.code %>: <%= org.code %></span><% if (org.address) { %><br /><span class="muted"><%= org.address %></span><% } %></div>
+			<div>
+				<% if (doc.form) { %><div class="form"><%= doc.form %></div><% } %>
+				<% if (doc.approve) { %><div class="approve"><%= P.approve %><br /><%= org.director_title || L.director %><div class="line"></div><%= org.director %></div><% } %>
+			</div>
+		</div>
+		<h1><%= doc.title %><% if (doc.number) { %> № <%= doc.number %><% } %></h1>
+		<div class="sub"><%= L.date %>: <%= day(doc.date) %></div>
+		<% if (doc.fields && doc.fields.length) { %>
+		<table class="fields"><tbody><% doc.fields.forEach(([k, v]) => { %><tr><td><%= k %></td><td><%= v %></td></tr><% }) %></tbody></table>
+		<% } %>
+		<% if (doc.text) { %><p><%= doc.text %></p><% } %>
+		<% if (doc.note) { %><p><%= doc.note %></p><% } %>
+		<% (doc.tables || []).forEach((t) => { %>
+		<% if (t.title) { %><h2><%= t.title %></h2><% } %>
+		<table>
+			<thead><tr><% t.head.forEach((h) => { %><th<%- h.num ? ' class="num"' : '' %>><%= h.t %></th><% }) %></tr></thead>
+			<tbody>
+				<% t.rows.forEach((r) => { %><tr><% r.forEach((c, i) => { %><td<%- t.head[i].num ? ' class="num"' : '' %>><%= c %></td><% }) %></tr><% }) %>
+				<% if (t.foot) { %><tr class="tot"><% t.foot.forEach((c, i) => { %><td<%- t.head[i].num ? ' class="num"' : '' %>><%= c %></td><% }) %></tr><% } %>
+			</tbody>
+		</table>
+		<% }) %>
+		<% (doc.after || []).forEach(([k, v]) => { %><div style="margin-top: 8px"><%= k %>: <% if (v) { %><b><%= v %></b><% } else { %><div class="line"></div><% } %></div><% }) %>
+		<% (doc.signs || []).forEach(([role, name]) => { %><div class="sign"><span class="lbl"><%= role %></span><span class="s"></span><span class="nm"><%- esc(name) || '&nbsp;' %></span></div><% }) %>
+		<script>
+			document.getElementById("print").addEventListener("click", () => window.print());
+		</script>
+	</body>
+</html>

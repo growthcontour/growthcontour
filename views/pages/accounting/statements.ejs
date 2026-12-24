@@ -1,0 +1,268 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('statements.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.mono { font-family: var(--bs-font-monospace); }
+			.st-table .tabulator-cell:has(> .n) { text-align: right; white-space: nowrap; font-family: var(--bs-font-monospace); }
+			.st-table .tabulator-row.b .tabulator-cell { font-weight: 600; }
+			.st-table .tabulator-row.h .tabulator-cell { background: var(--bs-light); font-weight: 600; }
+			.st-forms .tabulator-row[data-id] { cursor: pointer; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('statements.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('statements.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-2"><%= i18n.__('statements.help') %></div>
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0 active" data-bs-toggle="tab" data-bs-target="#tab-report" type="button" role="tab"><%= i18n.__('statements.tab.report') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-forms" data-tab="forms" type="button" role="tab"><%= i18n.__('statements.tab.forms') %></button></li>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="tab-report" role="tabpanel">
+						<form class="row g-2 align-items-end mb-3" id="r-form">
+							<div class="col-sm-4 col-lg-3"><label class="form-label small mb-1" for="r-form-id"><%= i18n.__('statements.f.form') %></label><select class="form-select form-select-sm rounded-0" id="r-form-id"><% forms.filter((f) => f.active).forEach((f) => { %><option value="<%= f.id %>" data-chart="<%= f.chart %>"><%= f.name %></option><% }) %></select></div>
+							<div class="col-sm-4 col-lg-3"><label class="form-label small mb-1" for="r-ledger"><%= i18n.__('statements.f.ledger') %></label><select class="form-select form-select-sm rounded-0" id="r-ledger"><% ledgers.forEach((l) => { const o = organizations.find((x) => x.id === l.id_organization); %><option value="<%= l.id %>"><%= o ? o.name_short : '' %> · <%= l.name %> (<%= l.currency %>)</option><% }) %></select></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="r-from"><%= i18n.__('statements.f.from') %></label><input type="month" class="form-control form-control-sm rounded-0" id="r-from" required /></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="r-to"><%= i18n.__('statements.f.to') %></label><input type="month" class="form-control form-control-sm rounded-0" id="r-to" required /></div>
+							<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="r-compare"><%= i18n.__('statements.f.compare') %></label><select class="form-select form-select-sm rounded-0" id="r-compare"><% compares.forEach((c) => { %><option value="<%= c %>"><%= i18n.__('statements.compare.' + c) %></option><% }) %></select></div>
+							<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('statements.show') %></button></div>
+							<div class="col-auto"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="r-xlsx"><i class="fa-solid fa-file-excel me-1"></i>XLSX</button></div>
+							<div class="col-auto"><button type="button" class="btn btn-sm btn-secondary rounded-0" id="r-pdf"<% if (!pdf) { %> disabled title="<%= i18n.__('statements.pdf_off') %>"<% } %>><i class="fa-solid fa-file-pdf me-1"></i>PDF</button></div>
+						</form>
+						<div id="r-out"></div>
+					</div>
+					<div class="tab-pane fade" id="tab-forms" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('statements.forms_help') %></div>
+						<% if (perm.edit) { %><div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-success rounded-0" id="f-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('statements.new_form') %></button><button type="button" class="btn btn-sm btn-secondary rounded-0" id="f-install"><%= i18n.__('statements.install') %></button></div><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('statements.tab.forms') %></span></div>
+							<div class="st-forms" id="f-body"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<div class="modal fade" id="f-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl">
+				<form class="modal-content rounded-0" id="f-form" novalidate>
+					<div class="modal-header"><h5 class="modal-title" id="f-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('statements.close') %>"></button></div>
+					<div class="modal-body row g-2">
+						<div class="col-sm-3"><label class="form-label small mb-1" for="f-code"><%= i18n.__('statements.f.code') %></label><input type="text" class="form-control rounded-0 mono" id="f-code" maxlength="48" pattern="[a-z][a-z0-9_]{1,47}" required /></div>
+						<div class="col-sm-5"><label class="form-label small mb-1" for="f-name"><%= i18n.__('statements.f.name') %></label><input type="text" class="form-control rounded-0" id="f-name" maxlength="255" required /></div>
+						<div class="col-sm-2"><label class="form-label small mb-1" for="f-kind"><%= i18n.__('statements.f.kind') %></label><select class="form-select rounded-0" id="f-kind"><% kinds.forEach((k) => { %><option value="<%= k %>"><%= i18n.__('statements.kind.' + k) %></option><% }) %></select></div>
+						<div class="col-sm-2"><label class="form-label small mb-1" for="f-chart"><%= i18n.__('statements.f.chart') %></label><input type="text" class="form-control rounded-0 mono" id="f-chart" maxlength="32" /></div>
+						<div class="col-12"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="f-active" /><label class="form-check-label" for="f-active"><%= i18n.__('statements.f.active') %></label></div></div>
+						<div class="col-12"><label class="form-label small mb-1" for="f-def"><%= i18n.__('statements.f.definition') %></label><textarea class="form-control rounded-0 mono small" rows="18" id="f-def" spellcheck="false" required></textarea><div class="form-text"><%= i18n.__('statements.definition_help') %> <%= i18n.__('statements.definition_help2') %></div></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="f-delete"><%= i18n.__('statements.delete') %></button><% } %>
+						<% if (perm.edit) { %><button type="button" class="btn btn-secondary rounded-0 d-none" id="f-reset"><%= i18n.__('statements.reset') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('statements.cancel') %></button>
+						<% if (perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('statements.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const LEDGERS = <%- JSON.stringify(ledgers) %>;
+				const LANG = document.documentElement.lang || "en";
+				const $ = (id) => document.getElementById(id);
+				const fBodyTable = new Tabulator("#f-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('statements.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('statements.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "mono", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('statements.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('statements.f.kind') %>", field: "kind", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('statements.f.chart') %>", field: "chart", formatter: "html", headerSort: false, cssClass: "mono small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('statements.f.package') %>", field: "package", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const m2 = (v) => (v === null || v === undefined ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('statements.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+
+				/* ═══ Звіт ═══ */
+				const now = new Date();
+				$("r-from").value = `${now.getFullYear()}-01`;
+				$("r-to").value = now.toISOString().slice(0, 7);
+				const params = () => ({ id_form: Number($("r-form-id").value), id_ledger: Number($("r-ledger").value), from: $("r-from").value, to: $("r-to").value, compare: $("r-compare").value });
+				const colTitle = (c) => (c.title ? c.title : c.from === c.to ? c.from : `${c.from} — ${c.to}`);
+				async function show() {
+					const p = params();
+					if (!p.id_form || !p.id_ledger) return;
+					const d = await post("/api/finance/statements/report/", p);
+					$("r-out").innerHTML =
+						(d.chart_mismatch ? `<div class="alert alert-warning rounded-0 py-2 small"><%= i18n.__('statements.chart_mismatch') %></div>` : "") +
+						`<h5 class="mb-1">${esc(d.form.name)}</h5><div class="small text-muted mb-2">${esc(d.ledger.organization)} · ${esc(d.ledger.name)} · ${esc(d.ledger.currency)}</div>` +
+						`<div class="table-responsive"><table class="table table-sm align-middle st-table mb-2"><thead><tr><th><%= i18n.__('statements.f.row') %></th><th><%= i18n.__('statements.f.code') %></th>${d.columns.map((c) => `<th class="text-end">${esc(c.total ? "<%= i18n.__('statements.f.total') %>" : colTitle(c))}</th>`).join("")}${d.change ? `<th class="text-end"><%= i18n.__('statements.f.change') %></th><th class="text-end">%</th>` : ""}</tr></thead><tbody>` +
+						d.rows.map((r) => `<tr class="${r.header ? "h" : r.bold ? "b" : ""}"><td style="padding-left:${0.5 + r.level * 1.2}rem">${esc(r.name)}</td><td class="mono small text-muted">${esc(r.code)}</td>${r.values.map((v) => `<td class="n">${m2(v)}</td>`).join("")}${d.change ? `<td class="n">${r.change ? m2(r.change.abs) : ""}</td><td class="n">${r.change && r.change.pct !== null ? esc(Number(r.change.pct).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : ""}</td>` : ""}</tr>`).join("") +
+						`</tbody></table></div>` +
+						(d.checks.length ? `<div class="small"><b><%= i18n.__('statements.checks') %>:</b> ${d.checks.map((c) => `<span class="badge rounded-0 ${c.ok ? "text-bg-success" : "text-bg-danger"} me-1">${c.ok ? "✓" : "✗"} ${esc(c.name)}${c.ok ? "" : ": " + c.values.map(m2).join(" / ")}</span>`).join("")}</div>` : "");
+					gcGrid.all("r-out");
+				}
+				$("r-form").addEventListener("submit", (e) => (e.preventDefault(), show().catch(fail)));
+				const exportUrl = (fmt) => "/finance/statements/export/?" + new URLSearchParams({ ...params(), format: fmt }).toString();
+				$("r-xlsx").addEventListener("click", () => (window.location.href = exportUrl("xlsx")));
+				$("r-pdf").addEventListener("click", () => (window.location.href = exportUrl("pdf")));
+				// План рахунків книги підказує форму
+				$("r-ledger").addEventListener("change", () => {
+					const l = LEDGERS.find((x) => x.id === Number($("r-ledger").value));
+					const cur = $("r-form-id").selectedOptions[0];
+					if (l && cur && cur.dataset.chart && cur.dataset.chart !== l.chart) {
+						const o = [...$("r-form-id").options].find((x) => x.dataset.chart === l.chart);
+						if (o) $("r-form-id").value = o.value;
+					}
+				});
+
+				/* ═══ Форми ═══ */
+				const modal = new bootstrap.Modal($("f-modal"));
+				let CUR = null;
+				async function loadForms() {
+					const d = await post("/api/finance/statements/forms/", {});
+					fBodyTable.setData(
+						d.rows.map((f) => ({
+							_attr: { "data-id": f.id, class: f.active ? "" : "text-muted" },
+							code: esc(f.code),
+							name: esc(f.name),
+							kind: esc(<%- JSON.stringify(i18n.__('statements.kind')) %>[f.kind] || f.kind),
+							chart: esc(f.chart),
+							package: `${esc(f.package)} ${esc(f.version)}`,
+							actions: `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>`,
+						}))
+					);
+				}
+				async function openForm(id) {
+					if (!id) {
+						CUR = null;
+						$("f-title").textContent = "<%= i18n.__('statements.new_form') %>";
+						$("f-code").value = "";
+						$("f-code").disabled = false;
+						$("f-name").value = "";
+						$("f-kind").value = "custom";
+						$("f-chart").value = "";
+						$("f-active").checked = true;
+						$("f-def").value = JSON.stringify({ rows: [{ code: "R10", names: { en: "Row" }, formula: 'cb("10")', level: 0 }], checks: [] }, null, 2);
+					} else {
+						CUR = await post("/api/finance/statements/form/", { id });
+						$("f-title").textContent = `${CUR.code} · ${CUR.name}`;
+						$("f-code").value = CUR.code;
+						$("f-code").disabled = true;
+						$("f-name").value = CUR.name;
+						$("f-kind").value = CUR.kind;
+						$("f-chart").value = CUR.chart;
+						$("f-active").checked = CUR.active;
+						$("f-def").value = JSON.stringify(CUR.definition, null, 2);
+					}
+					if ($("f-delete")) $("f-delete").classList.toggle("d-none", !CUR || !!CUR.package);
+					if ($("f-reset")) $("f-reset").classList.toggle("d-none", !CUR || !CUR.has_template);
+					modal.show();
+				}
+				$("f-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-id]");
+					if (tr) openForm(Number(tr.dataset.id)).catch(fail);
+				});
+				if ($("f-new")) $("f-new").addEventListener("click", () => openForm(null).catch(fail));
+				if ($("f-install"))
+					$("f-install").addEventListener("click", async () => {
+						try {
+							const r = await post("/api/finance/statements/install/", {});
+							notyf.success("<%= i18n.__('statements.installed') %>".replace("{{n}}", r.installed));
+							loadForms().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				$("f-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("f-form").checkValidity()) return $("f-form").reportValidity();
+					let def;
+					try {
+						def = JSON.parse($("f-def").value);
+					} catch (err) {
+						return gcDialog.alert("<%= i18n.__('statements.e.json') %>" + " " + err.message);
+					}
+					const names = { ...((CUR && CUR.names) || {}) };
+					names[LANG] = $("f-name").value.trim();
+					try {
+						const r = await post("/api/finance/statements/form/save/", { id: CUR ? CUR.id : null, code: $("f-code").value.trim(), kind: $("f-kind").value, chart: $("f-chart").value.trim(), active: $("f-active").checked, names, definition: def });
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						modal.hide();
+						loadForms().catch(fail);
+						return r;
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("f-delete"))
+					$("f-delete").addEventListener("click", async () => {
+						if (!CUR || !(await gcDialog.confirm("<%= i18n.__('statements.delete_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/statements/form/delete/", { id: CUR.id });
+							notyf.success("<%= i18n.__('statements.deleted') %>");
+							modal.hide();
+							loadForms().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("f-reset"))
+					$("f-reset").addEventListener("click", async () => {
+						if (!CUR || !(await gcDialog.confirm("<%= i18n.__('statements.reset_confirm') %>", { danger: true }))) return;
+						try {
+							await post("/api/finance/statements/form/reset/", { id: CUR.id });
+							notyf.success("<%= i18n.__('finance.saved') %>");
+							await openForm(CUR.id);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				document.querySelector('[data-tab="forms"]').addEventListener("shown.bs.tab", () => loadForms().catch(fail), { once: true });
+			})();
+		</script>
+	</body>
+</html>

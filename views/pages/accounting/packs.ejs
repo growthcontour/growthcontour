@@ -1,0 +1,134 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('packs.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.mono { font-family: var(--bs-font-monospace); }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('packs.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('packs.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<div class="form-text mt-0 mb-2"><%= i18n.__('packs.help', { core: core }) %></div>
+				<div>
+					<div class="card border-primary rounded-0 mb-3">
+						<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('packs.title') %></span></div>
+						<div id="p-body"></div>
+					</div>
+					<div id="p-report" class="mt-3"></div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const LANG = document.documentElement.lang || "en";
+				const $ = (id) => document.getElementById(id);
+				const pBodyTable = new Tabulator("#p-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('packs.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('packs.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "mono", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('packs.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('packs.f.country') %>", field: "country", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('packs.f.module') %>", field: "module", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('packs.f.version') %>", field: "version", formatter: "html", headerSort: false, cssClass: "mono", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('packs.f.installed') %>", field: "installed", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('packs.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const dtfmt = (d) => (d ? new Date(d).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('packs.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				async function load() {
+					const d = await post("/api/finance/packs/", {});
+					pBodyTable.setData(
+						d.rows.map((p) => {
+							const st = p.state === "missing" ? `<span class="badge rounded-0 text-bg-danger"><%= i18n.__('packs.status.missing') %></span><div class="small text-muted mt-1"><%= i18n.__('packs.missing_help') %></div>` : p.state === "disabled" ? `<span class="badge rounded-0 text-bg-warning"><%= i18n.__('packs.status.disabled') %></span><div class="small text-muted mt-1"><%= i18n.__('packs.disabled_help') %></div>` : p.loaded ? `<span class="badge rounded-0 text-bg-success"><%= i18n.__('packs.status.loaded') %></span>` : `<span class="badge rounded-0 text-bg-danger" title="${esc(p.error)}"><%= i18n.__('packs.status.error') %></span>`;
+							const name = (p.names && (p.names[LANG] || p.names.en)) || p.code;
+							const btns = p.loaded
+							? `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-check="${esc(p.code)}"><%= i18n.__('packs.check') %></button>` +
+							(PERM.edit ? ` <button type="button" class="btn btn-sm ${p.update || !p.installed_version ? "btn-primary" : "btn-secondary"} rounded-0" data-install="${esc(p.code)}">${esc(p.installed_version ? "<%= i18n.__('packs.update') %>" : "<%= i18n.__('packs.install') %>")}</button>` : "")
+							: p.state === "disabled" ? `<a href="/modules/" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('packs.enable') %></a>` : "";
+							return {
+								code: esc(p.code),
+								name: `${esc(name)}${p.standards.length ? ` <span class="small text-muted">${esc(p.standards.join(", "))}</span>` : ""}`,
+								country: esc(p.country),
+								module: esc(p.module),
+								version: `${esc(p.version)}${p.update ? ` <span class="badge rounded-0 text-bg-warning"><%= i18n.__('packs.update_available') %></span>` : ""}`,
+								installed: `${esc(p.installed_version || "—")} ${esc(dtfmt(p.date_install))}`,
+								status: `${st}${!p.loaded && p.error ? `<div class="small text-danger">${esc(p.error)}</div>` : ""}`,
+								actions: btns,
+							};
+						})
+					);
+				}
+				function report(r) {
+					const list = (title, arr, cls) => (arr.length ? `<div class="mt-2"><b>${esc(title)} (${arr.length})</b><ul class="small mb-0 ${cls}">${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
+					$("p-report").innerHTML =
+						(r.errors.length ? "" : `<div class="alert alert-success rounded-0 py-2 small mb-2"><%= i18n.__('packs.check_ok') %></div>`) +
+						list("<%= i18n.__('packs.errors') %>", r.errors, "text-danger") +
+						list("<%= i18n.__('packs.warnings') %>", r.warnings, "text-warning-emphasis") +
+						(r.tests.length ? `<div class="mt-2"><b><%= i18n.__('packs.tests') %> (${r.tests.length})</b><ul class="small mb-0">${r.tests.map((t) => `<li class="${t.ok ? "text-success" : "text-danger"}">${t.ok ? "✓" : "✗"} ${esc(t.name)}${t.error ? ": " + esc(t.error) : ""}${!t.ok && t.got ? `<div class="mono">− ${esc(t.expected.join("  "))}<br>+ ${esc(t.got.join("  "))}</div>` : ""}</li>`).join("")}</ul></div>` : "");
+				}
+				$("p-body").addEventListener("click", async (e) => {
+					const c = e.target.closest("[data-check]");
+					const i = e.target.closest("[data-install]");
+					try {
+						if (c) report(await post("/api/finance/packs/check/", { code: c.dataset.check }));
+						if (i) {
+							if (!(await gcDialog.confirm("<%= i18n.__('packs.install_confirm') %>".replace("{{code}}", i.dataset.install)))) return;
+							const r = await post("/api/finance/packs/install/", { code: i.dataset.install });
+							notyf.success("<%= i18n.__('packs.installed') %>".replace("{{params}}", r.params).replace("{{taxes}}", r.taxes).replace("{{forms}}", r.forms) + " " + "<%= i18n.__('packs.installed_chart') %>".replace("{{accounts}}", r.accounts).replace("{{rules}}", r.rules));
+							if (r.kept.length) gcDialog.alert(<%- JSON.stringify(i18n.__('packs.kept')) %>.replace("{{list}}", r.kept.join(", ")));
+							load().catch(fail);
+						}
+					} catch (err) {
+						fail(err);
+					}
+				});
+				load().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

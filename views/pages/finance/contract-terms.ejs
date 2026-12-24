@@ -1,0 +1,307 @@
+<%# Картка договору: додаткові угоди, штрафні умови, претензії (controllers/finance/contract-terms.js). part: tabs | modals | script %>
+<% if (part === 'tabs') { %>
+<div class="tab-pane fade" id="tab-addenda" role="tabpanel">
+	<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="ad-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('contracts.addendum_add') %></button><% } %>
+	<div class="form-text mt-0 mb-2"><%= i18n.__('contracts.addendum_help') %></div>
+	<div class="card border-primary rounded-0">
+		<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('contracts.tab.addenda') %></span></div>
+		<div id="ad-rows"></div>
+	</div>
+</div>
+<div class="tab-pane fade" id="tab-penalties" role="tabpanel">
+	<div class="form-text mt-0 mb-2"><%= i18n.__('contracts.penalty_help') %></div>
+	<div class="card border-primary rounded-0 mb-3">
+		<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('contracts.penalties') %></span></div>
+		<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th><%= i18n.__('contracts.f.event') %></th><th><%= i18n.__('contracts.f.party') %></th><th><%= i18n.__('contracts.f.mode') %></th><th><%= i18n.__('contracts.f.rate') %></th><th><%= i18n.__('contracts.f.grace_days') %></th><th><%= i18n.__('contracts.f.cap_percent') %></th><th><%= i18n.__('contracts.f.legal_cap') %></th><th><%= i18n.__('contracts.f.description') %></th><th></th></tr></thead><tbody id="pn-rows"></tbody></table></div>
+	</div>
+	<% if (perm.edit) { %><div class="d-flex gap-2 mb-4"><button type="button" class="btn btn-sm btn-primary rounded-0" id="pn-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('contracts.penalty_add') %></button><button type="button" class="btn btn-sm btn-success rounded-0" id="pn-save"><i class="fa-solid fa-floppy-disk me-1"></i><%= i18n.__('contracts.penalty_save') %></button></div><% } %>
+	<h6><%= i18n.__('contracts.claims') %></h6>
+	<div class="form-text mt-0 mb-2"><%= i18n.__('contracts.claim_help') %></div>
+	<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="cl-add"><i class="fa-solid fa-calculator me-1"></i><%= i18n.__('contracts.claim_add') %></button><% } %>
+	<div class="card border-primary rounded-0">
+		<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('contracts.tab.penalties') %></span></div>
+		<div id="cl-rows"></div>
+	</div>
+</div>
+<% } else if (part === 'modals') { %>
+<div class="modal fade" id="m-addendum" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+		<form class="modal-content rounded-0" id="ad-form" autocomplete="off">
+			<div class="modal-header"><h5 class="modal-title"><%= i18n.__('contracts.addendum') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button></div>
+			<div class="modal-body"><div class="row g-2"><div class="col-md-3"><label class="form-label small mb-1" for="ad-number"><%= i18n.__('contracts.f.number') %></label><input class="form-control form-control-sm rounded-0" id="ad-number" maxlength="64" required /></div><div class="col-md-5"><label class="form-label small mb-1" for="ad-title"><%= i18n.__('contracts.f.title') %></label><input class="form-control form-control-sm rounded-0" id="ad-title" maxlength="255" /></div><div class="col-md-2"><label class="form-label small mb-1" for="ad-sign"><%= i18n.__('contracts.f.date_sign') %></label><input class="form-control form-control-sm rounded-0" id="ad-sign" type="date" /></div><div class="col-md-2"><label class="form-label small mb-1" for="ad-from"><%= i18n.__('contracts.f.date_from') %></label><input class="form-control form-control-sm rounded-0" id="ad-from" type="date" required /></div><div class="col-12"><h6 class="mt-2 mb-1"><%= i18n.__('contracts.f.changes') %></h6><div class="form-text mt-0"><%= i18n.__('contracts.changes_help') %></div></div><div class="col-12"><div id="ad-changes"></div></div><div class="col-md-6"><label class="form-label small mb-1" for="ad-file"><%= i18n.__('contracts.f.scan') %></label><select class="form-select form-select-sm rounded-0" id="ad-file"></select></div><div class="col-md-6"><label class="form-label small mb-1" for="ad-note"><%= i18n.__('contracts.f.note') %></label><input class="form-control form-control-sm rounded-0" id="ad-note" maxlength="1000" /></div></div><div id="ad-approval" class="mt-3"></div></div>
+			<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('contracts.save') %></button></div>
+		</form>
+	</div>
+</div>
+<div class="modal fade" id="m-claim" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+		<form class="modal-content rounded-0" id="cl-form" autocomplete="off">
+			<div class="modal-header"><h5 class="modal-title"><%= i18n.__('contracts.claim') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button></div>
+			<div class="modal-body"><div class="row g-2"><div class="col-12"><label class="form-label small mb-1" for="cl-rule"><%= i18n.__('contracts.f.rule') %></label><select class="form-select form-select-sm rounded-0" id="cl-rule"></select></div><div class="col-md-3"><label class="form-label small mb-1" for="cl-number"><%= i18n.__('contracts.f.claim_number') %></label><input class="form-control form-control-sm rounded-0" id="cl-number" maxlength="64" /></div><div class="col-md-3"><label class="form-label small mb-1" for="cl-date"><%= i18n.__('contracts.f.claim_date') %></label><input class="form-control form-control-sm rounded-0" id="cl-date" type="date" /></div><div class="col-md-3"><label class="form-label small mb-1" for="cl-from"><%= i18n.__('contracts.f.period_from') %></label><input class="form-control form-control-sm rounded-0" id="cl-from" type="date" required /></div><div class="col-md-3"><label class="form-label small mb-1" for="cl-to"><%= i18n.__('contracts.f.period_to') %></label><input class="form-control form-control-sm rounded-0" id="cl-to" type="date" required /></div><div class="col-12"><div class="row g-2 d-none" id="cl-manual"><div class="col-md-4"><label class="form-label small mb-1" for="cl-doc"><%= i18n.__('contracts.f.obligation') %></label><input class="form-control form-control-sm rounded-0" id="cl-doc" maxlength="128" /></div><div class="col-md-2"><label class="form-label small mb-1" for="cl-base"><%= i18n.__('contracts.f.base') %></label><input class="form-control form-control-sm rounded-0" id="cl-base" inputmode="decimal" /></div><div class="col-md-3"><label class="form-label small mb-1" for="cl-due"><%= i18n.__('contracts.f.due') %></label><input class="form-control form-control-sm rounded-0" id="cl-due" type="date" /></div><div class="col-md-3"><label class="form-label small mb-1" for="cl-done"><%= i18n.__('contracts.f.done_date') %></label><input class="form-control form-control-sm rounded-0" id="cl-done" type="date" /></div></div></div><div class="col-12"><label class="form-label small mb-1" for="cl-note"><%= i18n.__('contracts.f.note') %></label><input class="form-control form-control-sm rounded-0" id="cl-note" maxlength="1000" /></div></div><div class="mt-3" id="cl-result"></div></div>
+			<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button> <button type="button" class="btn btn-success rounded-0" id="cl-calc"><%= i18n.__('contracts.calc') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('contracts.save') %></button></div>
+		</form>
+	</div>
+</div>
+<div class="modal fade" id="m-accept" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+		<form class="modal-content rounded-0" id="ac-form" autocomplete="off">
+			<div class="modal-header"><h5 class="modal-title"><%= i18n.__('contracts.claim_accept') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('finance.close') %>"></button></div>
+			<div class="modal-body"><div class="row g-2"><div class="col-md-4"><label class="form-label small mb-1" for="ac-date"><%= i18n.__('contracts.f.accept_date') %></label><input class="form-control form-control-sm rounded-0" id="ac-date" type="date" required /></div><div class="col-md-4"><label class="form-label small mb-1" for="ac-amount"><%= i18n.__('contracts.f.accept_amount') %></label><input class="form-control form-control-sm rounded-0" id="ac-amount" inputmode="decimal" /></div><div class="col-12"><label class="form-label small mb-1" for="ac-reason"><%= i18n.__('contracts.f.reason') %></label><input class="form-control form-control-sm rounded-0" id="ac-reason" maxlength="500" /></div></div><div class="form-text"><%= i18n.__('contracts.accept_help') %></div></div>
+			<div class="modal-footer"><button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('finance.cancel') %></button> <button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('contracts.save') %></button></div>
+		</form>
+	</div>
+</div>
+<% } else { %>
+<script>
+	(() => {
+		"use strict";
+		const O = <%- JSON.stringify(penaltyOptions) %>;
+		const TERMS = <%- JSON.stringify(terms) %>;
+		const PERM = <%- JSON.stringify({ edit: perm.edit, claim: permClaim }) %>;
+		const $ = (id) => document.getElementById(id);
+		const pnRowsGrid = gcGrid("pn-rows");
+		const adRowsTable = new Tabulator("#ad-rows", {
+			layout: "fitColumns",
+			pagination: true,
+			paginationSize: 20,
+			paginationSizeSelector: [10, 20, 50, 100],
+			placeholder: "<%= i18n.__('contracts.nothing') %>",
+			columns: [
+				{ title: "<%= i18n.__('contracts.f.number') %>", field: "number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+				{ title: "<%= i18n.__('contracts.f.date_from') %>", field: "date_from", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+				{ title: "<%= i18n.__('contracts.f.changes') %>", field: "changes", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+				{ title: "<%= i18n.__('contracts.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+				{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+			],
+		});
+		const clRowsTable = new Tabulator("#cl-rows", {
+			layout: "fitColumns",
+			pagination: true,
+			paginationSize: 20,
+			paginationSizeSelector: [10, 20, 50, 100],
+			placeholder: "<%= i18n.__('contracts.nothing') %>",
+			columns: [
+				{ title: "<%= i18n.__('contracts.f.number') %>", field: "number", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+				{ title: "<%= i18n.__('contracts.f.claim_date') %>", field: "claim_date", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+				{ title: "<%= i18n.__('contracts.f.event') %>", field: "event", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+				{ title: "<%= i18n.__('contracts.f.party') %>", field: "party", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+				{ title: "<%= i18n.__('contracts.f.amount') %>", field: "amount", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 1 },
+				{ title: "<%= i18n.__('contracts.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+				{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+			],
+		});
+		const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		const LANG = document.documentElement.lang || undefined;
+		const fmt = (v, cur) => {
+			const dp = String(v).includes(".") ? String(v).split(".")[1].length : 0;
+			return Number(v).toLocaleString(LANG, { minimumFractionDigits: Math.min(dp, 2), maximumFractionDigits: dp }) + (cur ? " " + cur : "");
+		};
+		const dt = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+		const now = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+		async function post(url, body) {
+			const r = await fetch("/api/finance/contracts/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+			const d = await r.json().catch(() => ({}));
+			if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('contracts.e.server') %>");
+			return d;
+		}
+		const safe = (fn) => async (e) => {
+			try {
+				await fn(e);
+			} catch (err) {
+				gcDialog.alert(err.message);
+			}
+		};
+		const on = (id, ev, fn) => $(id) && $(id).addEventListener(ev, safe(fn));
+		const modal = (id) => bootstrap.Modal.getOrCreateInstance($(id));
+		const btn = (attr, label, cls) => `<button type="button" class="btn btn-sm btn-${cls || "primary"} rounded-0 py-0 px-1" ${attr}>${esc(label)}</button>`;
+		const badge = (text, cls) => `<span class="badge rounded-0 text-bg-${cls}">${esc(text)}</span>`;
+		const none = (n) => `<tr><td colspan="${n}" class="text-muted"><%= i18n.__('contracts.nothing') %></td></tr>`;
+		let C = null;
+		let reload = () => {};
+
+		/* ─── Додаткові угоди ─── */
+		const FIELDS = { amount_total: "num", credit_limit: "num", payment_terms: "terms", payment_days: "int", prepay_percent: "num", date_end: "date", auto_renew: "bool", title: "text" };
+		const show = (k, v) => (v === null || v === undefined || v === "" ? "—" : k === "payment_terms" ? <%- JSON.stringify(i18n.__('contracts.terms')) %>[v] : k === "auto_renew" ? (Number(v) ? "<%= i18n.__('contracts.yes') %>" : "<%= i18n.__('contracts.no') %>") : k === "date_end" ? dt(v) : ["amount_total", "credit_limit"].includes(k) ? fmt(Number(v), C.currency) : k === "prepay_percent" ? fmt(Number(v)) : String(v));
+		let AD = null;
+		function drawAddenda() {
+			$("addenda-count").textContent = C.addenda.filter((a) => a.status !== "cancelled").length || "";
+			adRowsTable.setData(
+				C.addenda.map((a) => {
+					const [cls, text] = a.status === "draft" ? ["secondary", "<%= i18n.__('contracts.status.draft') %>"] : a.status === "cancelled" ? ["dark", "<%= i18n.__('contracts.cancelled') %>"] : a.applied ? ["success", "<%= i18n.__('contracts.status.active') %>"] : ["primary", "<%= i18n.__('contracts.waiting') %>"];
+					const ch = Object.entries(a.changes).map(([k, v]) => `<div>${esc(<%- JSON.stringify(i18n.__('contracts.f')) %>[k])}: ${a.before && k in a.before ? `<span class="text-muted text-decoration-line-through">${esc(show(k, a.before[k]))}</span> ` : ""}<b>${esc(show(k, v))}</b></div>`).join("");
+					const acts = !PERM.edit ? "" : a.status === "draft" ? [btn(`data-ad="${a.id}"`, "<%= i18n.__('contracts.open') %>"), btn(`data-ad-act="activate" data-id="${a.id}"`, "<%= i18n.__('contracts.activate') %>", "success"), btn(`data-ad-act="delete" data-id="${a.id}"`, "<%= i18n.__('contracts.remove') %>", "danger")].join(" ") : a.status === "active" ? btn(`data-ad-act="cancel" data-id="${a.id}"`, "<%= i18n.__('contracts.cancel_addendum') %>", "danger") : "";
+					const file = a.id_file ? ` <a href="/finance/contracts/${C.id}/files/${a.id_file}/" aria-label="<%= i18n.__('contracts.f.scan') %>"><i class="fa-regular fa-file"></i></a>` : "";
+					return {
+						number: `${esc(a.number)}${file}<div class="small text-muted">${esc(a.title)}</div>`,
+						date_from: dt(a.date_from),
+						changes: ch,
+						status: badge(text, cls),
+						actions: acts,
+					};
+				})
+			);
+		}
+		function input(k, v) {
+			const id = `adc-${k}`;
+			const cls = "form-control form-control-sm rounded-0";
+			if (FIELDS[k] === "terms") return `<select class="form-select form-select-sm rounded-0" id="${id}">${TERMS.map((x) => `<option value="${x}"${x === v ? " selected" : ""}>${esc(<%- JSON.stringify(i18n.__('contracts.terms')) %>[x])}</option>`).join("")}</select>`;
+			if (FIELDS[k] === "bool") return `<select class="form-select form-select-sm rounded-0" id="${id}"><option value="1"${Number(v) ? " selected" : ""}><%= i18n.__('contracts.yes') %></option><option value="0"${Number(v) ? "" : " selected"}><%= i18n.__('contracts.no') %></option></select>`;
+			return `<input class="${cls}" id="${id}" value="${esc(v == null ? "" : v)}"${FIELDS[k] === "date" ? ' type="date"' : FIELDS[k] === "text" ? ' maxlength="255"' : ' inputmode="decimal"'} />`;
+		}
+		function openAddendum(a) {
+			AD = a;
+			const v = a || { number: String(C.addenda.length + 1), title: "", date_sign: "", date_from: now(), id_file: "", note: "", changes: {} };
+			for (const [id, k] of [["number", "number"], ["title", "title"], ["sign", "date_sign"], ["from", "date_from"], ["note", "note"]]) $(`ad-${id}`).value = v[k] || "";
+			$("ad-file").innerHTML = `<option value="">—</option>` + C.files.map((f) => `<option value="${f.id}"${f.id === v.id_file ? " selected" : ""}>${esc(f.original_name)}</option>`).join("");
+			$("ad-changes").innerHTML = Object.keys(FIELDS)
+				.map((k) => {
+					const has = k in v.changes;
+					const cur = k === "auto_renew" ? (C[k] ? 1 : 0) : C[k];
+					return `<div class="row g-2 align-items-center mb-1"><div class="col-md-5"><div class="form-check mb-0"><input class="form-check-input rounded-0" type="checkbox" id="adu-${k}"${has ? " checked" : ""} /><label class="form-check-label small" for="adu-${k}">${esc(<%- JSON.stringify(i18n.__('contracts.f')) %>[k])}</label></div></div><div class="col-md-3 small text-muted">${esc(show(k, cur))}</div><div class="col-md-4${has ? "" : " d-none"}" id="adb-${k}">${input(k, has ? v.changes[k] : cur)}</div></div>`;
+				})
+				.join("");
+			$("ad-approval").innerHTML = "";
+			if (a) gcApproval.show($("ad-approval"), "contract_addendum", a.id, reload);
+			modal("m-addendum").show();
+		}
+		on("ad-changes", "change", (e) => {
+			if (e.target.id.startsWith("adu-")) $(e.target.id.replace("adu-", "adb-")).classList.toggle("d-none", !e.target.checked);
+		});
+		on("ad-add", "click", () => openAddendum(null));
+		on("ad-form", "submit", async (e) => {
+			e.preventDefault();
+			const changes = {};
+			for (const k of Object.keys(FIELDS)) if ($(`adu-${k}`).checked) changes[k] = FIELDS[k] === "bool" ? Number($(`adc-${k}`).value) : $(`adc-${k}`).value.trim() || null;
+			await post("addenda/save/", { ...(AD ? { id: AD.id } : {}), id_contract: C.id, number: $("ad-number").value, title: $("ad-title").value, date_sign: $("ad-sign").value, date_from: $("ad-from").value, id_file: Number($("ad-file").value) || null, note: $("ad-note").value, changes });
+			modal("m-addendum").hide();
+			notyf.success("<%= i18n.__('contracts.saved') %>");
+			reload();
+		});
+
+		/* ─── Штрафні умови ─── */
+		const select = (k, list, v, names) => `<select class="form-select form-select-sm rounded-0" style="min-width: 150px" data-k="${k}" aria-label="${esc(<%- JSON.stringify(i18n.__('contracts.f')) %>[k])}">${list.map((x) => `<option value="${x}"${x === v ? " selected" : ""}>${esc(names[x])}</option>`).join("")}</select>`;
+		const cell = (k, v, extra) => `<input class="form-control form-control-sm rounded-0" data-k="${k}" value="${esc(v == null ? "" : v)}" aria-label="${esc(<%- JSON.stringify(i18n.__('contracts.f')) %>[k] || k)}" ${extra || 'inputmode="decimal"'} />`;
+		const penaltyRow = (p) => `<tr><td>${select("event", O.events, p.event, <%- JSON.stringify(i18n.__('contracts.event')) %>)}</td><td>${select("party", O.parties, p.party, <%- JSON.stringify(i18n.__('contracts.party')) %>)}</td><td>${select("mode", O.modes, p.mode, <%- JSON.stringify(i18n.__('contracts.mode')) %>)}</td><td>${cell("rate", p.rate)}</td><td>${cell("grace_days", p.grace_days || "", 'type="number" min="0" max="365"')}</td><td>${cell("cap_percent", p.cap_percent)}</td><td class="text-center"><input class="form-check-input rounded-0" type="checkbox" data-k="legal_cap"${p.legal_cap === false ? "" : " checked"} aria-label="<%= i18n.__('contracts.f.legal_cap') %>" /></td><td>${cell("description", p.description, 'maxlength="500"')}</td><td class="text-end">${PERM.edit ? `<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-pn-del aria-label="<%= i18n.__('contracts.remove') %>"><i class="fa-solid fa-xmark"></i></button>` : ""}</td></tr>`;
+		const emptyPenalties = () => !$("pn-rows").querySelector("[data-k]");
+		on("pn-add", "click", () => {
+			if (emptyPenalties()) pnRowsGrid.set("");
+			pnRowsGrid.add(penaltyRow({ event: "payment", party: "them", mode: "day" }));
+		});
+		on("pn-save", "click", async () => {
+			const rows = [...pnRowsGrid.rows].filter((tr) => tr.querySelector("[data-k]")).map((tr) => Object.fromEntries([...tr.querySelectorAll("[data-k]")].map((x) => [x.dataset.k, x.type === "checkbox" ? x.checked : x.dataset.k === "grace_days" ? Number(x.value) || 0 : x.value.trim()])));
+			await post("penalties/save/", { id_contract: C.id, rows });
+			notyf.success("<%= i18n.__('contracts.saved') %>");
+			reload();
+		});
+
+		/* ─── Претензії ─── */
+		const ruleName = (p) => `${<%- JSON.stringify(i18n.__('contracts.event')) %>[p.event]} · ${<%- JSON.stringify(i18n.__('contracts.party')) %>[p.party]} · ${p.mode === "fixed" ? fmt(Number(p.rate), C.currency) : fmt(Number(p.rate)) + " %"} ${<%- JSON.stringify(i18n.__('contracts.mode_short')) %>[p.mode]}${p.description ? " · " + p.description : ""}`;
+		const CLAIM = { draft: "secondary", sent: "primary", accepted: "success", rejected: "danger" };
+		let AC = null;
+		function drawClaims() {
+			clRowsTable.setData(
+				C.claims.map((q) => {
+					const set = (s, label, cls) => btn(`data-claim="${s}" data-id="${q.id}"`, label, cls);
+					const acts = [`<a class="btn btn-sm btn-secondary rounded-0 py-0 px-1" target="_blank" rel="noopener" href="/finance/contracts/claims/${q.id}/print/"><%= i18n.__('contracts.print') %></a>`];
+					if (PERM.edit) {
+					if (q.status === "draft") acts.push(set("sent", "<%= i18n.__('contracts.claim_send') %>"), set("delete", "<%= i18n.__('contracts.remove') %>", "danger"));
+					if (q.status === "sent") acts.push(PERM.claim ? set("accepted", "<%= i18n.__('contracts.claim_accept') %>", "success") : "", set("rejected", "<%= i18n.__('contracts.claim_reject') %>", "danger"), set("draft", "<%= i18n.__('contracts.claim_draft') %>", "secondary"));
+					if (q.status === "rejected" || (q.status === "accepted" && PERM.claim)) acts.push(set("sent", "<%= i18n.__('contracts.claim_back') %>", "secondary"));
+					}
+					return {
+						number: esc(q.number),
+						claim_date: dt(q.date_claim),
+						event: esc(<%- JSON.stringify(i18n.__('contracts.event')) %>[q.event]),
+						party: esc(<%- JSON.stringify(i18n.__('contracts.party')) %>[q.party]),
+						amount: esc(fmt(q.amount, q.currency)),
+						status: badge(<%- JSON.stringify(i18n.__('contracts.claim_status')) %>[q.status], CLAIM[q.status]),
+						actions: acts.filter(Boolean).join(" "),
+					};
+				})
+			);
+		}
+		const rule = () => C.penalties.find((p) => p.id === Number($("cl-rule").value));
+		const syncRule = () => $("cl-manual").classList.toggle("d-none", rule().event === "payment");
+		on("cl-rule", "change", syncRule);
+		on("cl-add", "click", () => {
+			if (!C.penalties.length) return gcDialog.alert("<%= i18n.__('contracts.no_penalties') %>");
+			$("cl-rule").innerHTML = C.penalties.map((p) => `<option value="${p.id}">${esc(ruleName(p))}</option>`).join("");
+			$("cl-number").value = `${C.number}-${C.claims.length + 1}`;
+			$("cl-date").value = now();
+			$("cl-from").value = C.date_start || now().slice(0, 4) + "-01-01";
+			$("cl-to").value = now();
+			for (const k of ["doc", "base", "due", "done", "note"]) $(`cl-${k}`).value = "";
+			$("cl-result").innerHTML = "";
+			syncRule();
+			modal("m-claim").show();
+		});
+		const claimBody = () => ({ id_contract: C.id, id_penalty: Number($("cl-rule").value), number: $("cl-number").value, date_claim: $("cl-date").value, date_from: $("cl-from").value, date_to: $("cl-to").value, document: $("cl-doc").value, base: $("cl-base").value.trim() || null, due: $("cl-due").value, done: $("cl-done").value, note: $("cl-note").value });
+		on("cl-calc", "click", async () => {
+			const r = await post("claims/calc/", claimBody());
+			$("cl-result").innerHTML = r.lines.length
+				? `<div class="table-responsive"><table class="table table-sm mb-1"><thead><tr><th><%= i18n.__('contracts.f.obligation') %></th><th class="text-end"><%= i18n.__('contracts.f.base') %></th><th><%= i18n.__('contracts.f.due') %></th><th><%= i18n.__('contracts.f.done_date') %></th><th class="text-end"><%= i18n.__('contracts.f.days') %></th><th class="text-end"><%= i18n.__('contracts.f.amount') %></th></tr></thead><tbody>${r.lines.map((l) => `<tr><td>${esc(l.document)}</td><td class="text-end">${esc(fmt(l.base))}</td><td>${dt(l.due)}</td><td>${l.paid ? dt(l.paid) : "<%= i18n.__('contracts.unpaid') %>"}</td><td class="text-end">${l.days}</td><td class="text-end">${esc(fmt(l.amount))}${l.limited ? " *" : ""}</td></tr>`).join("")}</tbody></table></div><div><b><%= i18n.__('contracts.claim_total') %>: ${esc(fmt(r.total, r.currency))}</b></div>${r.limited ? `<div class="small text-muted">* <%= i18n.__('contracts.limited') %></div>` : ""}`
+				: `<div class="text-muted"><%= i18n.__('contracts.claim_nothing') %></div>`;
+			gcGrid.all("cl-result");
+		});
+		on("cl-form", "submit", async (e) => {
+			e.preventDefault();
+			await post("claims/save/", claimBody());
+			modal("m-claim").hide();
+			notyf.success("<%= i18n.__('contracts.saved') %>");
+			reload();
+		});
+		on("ac-form", "submit", async (e) => {
+			e.preventDefault();
+			await post("claims/status/", { id: AC.id, status: "accepted", date: $("ac-date").value, amount: $("ac-amount").value.trim() || null, reason: $("ac-reason").value });
+			modal("m-accept").hide();
+			notyf.success("<%= i18n.__('contracts.saved') %>");
+			reload();
+		});
+
+		document.addEventListener(
+			"click",
+			safe(async (e) => {
+				const b = e.target.closest("[data-ad], [data-ad-act], [data-pn-del], [data-claim]");
+				if (!b) return;
+				const d = b.dataset;
+				if (d.ad) return openAddendum(C.addenda.find((a) => a.id === Number(d.ad)));
+				if ("pnDel" in d) return gcGrid.remove(b);
+				if (d.adAct) {
+					if (!(await gcDialog.confirm({ activate: "<%= i18n.__('contracts.q_activate') %>", delete: "<%= i18n.__('contracts.q_delete') %>", cancel: "<%= i18n.__('contracts.q_cancel') %>", claim_delete: "<%= i18n.__('contracts.q_claim_delete') %>", claim_back: "<%= i18n.__('contracts.q_claim_back') %>" }[d.adAct], { danger: d.adAct !== "activate" }))) return;
+					await post(`addenda/${d.adAct}/`, { id: Number(d.id) });
+				} else {
+					const q = C.claims.find((x) => x.id === Number(d.id));
+					if (d.claim === "accepted") {
+						AC = q;
+						$("ac-date").value = now();
+						$("ac-amount").value = q.amount;
+						$("ac-reason").value = "";
+						return modal("m-accept").show();
+					}
+					if (d.claim === "delete" || q.status === "accepted") if (!(await gcDialog.confirm(d.claim === "delete" ? "<%= i18n.__('contracts.q_claim_delete') %>" : "<%= i18n.__('contracts.q_claim_back') %>", { danger: true }))) return;
+					if (d.claim === "delete") await post("claims/delete/", { id: q.id });
+					else await post("claims/status/", { id: q.id, status: d.claim, accepted: q.status === "accepted" });
+				}
+				notyf.success("<%= i18n.__('contracts.saved') %>");
+				reload();
+			})
+		);
+		let first = true;
+		window.gcContractTerms = (contract, fn) => {
+			C = contract;
+			reload = fn;
+			drawAddenda();
+			pnRowsGrid.set(C.penalties.length ? C.penalties.map(penaltyRow).join("") : none(9));
+			if (!PERM.edit) $("pn-rows").querySelectorAll("[data-k]").forEach((x) => (x.disabled = true));
+			drawClaims();
+			const id = Number(new URLSearchParams(location.search).get("addendum"));
+			const a = first && id && C.addenda.find((x) => x.id === id);
+			first = false;
+			if (a) {
+				bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#tab-addenda"]')).show();
+				if (a.status === "draft") openAddendum(a);
+			}
+		};
+	})();
+</script>
+<% } %>

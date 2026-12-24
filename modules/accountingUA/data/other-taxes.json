@@ -1,0 +1,21 @@
+{
+	"_comment": "Інші податки і збори (розділи VI, VIII, IX, XII ПКУ). basis: object — податок за умовами об'єкта, volume — за обсягами періоду. period: період нарахування (choice — вибирається в об'єкті). fields: m — гроші, q — кількість, p — відсоток, c — коефіцієнт, t — текст, b — позначка, d — день; у versions — умови, що змінюються з дати. land — ділянка для розрахунку мінімального податкового зобов'язання. max — граничний відсоток мінімальної зарплати.",
+	"kinds": [
+		{ "kind": "land", "group": "property", "basis": "object", "period": "month", "report": "year", "cost": "admin", "land": true, "fields": ["cadastre:t", "katottg:t", "address:t", "area:q!", "arable:q", "agri:b", "no_min:b"], "terms": ["ngo:m!", "rate:p!", "privilege:p", "privilege_code:t"] },
+		{ "kind": "land_rent", "group": "property", "basis": "object", "period": "month", "report": "year", "cost": "admin", "land": true, "fields": ["cadastre:t", "katottg:t", "address:t", "document:t", "area:q!", "arable:q", "agri:b", "no_min:b"], "terms": ["ngo:m!", "rate:p!"] },
+		{ "kind": "land_lease", "group": "property", "basis": "none", "land": true, "fields": ["cadastre:t", "katottg:t", "address:t", "document:t", "area:q!", "arable:q", "no_min:b"], "terms": ["ngo:m", "ngo_region:m"] },
+		{ "kind": "property_res", "group": "property", "basis": "object", "period": "quarter", "report": "year", "cost": "admin", "max": { "rate": "1.5" }, "fields": ["type_code:t", "katottg:t", "address:t", "area:q!", "share:p", "large:b"], "terms": ["rate:p!", "privilege:p", "privilege_code:t"] },
+		{ "kind": "property_nonres", "group": "property", "basis": "object", "period": "quarter", "report": "year", "cost": "admin", "max": { "rate": "1.5" }, "fields": ["type_code:t", "katottg:t", "address:t", "area:q!", "share:p"], "terms": ["rate:p!", "privilege:p", "privilege_code:t"] },
+		{ "kind": "transport", "group": "property", "basis": "object", "period": "quarter", "report": "year", "cost": "admin", "fields": ["vin:t", "plate:t", "year_made:t"], "terms": [] },
+		{ "kind": "eco_air", "group": "eco", "basis": "volume", "period": "quarter", "report": "period", "cost": "overhead", "volumes": ["qty:q!"], "fields": ["substance:t", "permit:t"], "terms": ["tariff:m!", "coefficient:c"] },
+		{ "kind": "eco_water", "group": "eco", "basis": "volume", "period": "quarter", "report": "period", "cost": "overhead", "volumes": ["qty:q!"], "fields": ["substance:t", "permit:t"], "terms": ["tariff:m!", "coefficient:c"] },
+		{ "kind": "eco_waste", "group": "eco", "basis": "volume", "period": "quarter", "report": "period", "cost": "overhead", "volumes": ["qty:q!"], "fields": ["substance:t", "permit:t"], "terms": ["tariff:m!", "coefficient:c"] },
+		{ "kind": "water", "group": "rent", "basis": "volume", "period": "quarter", "report": "period", "cost": "overhead", "volumes": ["qty:q!"], "fields": ["substance:t", "permit:t"], "terms": ["tariff:m!", "coefficient:c", "limit:q"] },
+		{ "kind": "rent_other", "group": "rent", "basis": "volume", "period": "choice", "report": "period", "cost": "overhead", "volumes": ["qty:q!"], "fields": ["substance:t", "permit:t"], "terms": ["tariff:m!", "coefficient:c"] },
+		{ "kind": "tourist", "group": "local", "basis": "volume", "period": "quarter", "report": "period", "cost": "revenue", "max": { "rate": "0.5", "rate_in": "5" }, "volumes": ["qty:q", "qty_in:q"], "fields": ["katottg:t", "address:t"], "terms": ["rate:p!", "rate_in:p"] },
+		{ "kind": "parking", "group": "local", "basis": "volume", "period": "quarter", "report": "period", "cost": "sales", "max": { "rate": "0.075" }, "volumes": ["qty:q!"], "fields": ["katottg:t", "address:t", "area:q!"], "terms": ["rate:p!"] },
+		{ "kind": "excise_retail", "group": "excise", "basis": "volume", "period": "month", "report": "period", "cost": "revenue", "volumes": ["amount:m!"], "fields": ["katottg:t", "address:t"], "terms": ["rate:p!"] },
+		{ "kind": "excise", "group": "excise", "basis": "volume", "period": "month", "report": "period", "cost": "revenue", "volumes": ["qty:q!"], "fields": ["substance:t"], "terms": ["tariff:m!"] },
+		{ "kind": "other", "group": "other", "basis": "volume", "period": "choice", "report": "period", "cost": "other", "volumes": ["amount:m!"], "fields": ["document:t"], "terms": [] }
+	]
+}

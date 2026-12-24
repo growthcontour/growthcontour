@@ -1,0 +1,102 @@
+<%# Вікно "Надіслати в ЕДО" для картки замовлення й угоди (controllers/documents/edo.js). gcEdo.open(адреса документа, done(відповідь)) %>
+<div class="modal fade" id="edo-modal" tabindex="-1" aria-labelledby="edo-title" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered">
+		<form class="modal-content rounded-0" id="edo-form" autocomplete="off" data-silent>
+			<div class="modal-header">
+				<h5 class="modal-title" id="edo-title"><%= i18n.__('edo.send') %></h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('edo.cancel') %>"></button>
+			</div>
+			<div class="modal-body">
+				<div class="mb-3">
+					<label class="form-label" for="edo-conn"><%= i18n.__('edo.f.service') %></label>
+					<select class="form-select rounded-0" id="edo-conn" required></select>
+				</div>
+				<div class="mb-3">
+					<label class="form-label" for="edo-code"><%= i18n.__('edo.f.code') %></label>
+					<div class="input-group">
+						<input class="form-control rounded-0" id="edo-code" maxlength="32" required />
+						<button type="button" class="btn btn-secondary rounded-0" id="edo-check"><i class="fa-solid fa-magnifying-glass me-1"></i><%= i18n.__('edo.check') %></button>
+					</div>
+					<div class="form-text" id="edo-party"></div>
+				</div>
+				<div class="mb-3">
+					<label class="form-label" for="edo-email"><%= i18n.__('edo.f.email') %></label>
+					<input class="form-control rounded-0" id="edo-email" maxlength="500" required />
+					<div class="form-text"><%= i18n.__('edo.email_help') %></div>
+				</div>
+				<div class="form-check mb-3">
+					<input class="form-check-input rounded-0" type="checkbox" id="edo-their" />
+					<label class="form-check-label" for="edo-their"><%= i18n.__('edo.their_sign') %></label>
+				</div>
+				<div id="edo-first-box">
+					<label class="form-label" for="edo-first"><%= i18n.__('edo.f.first') %></label>
+					<select class="form-select rounded-0" id="edo-first">
+						<option value="owner"><%= i18n.__('edo.first_owner') %></option>
+						<option value="recipient"><%= i18n.__('edo.first_recipient') %></option>
+					</select>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('edo.cancel') %></button>
+				<button type="submit" class="btn btn-primary rounded-0" id="edo-submit"><i class="fa-solid fa-file-export me-1"></i><%= i18n.__('edo.send') %></button>
+			</div>
+		</form>
+	</div>
+</div>
+<script>
+	(function () {
+		"use strict";
+		const L = <%- JSON.stringify(i18n.__('edo')).replace(/</g, '\\u003c') %>;
+		const $ = (id) => document.getElementById(id);
+		let url = "";
+		let done = null;
+		async function post(to, body) {
+			const r = await fetch(to, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+			const d = await r.json().catch(() => ({}));
+			if (!r.ok || !d.ok) throw new Error(d.error || d.message || L.e.server);
+			return d;
+		}
+		const paint = () => $("edo-first-box").classList.toggle("d-none", !$("edo-their").checked);
+		$("edo-their").addEventListener("change", paint);
+		$("edo-check").addEventListener("click", async () => {
+			$("edo-check").disabled = true;
+			try {
+				const d = await post("/api/finance/edo/company/", { id_connection: Number($("edo-conn").value), code: $("edo-code").value.trim() });
+				$("edo-party").textContent = [d.name, d.registered ? L.registered : L.not_registered].filter(Boolean).join(" — ");
+			} catch (e) {
+				gcDialog.alert(e.message);
+			} finally {
+				$("edo-check").disabled = false;
+			}
+		});
+		$("edo-form").addEventListener("submit", async (e) => {
+			e.preventDefault();
+			$("edo-submit").disabled = true;
+			try {
+				const d = await post(url + "edo-send/", { id_connection: Number($("edo-conn").value), code: $("edo-code").value.trim(), email: $("edo-email").value.trim(), their_sign: $("edo-their").checked, first: $("edo-first").value });
+				bootstrap.Modal.getOrCreateInstance($("edo-modal")).hide();
+				gcDialog.success(L.sent.replace("[service]", d.service));
+				done(d);
+			} catch (err) {
+				gcDialog.alert(err.message);
+			} finally {
+				$("edo-submit").disabled = false;
+			}
+		});
+		window.gcEdo = {
+			async open(to, cb) {
+				const f = await post(to + "edo-form/");
+				url = to;
+				done = cb;
+				$("edo-conn").replaceChildren(...f.connections.map((c) => new Option(c.name, c.id)));
+				$("edo-code").value = f.code || "";
+				$("edo-email").value = f.email || "";
+				$("edo-party").textContent = f.name || "";
+				$("edo-their").checked = f.their_sign;
+				$("edo-first").value = "owner";
+				paint();
+				bootstrap.Modal.getOrCreateInstance($("edo-modal")).show();
+			},
+		};
+	})();
+</script>

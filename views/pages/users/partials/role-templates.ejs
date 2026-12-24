@@ -1,0 +1,73 @@
+<%
+	// Вибір шаблону ролі: rtGroup — група, права якої замінюються; null — створюється нова. Кнопка сторінки — #btn-group-template
+%>
+<div class="modal fade" id="modal-role-template" tabindex="-1">
+	<div class="modal-dialog modal-xl modal-dialog-scrollable">
+		<div class="modal-content rounded-0">
+			<div class="modal-header text-bg-primary rounded-0">
+				<h5 class="modal-title"><%= rtGroup ? i18n.__('access.apply_template') + ': ' + rtGroup.name : i18n.__('access.from_template') %></h5>
+				<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+			</div>
+			<div class="modal-body">
+				<p class="text-muted small"><%= i18n.__(rtGroup ? 'access.template_replace' : 'access.template_new') %></p>
+				<div class="row g-2" id="role-template-list"></div>
+			</div>
+		</div>
+	</div>
+</div>
+<%
+	const rtText = Object.fromEntries(['choose', 'replace_confirm', 'sections', 'editable', 'locked', 'require_tfa', 'require_orgs', 'limit_accounts', 'limit_warehouses'].map((k) => [k, i18n.__('access.' + k)]));
+	const rtActions = Object.fromEntries(['approve', 'post', 'reverse', 'reopen', 'sign', 'submit', 'export', 'print', 'bulk'].map((k) => [k, i18n.__('access.actions.' + k)]));
+	const rtJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+%>
+<script>
+	document.addEventListener("DOMContentLoaded", () => {
+		const open = document.getElementById("btn-group-template");
+		if (!open) return;
+		const T = <%- rtJson(rtText) %>;
+		const A = <%- rtJson(rtActions) %>;
+		const GROUP = <%- rtJson(rtGroup ? rtGroup.id : null) %>;
+		const box = document.getElementById("role-template-list");
+		const modal = new bootstrap.Modal(document.getElementById("modal-role-template"));
+		const notyf = new Notyf({ position: { x: "right", y: "top" }, duration: 4000, dismissible: true });
+		const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		const post = async (url, body) => {
+			const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", "X-Requested-With": "XMLHttpRequest" }, body: JSON.stringify(body || {}) });
+			const json = await r.json().catch(() => ({}));
+			if (!r.ok) throw new Error(json.message || r.statusText);
+			return json;
+		};
+		const card = (t) => `<div class="col-12 col-md-6 col-xl-4"><div class="card rounded-0 h-100"><div class="card-body d-flex flex-column p-3">
+			<div class="fw-semibold"><i class="fa-solid fa-${esc(t.icon)} me-2 text-primary"></i>${esc(t.name)}</div>
+			<div class="small text-muted mb-2">${esc(t.hint)}</div>
+			<div class="small mb-2">${esc(T.sections)}: <strong>${t.view}</strong>, ${esc(T.editable)}: <strong>${t.edit}</strong></div>
+			<div class="mb-2">${t.actions.map((a) => `<span class="badge text-bg-secondary rounded-0 me-1 mb-1">${esc(A[a] || a)}</span>`).join("")}</div>
+			${t.tfa ? `<div class="small"><i class="fa-solid fa-shield-halved me-1 text-primary"></i>${esc(T.require_tfa)}</div>` : ""}
+			${t.orgs ? `<div class="small"><i class="fa-solid fa-building-lock me-1 text-primary"></i>${esc(T.require_orgs)}</div>` : ""}
+			${t.scope ? `<div class="small"><i class="fa-solid fa-circle-info me-1 text-primary"></i>${esc(T["limit_" + t.scope])}</div>` : ""}
+			<div class="mt-auto pt-2">${t.locked ? `<div class="small text-muted"><i class="fa-solid fa-lock me-1"></i>${esc(T.locked)}</div>` : `<button type="button" class="btn btn-sm btn-success rounded-0" data-code="${esc(t.code)}">${esc(T.choose)}</button>`}</div>
+		</div></div></div>`;
+		open.addEventListener("click", async () => {
+			open.disabled = true;
+			try {
+				box.innerHTML = (await post("/api/users/groups/templates/")).rows.map(card).join("");
+				modal.show();
+			} catch (e) {
+				notyf.error(e.message);
+			}
+			open.disabled = false;
+		});
+		box.addEventListener("click", async (e) => {
+			const b = e.target.closest("[data-code]");
+			if (!b || (GROUP && !(await gcDialog.confirm(T.replace_confirm)))) return;
+			b.disabled = true;
+			try {
+				const r = await post(GROUP ? `/api/users/groups/${GROUP}/template/` : "/api/users/groups/from-template/", { code: b.dataset.code });
+				location.href = `/users/access?group=${r.id}`;
+			} catch (err) {
+				notyf.error(err.message);
+				b.disabled = false;
+			}
+		});
+	});
+</script>

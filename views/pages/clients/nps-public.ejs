@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="<%= lang %>">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="robots" content="noindex, nofollow" />
+	<title><%= t('title') %></title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+	<style>
+		body { background: #f4f6f9; }
+		.box { max-width: 620px; margin: 48px auto; }
+		.scale { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
+		.scale button { padding: 10px 0; border: 1px solid #dee2e6; background: #fff; font-weight: 600; }
+		.scale button.d { color: #dc3545; }
+		.scale button.p { color: #b8860b; }
+		.scale button.g { color: #198754; }
+		.scale button.on { color: #fff; border-color: #0057B8; background: #0057B8; }
+		.btn-primary { background: #0057B8; border-color: #0057B8; }
+		@media (max-width: 480px) { .scale { grid-template-columns: repeat(6, 1fr); } }
+	</style>
+</head>
+<body>
+	<div class="box px-3">
+		<div class="card rounded-0 shadow-sm">
+			<div class="card-body p-4">
+				<% if (!row) { %>
+					<h1 class="h5 mb-2"><%= t('not_found_title') %></h1>
+					<p class="text-muted mb-0"><%= t('not_found') %></p>
+				<% } else { %>
+					<h1 class="h5 mb-1"><%= t('question') %></h1>
+					<% if (row.reference) { %><p class="text-muted small mb-3"><%= t('order', { ref: row.reference }) %></p><% } %>
+					<% if (typeof error !== 'undefined' && error) { %><div class="alert alert-warning rounded-0 py-2"><%= t('closed') %></div><% } %>
+
+					<form method="post" action="/nps/<%= token %>">
+						<div class="scale mb-1">
+							<% for (let i = 0; i <= 10; i++) { %>
+							<button type="submit" name="score" value="<%= i %>" class="<%= i <= 6 ? 'd' : i <= 8 ? 'p' : 'g' %><%= row.score !== null && Number(row.score) === i ? ' on' : '' %>"><%= i %></button>
+							<% } %>
+						</div>
+						<div class="d-flex justify-content-between small text-muted mb-3"><span><%= t('low') %></span><span><%= t('high') %></span></div>
+					</form>
+
+					<% if (row.score !== null) { %>
+					<div class="alert alert-success rounded-0 py-2"><%= t('thanks', { score: row.score }) %></div>
+					<form method="post" action="/nps/<%= token %>">
+						<input type="hidden" name="score" value="<%= row.score %>" />
+						<label class="form-label" for="c"><%= Number(row.score) <= 6 ? t('comment_detractor') : Number(row.score) <= 8 ? t('comment_passive') : t('comment_promoter') %></label>
+						<textarea class="form-control rounded-0 mb-2" id="c" name="comment" rows="4" maxlength="2000"><%= row.comment || '' %></textarea>
+						<% if (typeof saved !== 'undefined' && saved) { %><div class="text-success small mb-2"><%= t('saved') %></div><% } %>
+						<button type="submit" class="btn btn-primary rounded-0"><%= t('send') %></button>
+					</form>
+					<% } %>
+				<% } %>
+			</div>
+		</div>
+	</div>
+</body>
+</html>

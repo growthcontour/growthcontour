@@ -1,0 +1,547 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('rules.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			#r-body .tabulator-row[data-id] { cursor: pointer; }
+			.rl-card { border: 1px solid var(--bs-border-color); padding: 0.5rem; margin-bottom: 0.5rem; background: #fff; }
+			.mono, .rl-card input, .rl-card textarea { font-family: var(--bs-font-monospace); font-size: 0.85rem; }
+			pre.vars { max-height: 18rem; overflow: auto; background: var(--bs-light); padding: 0.5rem; font-size: 0.8rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('rules.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('rules.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<label class="visually-hidden" for="chart"><%= i18n.__('rules.f.chart') %></label>
+				<select class="form-select rounded-0 w-auto" id="chart">
+					<% charts.forEach((c) => { %><option value="<%= c.id %>" data-code="<%= c.code %>"><%= c.name %></option><% }) %>
+				</select>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!charts.length) { %><div class="alert alert-warning rounded-0"><%- i18n.__('rules.no_charts') %></div><% } %>
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item" role="presentation"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#tab-rules" type="button" role="tab"><%= i18n.__('rules.tab.rules') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-queue" type="button" role="tab" id="tab-queue-btn"><%= i18n.__('rules.tab.queue') %></button></li>
+					<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#tab-test" type="button" role="tab"><%= i18n.__('rules.tab.test') %></button></li>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="tab-rules" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('rules.help') %></div>
+						<% if (perm.add) { %>
+						<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+							<button type="button" class="btn btn-primary rounded-0" id="r-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('rules.new') %></button>
+							<button type="button" class="btn btn-primary rounded-0" id="r-defaults"><i class="fa-solid fa-wand-magic-sparkles me-1"></i><%= i18n.__('rules.defaults') %></button>
+						</div>
+						<% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('rules.tab.rules') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#tab-rules-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="tab-rules-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="d-flex flex-wrap gap-2 align-items-center">
+										<div class="form-check ms-auto mb-0">
+											<input class="form-check-input rounded-0" type="checkbox" id="r-history" />
+											<label class="form-check-label small" for="r-history"><%= i18n.__('rules.show_history') %></label>
+										</div>
+									</div>
+								</div>
+							</div>
+							<div id="r-body"></div>
+						</div>
+					</div>
+
+					<div class="tab-pane fade" id="tab-queue" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('rules.queue_help') %></div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('rules.tab.queue') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#tab-queue-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+							<div class="collapse" id="tab-queue-panel">
+								<div class="card-body border-bottom bg-light table-filter">
+									<div class="d-flex flex-wrap gap-2 align-items-center">
+										<div id="q-counts" class="small"></div>
+										<select class="form-select form-select-sm rounded-0 w-auto ms-auto" id="q-status" aria-label="<%= i18n.__('rules.f.status') %>">
+											<option value=""><%= i18n.__('rules.all') %></option>
+											<% ['pending', 'done', 'skipped', 'error'].forEach((s) => { %><option value="<%= s %>"><%= i18n.__('rules.qstatus.' + s) %></option><% }) %>
+										</select>
+										<% if (perm.edit) { %>
+										<button type="button" class="btn btn-sm btn-secondary rounded-0" id="q-retry"><%= i18n.__('rules.retry') %></button>
+										<button type="button" class="btn btn-sm btn-primary rounded-0" id="q-run"><%= i18n.__('rules.run_now') %></button>
+										<% } %>
+									</div>
+								</div>
+							</div>
+							<div id="q-body"></div>
+						</div>
+						<!-- Зміни "заднім числом", від яких залежать закриття або звіти -->
+						<div id="bd-box" class="d-none mb-3">
+							<div class="form-text mt-0 mb-2"><%= i18n.__('rules.backdated_help') %></div>
+							<div class="card border-primary rounded-0">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('rules.backdated') %></span></div>
+								<div id="bd-body"></div>
+							</div>
+						</div>
+						<div id="rp-box" class="d-none mb-3">
+							<div class="card border-primary rounded-0">
+								<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('rules.reposts') %></span></div>
+								<div id="rp-body"></div>
+							</div>
+						</div>
+						<% if (perm.edit) { %>
+						<h6><%= i18n.__('rules.repost') %></h6>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('rules.repost_help') %></div>
+						<form class="row g-2 align-items-end" id="rp-form">
+							<div class="col-sm-3 col-lg-2">
+								<label class="form-label small mb-1" for="rp-source"><%= i18n.__('rules.f.source') %></label>
+								<select class="form-select form-select-sm rounded-0" id="rp-source">
+									<option value=""><%= i18n.__('rules.all') %></option>
+									<% sources.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('rules.source.' + s) %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-sm-3 col-lg-2">
+								<label class="form-label small mb-1" for="rp-org"><%= i18n.__('rules.f.organization') %></label>
+								<select class="form-select form-select-sm rounded-0" id="rp-org">
+									<option value=""><%= i18n.__('rules.all') %></option>
+									<% organizations.forEach((o) => { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="rp-from"><%= i18n.__('rules.f.from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="rp-from" required /></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="rp-to"><%= i18n.__('rules.f.to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="rp-to" required /></div>
+							<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('rules.repost_btn') %></button></div>
+						</form>
+						<% } %>
+					</div>
+
+					<div class="tab-pane fade" id="tab-test" role="tabpanel">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('rules.test_help') %></div>
+						<form class="row g-2 align-items-end mb-3" id="t-form">
+							<div class="col-sm-3 col-lg-2">
+								<label class="form-label small mb-1" for="t-source"><%= i18n.__('rules.f.source') %></label>
+								<select class="form-select form-select-sm rounded-0" id="t-source">
+									<% sources.forEach((s) => { %><option value="<%= s %>"><%= i18n.__('rules.source.' + s) %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-sm-3 col-lg-2"><label class="form-label small mb-1" for="t-id"><%= i18n.__('rules.f.source_id') %></label><input type="number" class="form-control form-control-sm rounded-0" id="t-id" min="1" required /></div>
+							<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('rules.test_btn') %></button></div>
+						</form>
+						<div id="t-out"></div>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<!-- Правило -->
+		<div class="modal fade" id="r-modal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<form class="modal-content rounded-0" id="r-form" novalidate>
+					<div class="modal-header">
+						<h5 class="modal-title" id="r-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= i18n.__('rules.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="row g-2 mb-2">
+							<div class="col-sm-3"><label class="form-label small mb-1" for="rf-code"><%= i18n.__('rules.f.code') %></label><input type="text" class="form-control rounded-0 mono" id="rf-code" maxlength="64" required pattern="^[a-z][a-z0-9_.]{1,63}$" /></div>
+							<div class="col-sm-5"><label class="form-label small mb-1" for="rf-name"><%= i18n.__('rules.f.name') %></label><input type="text" class="form-control rounded-0" id="rf-name" maxlength="255" required /></div>
+							<div class="col-sm-4">
+								<label class="form-label small mb-1" for="rf-type"><%= i18n.__('rules.f.doc_type') %></label>
+								<select class="form-select rounded-0" id="rf-type">
+									<% docTypes.forEach((d) => { %><option value="<%= d.doc_type %>"><%= i18n.__('rules.doc.' + d.doc_type) %></option><% }) %>
+								</select>
+							</div>
+							<div class="col-sm-8"><label class="form-label small mb-1" for="rf-cond"><%= i18n.__('rules.f.condition') %></label><input type="text" class="form-control rounded-0 mono" id="rf-cond" maxlength="2000" placeholder="order.tax_base > 0" /></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="rf-from"><%= i18n.__('rules.f.from') %></label><input type="date" class="form-control rounded-0" id="rf-from" /></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="rf-to"><%= i18n.__('rules.f.to') %></label><input type="date" class="form-control rounded-0" id="rf-to" /></div>
+							<div class="col-6 col-sm-2"><label class="form-label small mb-1" for="rf-sort"><%= i18n.__('rules.f.sort') %></label><input type="number" class="form-control rounded-0" id="rf-sort" value="0" /></div>
+							<div class="col-sm-6"><label class="form-label small mb-1" for="rf-note"><%= i18n.__('rules.f.note') %></label><input type="text" class="form-control rounded-0" id="rf-note" maxlength="1000" /></div>
+							<div class="col-sm-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="rf-active" checked /><label class="form-check-label" for="rf-active"><%= i18n.__('rules.f.active') %></label></div></div>
+						</div>
+						<details class="mb-2 small"><summary><%= i18n.__('rules.vars') %></summary><div class="mt-1 mono" id="rf-vars"></div><div class="mt-1"><%= i18n.__('rules.lines_help') %></div></details>
+						<div id="rf-lines"></div>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="rf-add"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('rules.line_add') %></button>
+						<div class="small text-muted mt-2 d-none" id="rf-package"></div>
+					</div>
+					<div class="modal-footer">
+						<% if (perm.delete) { %><button type="button" class="btn btn-danger rounded-0 me-auto d-none" id="rf-delete"><%= i18n.__('rules.delete') %></button><% } %>
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('rules.cancel') %></button>
+						<% if (perm.add || perm.edit) { %><button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('rules.save') %></button><% } %>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm) %>;
+				const CAN_EDIT = PERM.edit;
+				const DOC_TYPES = <%- JSON.stringify(docTypes) %>;
+				const $ = (id) => document.getElementById(id);
+				const rBodyTable = new Tabulator("#r-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('rules.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('rules.f.doc_type') %>", field: "doc_type", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.name') %>", field: "name", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('rules.f.code') %>", field: "code", formatter: "html", headerSort: false, cssClass: "mono small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.version') %>", field: "version", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.period') %>", field: "period", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.lines') %>", field: "lines", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", headerSort: false, hozAlign: "right", width: 110, formatter: (c) => ((c.getData()._attr || {})["data-id"] ? `<button type="button" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('desk.open') %></button>` : "") },
+					],
+				});
+				const qBodyTable = new Tabulator("#q-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('rules.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('rules.f.source') %>", field: "source", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.attempts') %>", field: "attempts", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.result') %>", field: "result", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.date') %>", field: "date", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const bdBodyTable = new Tabulator("#bd-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('rules.f.organization') %>", field: "organization", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('rules.f.month') %>", field: "month", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.documents') %>", field: "documents", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.depends') %>", field: "depends", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const rpBodyTable = new Tabulator("#rp-body", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					columns: [
+						{ title: "<%= i18n.__('rules.f.period_range') %>", field: "period_range", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.organization') %>", field: "organization", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('rules.f.source') %>", field: "source", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.progress') %>", field: "progress", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('rules.f.author') %>", field: "author", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LANG = document.documentElement.lang || undefined;
+				const dfmt = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+				const dtfmt = (d) => (d ? new Date(d).toLocaleString(LANG) : "");
+				const tpl = (s, v) => String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('rules.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				const chart = () => Number($("chart").value);
+
+				/* ═══ Правила ═══ */
+				let RULES = [];
+				async function loadRules() {
+					if (!chart()) return;
+					RULES = (await post("/api/finance/rules/", { id_chart: chart(), history: $("r-history").checked })).rows;
+					rBodyTable.setData(
+						RULES.map((r) => ({
+							_attr: { "data-id": r.id, class: r.active && r.is_current ? "" : "text-muted" },
+							doc_type: esc(<%- JSON.stringify(i18n.__('rules.doc')) %>[r.doc_type] || r.doc_type),
+							name: `${esc(r.name)}${r.active ? "" : ` <span class="badge text-bg-secondary rounded-0"><%= i18n.__('rules.inactive') %></span>`}${r.is_current ? "" : ` <span class="badge text-bg-light border rounded-0"><%= i18n.__('rules.old_version') %></span>`}`,
+							code: esc(r.code),
+							version: r.version,
+							period: `${esc(dfmt(r.date_from))}${r.date_from || r.date_to ? " – " : ""}${esc(dfmt(r.date_to))}`,
+							lines: r.lines.length,
+						}))
+					);
+				}
+				$("chart").addEventListener("change", () => loadRules().catch(fail));
+				$("r-history").addEventListener("change", () => loadRules().catch(fail));
+
+				const rModal = new bootstrap.Modal($("r-modal"));
+				let REDIT = null;
+				const dimsText = (o) => (o ? Object.entries(o).map(([k, v]) => `${k}=${v}`).join("\n") : "");
+				const parseDims = (s) => {
+					const o = {};
+					for (const line of String(s || "").split("\n")) {
+						const t = line.trim();
+						if (!t) continue;
+						const i = t.indexOf("=");
+						if (i < 1) throw new Error("<%= i18n.__('rules.dims_bad') %>");
+						o[t.slice(0, i).trim()] = t.slice(i + 1).trim();
+					}
+					return o;
+				};
+				function lineHtml(l = {}) {
+					return `<div class="rl-card" data-line><div class="row g-2">
+						<div class="col-md-3"><label class="form-label small mb-1"><%= i18n.__('rules.f.dt') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="dt" maxlength="2000" value="${esc(l.dt || "")}" required /></div>
+						<div class="col-md-3"><label class="form-label small mb-1"><%= i18n.__('rules.f.ct') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="ct" maxlength="2000" value="${esc(l.ct || "")}" required /></div>
+						<div class="col-md-4"><label class="form-label small mb-1"><%= i18n.__('rules.f.amount') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="amount" maxlength="2000" value="${esc(l.amount || "")}" required /></div>
+						<div class="col-md-2 text-end"><button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-remove aria-label="<%= i18n.__('rules.line_remove') %>"><i class="fa-solid fa-xmark"></i></button></div>
+						<div class="col-md-12"><label class="form-label small mb-1"><%= i18n.__('rules.f.each') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="each" maxlength="100" placeholder="doc.by" value="${esc(l.each || "")}" /></div>
+						<div class="col-md-6"><label class="form-label small mb-1"><%= i18n.__('rules.f.dt_dims') %></label><textarea class="form-control form-control-sm rounded-0" data-f="dt_dims" rows="2">${esc(dimsText(l.dt_dims))}</textarea></div>
+						<div class="col-md-6"><label class="form-label small mb-1"><%= i18n.__('rules.f.ct_dims') %></label><textarea class="form-control form-control-sm rounded-0" data-f="ct_dims" rows="2">${esc(dimsText(l.ct_dims))}</textarea></div>
+						<div class="col-md-2"><label class="form-label small mb-1"><%= i18n.__('rules.f.currency') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="currency" maxlength="2000" value="${esc(l.currency || "")}" /></div>
+						<div class="col-md-3"><label class="form-label small mb-1"><%= i18n.__('rules.f.amount_cur') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="amount_cur" maxlength="2000" value="${esc(l.amount_cur || "")}" /></div>
+						<div class="col-md-2"><label class="form-label small mb-1"><%= i18n.__('rules.f.qty') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="qty" maxlength="2000" value="${esc(l.qty || "")}" /></div>
+						<div class="col-md-5"><label class="form-label small mb-1"><%= i18n.__('rules.f.comment') %></label><input type="text" class="form-control form-control-sm rounded-0" data-f="comment" maxlength="500" value="${esc(l.comment || "")}" /></div>
+					</div></div>`;
+				}
+				const syncVars = () => ($("rf-vars").textContent = ({ order_sale: "<%= i18n.__('rules.vars_list.order') %>", order_refund: "<%= i18n.__('rules.vars_list.refund') %>", money_receipt: "<%= i18n.__('rules.vars_list.op') %>", money_payment: "<%= i18n.__('rules.vars_list.op') %>", money_transfer: "<%= i18n.__('rules.vars_list.op') %>", money_fee: "<%= i18n.__('rules.vars_list.op') %>" })[$("rf-type").value] || "");
+				$("rf-type").addEventListener("change", syncVars);
+				function openRule(r) {
+					REDIT = r;
+					$("r-title").textContent = r ? `${"<%= i18n.__('rules.edit_title') %>"}: ${r.name} (v${r.version})` : "<%= i18n.__('rules.new') %>";
+					$("rf-code").value = r ? r.code : "";
+					$("rf-code").disabled = !!r;
+					$("rf-name").value = r ? r.name : "";
+					$("rf-type").value = r ? r.doc_type : DOC_TYPES[0].doc_type;
+					$("rf-cond").value = r ? r.condition : "";
+					$("rf-from").value = r ? r.date_from || "" : "";
+					$("rf-to").value = r ? r.date_to || "" : "";
+					$("rf-sort").value = r ? r.sort_order : 0;
+					$("rf-note").value = r ? r.note : "";
+					$("rf-active").checked = r ? r.active : true;
+					$("rf-lines").innerHTML = (r ? r.lines : [{}]).map(lineHtml).join("");
+					$("rf-package").textContent = r && r.package ? tpl(<%- JSON.stringify(i18n.__('rules.package')) %>, { name: r.package }) : "";
+					$("rf-package").classList.toggle("d-none", !(r && r.package));
+					if ($("rf-delete")) $("rf-delete").classList.toggle("d-none", !r || !r.is_current);
+					syncVars();
+					rModal.show();
+				}
+				$("rf-add").addEventListener("click", () => $("rf-lines").insertAdjacentHTML("beforeend", lineHtml()));
+				$("rf-lines").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-remove]");
+					if (b && $("rf-lines").children.length > 1) b.closest("[data-line]").remove();
+				});
+				$("r-body").addEventListener("click", (e) => {
+					const tr = e.target.closest(".tabulator-row[data-id]");
+					if (tr) openRule(RULES.find((r) => r.id === Number(tr.dataset.id)));
+				});
+				if ($("r-new")) $("r-new").addEventListener("click", () => openRule(null));
+				if ($("r-defaults"))
+					$("r-defaults").addEventListener("click", async () => {
+						if (!(await gcDialog.confirm("<%= i18n.__('rules.defaults_confirm') %>"))) return;
+						try {
+							const r = await post("/api/finance/rules/defaults/", { id_chart: chart() });
+							notyf.success(tpl("<%= i18n.__('rules.defaults_done') %>", { n: r.added, u: r.updated }));
+							if (r.kept.length) gcDialog.alert(tpl("<%= i18n.__('rules.defaults_kept') %>", { list: r.kept.join(", ") }));
+							loadRules().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				$("r-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("r-form").checkValidity()) return $("r-form").reportValidity();
+					try {
+						const lines = [...$("rf-lines").querySelectorAll("[data-line]")].map((c) => {
+							const v = (f) => c.querySelector(`[data-f="${f}"]`).value.trim();
+							return { dt: v("dt"), ct: v("ct"), amount: v("amount"), currency: v("currency") || null, amount_cur: v("amount_cur") || null, qty: v("qty") || null, dt_dims: parseDims(v("dt_dims")), ct_dims: parseDims(v("ct_dims")), comment: v("comment") || null, each: v("each") || null };
+						});
+						await post("/api/finance/rules/save/", {
+							id: REDIT ? REDIT.id : null,
+							id_chart: chart(),
+							code: $("rf-code").value.trim(),
+							name: $("rf-name").value.trim(),
+							doc_type: $("rf-type").value,
+							condition: $("rf-cond").value.trim() || null,
+							date_from: $("rf-from").value,
+							date_to: $("rf-to").value,
+							sort_order: Number($("rf-sort").value) || 0,
+							note: $("rf-note").value,
+							active: $("rf-active").checked,
+							lines,
+						});
+						rModal.hide();
+						notyf.success("<%= i18n.__('finance.saved') %>");
+						loadRules().catch(fail);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("rf-delete"))
+					$("rf-delete").addEventListener("click", async () => {
+						if (!REDIT || !(await gcDialog.confirm("<%= i18n.__('rules.delete_confirm') %>", { danger: true }))) return;
+						try {
+							const r = await post("/api/finance/rules/delete/", { id: REDIT.id });
+							rModal.hide();
+							notyf.success(r.deactivated ? "<%= i18n.__('rules.deactivated') %>" : "<%= i18n.__('rules.deleted') %>");
+							loadRules().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Черга ═══ */
+				async function loadQueue() {
+					const r = await post("/api/finance/rules/queue/", { status: $("q-status").value });
+					$("q-counts").innerHTML = Object.keys(<%- JSON.stringify(i18n.__('rules.qstatus')) %>)
+						.map((s) => `<span class="badge rounded-0 me-1 text-bg-${{ pending: "warning", done: "success", skipped: "light border", error: "danger" }[s]}">${esc(<%- JSON.stringify(i18n.__('rules.qstatus')) %>[s])}: ${r.counts[s] || 0}</span>`)
+						.join("");
+					qBodyTable.setData(
+						r.rows.map((q) => ({
+							source: `${esc(<%- JSON.stringify(i18n.__('rules.source')) %>[q.source_type] || q.source_type)} #${esc(q.source_id)}`,
+							status: `<span class="badge rounded-0 text-bg-${{ pending: "warning", done: "success", skipped: "light border", error: "danger" }[q.status]}">${esc(<%- JSON.stringify(i18n.__('rules.qstatus')) %>[q.status])}</span>`,
+							attempts: q.attempts,
+							result: esc(<%- JSON.stringify(i18n.__('rules.reason')) %>[q.error] || q.error || ""),
+							date: esc(dtfmt(q.date_done || q.date_queued)),
+						}))
+					);
+				}
+				/* ═══ Перепроведення: хід, оновлюється раз на 3 с, поки задача активна ═══ */
+				let rpTimer = null;
+				async function loadReposts() {
+					clearTimeout(rpTimer);
+					const r = await post("/api/finance/rules/reposts/");
+					$("rp-box").classList.toggle("d-none", !r.rows.length);
+					rpBodyTable.setData(
+						r.rows.map((j) => {
+							const pct = j.status === "done" ? 100 : j.total ? Math.floor((j.done / j.total) * 100) : 0;
+							const bar =
+							j.status === "error"
+							? `<span class="text-danger small">${esc(j.error)}</span>`
+							: `<div class="progress rounded-0" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar${j.status === "done" ? " bg-success" : " progress-bar-striped progress-bar-animated"}" style="width: ${pct}%"></div></div>
+							<div class="small text-muted">${esc(tpl(<%- JSON.stringify(i18n.__('rules.repost_status')) %>[j.status], { done: j.done, total: j.total }))}${j.errors ? ` · <span class="text-danger">${esc(tpl("<%= i18n.__('rules.repost_errors') %>", { n: j.errors }))}</span>` : ""}</div>`;
+							return {
+								period_range: `${esc(dfmt(j.from))} – ${esc(dfmt(j.to))}`,
+								organization: esc(j.organization || "<%= i18n.__('rules.all') %>"),
+								source: esc(j.source_type ? <%- JSON.stringify(i18n.__('rules.source')) %>[j.source_type] || j.source_type : "<%= i18n.__('rules.all') %>"),
+								progress: bar,
+								author: `${esc(j.author)}<div class="text-muted">${esc(dtfmt(j.date_add))}</div>`,
+							};
+						})
+					);
+					if (r.rows.some((j) => ["queued", "running"].includes(j.status))) rpTimer = setTimeout(() => Promise.all([loadReposts(), loadQueue()]).catch(() => {}), 3000);
+				}
+				/* ═══ Зміни "заднім числом" ═══ */
+				const month = (m) => new Date(m + "-01T00:00:00Z").toLocaleDateString(LANG, { timeZone: "UTC", month: "long", year: "numeric" });
+				const blocker = (b) => (b.kind === "closing" ? `${"<%= i18n.__('rules.dep.closing') %>"}: ${month(b.period)}` : b.kind === "period" ? `${<%- JSON.stringify(i18n.__('rules.dep')) %>[b.status] || b.status}: ${month(b.period)}` : `${b.name}: ${month(b.period)}`);
+				async function loadBackdated() {
+					const r = await post("/api/finance/rules/backdated/");
+					$("bd-box").classList.toggle("d-none", !r.rows.length);
+					bdBodyTable.setData(
+						r.rows.map((x) => ({
+							organization: esc(x.organization),
+							month: esc(month(x.period)),
+							documents: `${x.docs}<div class="small text-muted">${esc(x.sources.slice(0, 5).map((s) => { const [k, id] = s.split(":"); return `${<%- JSON.stringify(i18n.__('rules.source')) %>[k] || k} #${id}`; }).join(", "))}${x.sources.length > 5 ? " …" : ""}</div>`,
+							depends: `${x.blockers.length ? x.blockers.map((b) => `<div><a href="${esc(b.url || "#")}">${esc(blocker(b))}</a></div>`).join("") : `<span class="text-muted"><%= i18n.__('rules.dep.none') %></span>`}`,
+							actions: `${CAN_EDIT ? `<button type="button" class="btn btn-sm btn-primary rounded-0" data-bd="${x.id}" data-act="repost"><%= i18n.__('rules.backdated_repost') %></button> <button type="button" class="btn btn-sm btn-secondary rounded-0" data-bd="${x.id}" data-act="dismiss"><%= i18n.__('rules.backdated_dismiss') %></button>` : ""}`,
+						}))
+					);
+				}
+				$("bd-body").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-bd]");
+					if (!b || !(await gcDialog.confirm(b.dataset.act === "repost" ? "<%= i18n.__('rules.backdated_repost_confirm') %>" : "<%= i18n.__('rules.backdated_dismiss_confirm') %>"))) return;
+					try {
+						await post("/api/finance/rules/backdated/resolve/", { id: Number(b.dataset.bd), action: b.dataset.act });
+						notyf.success(b.dataset.act === "repost" ? "<%= i18n.__('rules.repost_started') %>" : "<%= i18n.__('finance.saved') %>");
+						await Promise.all([loadBackdated(), loadReposts(), loadQueue()]);
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("tab-queue-btn").addEventListener("shown.bs.tab", () => Promise.all([loadQueue(), loadReposts(), loadBackdated()]).catch(fail));
+				$("q-status").addEventListener("change", () => loadQueue().catch(fail));
+				if ($("q-retry"))
+					$("q-retry").addEventListener("click", async () => {
+						try {
+							const r = await post("/api/finance/rules/queue/retry/");
+							notyf.success(tpl("<%= i18n.__('rules.retried') %>", { n: r.queued }));
+							loadQueue().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("q-run"))
+					$("q-run").addEventListener("click", async () => {
+						try {
+							const r = await post("/api/finance/rules/queue/run/");
+							notyf.success(tpl("<%= i18n.__('rules.processed') %>", { n: r.processed || 0 }));
+							loadQueue().catch(fail);
+						} catch (err) {
+							fail(err);
+						}
+					});
+				if ($("rp-form"))
+					$("rp-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						if (!$("rp-form").checkValidity()) return $("rp-form").reportValidity();
+						try {
+							const r = await post("/api/finance/rules/repost/", { source_type: $("rp-source").value || null, id_organization: Number($("rp-org").value) || null, from: $("rp-from").value, to: $("rp-to").value });
+							if (r.id) notyf.success("<%= i18n.__('rules.repost_started') %>");
+							await Promise.all([loadQueue(), loadReposts()]);
+						} catch (err) {
+							fail(err);
+						}
+					});
+
+				/* ═══ Перевірка ═══ */
+				$("t-form").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!$("t-form").checkValidity()) return $("t-form").reportValidity();
+					try {
+						const r = await post("/api/finance/rules/test/", { source_type: $("t-source").value, source_id: Number($("t-id").value) });
+						let h = "";
+						if (!r.docs.length) h += `<div class="alert alert-info rounded-0 py-2"><%= i18n.__('rules.no_docs') %></div>`;
+						for (const d of r.docs) {
+							h += `<div class="border p-2 mb-3"><div class="fw-semibold">${esc(<%- JSON.stringify(i18n.__('rules.doc')) %>[d.doc_type] || d.doc_type)} #${esc(d.ref)} · ${esc(dfmt(d.date))}${d.ledger ? " · " + esc(d.ledger) : ""}${d.rule_refs ? ` · <span class="mono small">${esc(d.rule_refs)}</span>` : ""}</div>`;
+							if (d.error) h += `<div class="alert alert-warning rounded-0 py-1 my-2 small">${esc(<%- JSON.stringify(i18n.__('rules.reason')) %>[d.error] || d.error)}</div>`;
+							if (d.lines.length)
+								h += `<table class="table table-sm mb-2"><thead><tr><th><%= i18n.__('rules.f.dt') %></th><th><%= i18n.__('rules.f.ct') %></th><th class="text-end"><%= i18n.__('rules.f.amount') %></th><th><%= i18n.__('rules.f.comment') %></th></tr></thead><tbody>${d.lines
+									.map((l) => `<tr><td class="mono">${esc(l.dt)}${l.dt_dims && Object.keys(l.dt_dims).length ? `<div class="small text-muted">${esc(JSON.stringify(l.dt_dims))}</div>` : ""}</td><td class="mono">${esc(l.ct)}${l.ct_dims && Object.keys(l.ct_dims).length ? `<div class="small text-muted">${esc(JSON.stringify(l.ct_dims))}</div>` : ""}</td><td class="text-end mono">${esc(l.amount)}${l.currency ? ` <span class="small">(${esc(l.amount_cur)} ${esc(l.currency)})</span>` : ""}</td><td class="small">${esc(l.comment || "")}</td></tr>`)
+									.join("")}</tbody></table>`;
+							h += `<details class="small"><summary><%= i18n.__('rules.vars_doc') %></summary><pre class="vars mb-0">${esc(JSON.stringify(d.vars, null, 2))}</pre></details></div>`;
+						}
+						if (r.journal.length)
+							h += `<h6><%= i18n.__('rules.journal') %></h6><ul class="small">${r.journal
+								.map((j) => `<li><a href="/finance/journal/?id=${j.id}">${esc(j.number || "#" + j.id)}</a> · ${esc(dfmt(j.date_op))} · ${esc(j.status)} · <span class="mono">${esc(j.source_ref || "")}</span></li>`)
+								.join("")}</ul>`;
+						$("t-out").innerHTML = h;
+						gcGrid.all("t-out");
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				loadRules().catch(fail);
+				if (new URLSearchParams(location.search).get("tab") === "queue") bootstrap.Tab.getOrCreateInstance($("tab-queue-btn")).show();
+			})();
+		</script>
+	</body>
+</html>

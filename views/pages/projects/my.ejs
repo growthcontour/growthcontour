@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('projects.my_title') %></title>
+		<%- include('../../partials/head'); %>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('projects.my_title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/" aria-label="<%= i18n.__('projects.home') %>"><i class="fas fa-home"></i></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/projects/"><%= i18n.__('projects.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('projects.my_title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/projects/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<main class="container-fluid mt-3 mb-4">
+			<div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+				<div class="form-text m-0"><%= i18n.__('projects.my_hint') %></div>
+				<div class="form-check form-check-inline mb-0 ms-auto"><input class="form-check-input rounded-0" type="checkbox" id="f-done" /><label class="form-check-label" for="f-done"><%= i18n.__('projects.show_done') %></label></div>
+				<button type="button" class="btn btn-primary btn-sm rounded-0" id="btn-new"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('projects.new_task') %></button>
+			</div>
+			<div id="groups"></div>
+		</main>
+		<div class="modal fade" id="m-new" tabindex="-1" aria-labelledby="m-new-title" aria-hidden="true">
+			<div class="modal-dialog modal-lg">
+				<form class="modal-content rounded-0" id="f-new">
+					<div class="modal-header text-bg-primary rounded-0">
+						<h2 class="modal-title h5" id="m-new-title"><%= i18n.__('projects.new_task') %></h2>
+						<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="<%= i18n.__('projects.close') %>"></button>
+					</div>
+					<div class="modal-body">
+						<div class="alert alert-info rounded-0 py-2 small d-none" id="n-ref"></div>
+						<div class="mb-2"><label class="form-label small" for="n-project"><%= i18n.__('projects.project') %></label><select class="form-select rounded-0" id="n-project" required></select></div>
+						<div class="mb-2"><label class="form-label small" for="n-title"><%= i18n.__('projects.task') %></label><input class="form-control rounded-0" id="n-title" maxlength="255" required /></div>
+						<div class="row g-2 mb-2">
+							<div class="col-md-4"><label class="form-label small" for="n-assignee"><%= i18n.__('projects.assignee') %></label><select class="form-select rounded-0" id="n-assignee"></select></div>
+							<div class="col-md-4"><label class="form-label small" for="n-department"><%= i18n.__('projects.department') %></label><select class="form-select rounded-0" id="n-department"><option value=""><%= i18n.__('projects.no_department') %></option><% departments.forEach(function (d) { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+							<div class="col-md-4"><label class="form-label small" for="n-due"><%= i18n.__('projects.due') %></label><input type="date" class="form-control rounded-0" id="n-due" /></div>
+						</div>
+						<div class="mb-1"><label class="form-label small" for="n-desc"><%= i18n.__('projects.description') %></label><textarea class="form-control rounded-0" id="n-desc" rows="4" maxlength="200000"></textarea></div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('projects.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><%= i18n.__('projects.create') %></button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<%- include('../../partials/footer'); %> <%- include('../../partials/script'); %>
+		<script>
+			(function () {
+				"use strict";
+				const L = <%- JSON.stringify(i18n.__('projects')).replace(/</g, '\\u003c') %>;
+				const SERVER_ERROR = <%- JSON.stringify(i18n.__('common.server_error')) %>;
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const LOCALE = document.documentElement.lang || undefined;
+				const fd = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString(LOCALE) : "");
+				const PR_CLS = { low: "text-bg-light border", normal: "text-bg-light border", high: "text-bg-warning", urgent: "text-bg-danger" };
+				const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+				async function post(url, data) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw new Error(j.error || SERVER_ERROR);
+					return j;
+				}
+				const REF_URL = { deal: "/deals/{id}", lead: "/leads/{id}/", client: "/clients/{id}/", order: "/orders/{id}/", ticket: "/support/{id}/" };
+				const urlOf = (t) => (t.id_project ? `/projects/${t.id_project}/?task=${t.id}` : REF_URL[t.ref_type] ? REF_URL[t.ref_type].replace("{id}", t.ref_id) : "#");
+				const kindOf = (t) => (t.id_project ? t.status_kind : t.state === "done" || t.state === "canceled" ? t.state : "todo");
+				function group(t) {
+					const done = kindOf(t) === "done" || kindOf(t) === "canceled";
+					if (done) return "done";
+					if (!t.due_date) return "nodate";
+					const d = String(t.due_date).slice(0, 10);
+					const now = new Date();
+					const today = local(now);
+					const end = new Date(now);
+					end.setDate(end.getDate() + (7 - ((end.getDay() + 6) % 7)) - 1);
+					if (d < today) return "overdue";
+					if (d === today) return "today";
+					if (d <= local(end)) return "week";
+					return "later";
+				}
+				const ORDER = ["overdue", "today", "week", "later", "nodate", "done"];
+				async function load() {
+					try {
+						const rows = (await post("/api/projects/my/tasks/", { done: $("f-done").checked })).rows;
+						const by = {};
+						rows.forEach((t) => (by[group(t)] = by[group(t)] || []).push(t));
+						$("groups").innerHTML =
+							ORDER.filter((g) => by[g])
+								.map(
+									(g) => `<section class="card rounded-0 mb-3${g === "overdue" ? " border-danger" : ""}" aria-labelledby="g-${g}">
+									<div class="card-header rounded-0 d-flex"><h2 class="h6 mb-0 me-auto${g === "overdue" ? " text-danger" : ""}" id="g-${g}">${esc(L.grp[g])}</h2><span class="badge text-bg-secondary rounded-0">${by[g].length}</span></div>
+									<div class="list-group list-group-flush">${by[g]
+										.map(
+											(t) => `<a class="list-group-item list-group-item-action d-flex flex-wrap gap-2 align-items-center" href="${esc(urlOf(t))}">
+											<span class="d-inline-block" style="width:10px;height:10px;background:${esc(t.color || "#adb5bd")}" aria-hidden="true"></span>
+											<span class="text-muted small">${esc(t.id_project ? t.code + "-" + t.number : (L.ref[t.ref_type] || "") + " #" + (t.ref_id || t.id))}</span>
+											<span class="${g === "done" ? "text-decoration-line-through text-muted" : ""}">${esc(t.title)}</span>
+											${!t.id_assignee ? `<span class="badge text-bg-info rounded-0"><i class="fa-solid fa-people-group me-1"></i>${esc(t.department_name || L.department)}</span>` : ""}
+											<span class="badge rounded-0" style="background:${esc(t.status_color || "#6c757d")}">${esc(t.id_project ? t.status_name || "" : L.state[t.state || "new"] || "")}</span>
+											<span class="badge rounded-0 ${PR_CLS[t.priority] || ""}">${esc(L.pr[t.priority])}</span>
+											<span class="ms-auto small text-muted">${esc(t.project_name || "")}${t.due_date ? " · " + esc(fd(t.due_date)) : ""}${t.estimate ? " · " + esc(t.estimate) + " " + esc(L.h) : ""}</span></a>`
+										)
+										.join("")}</div></section>`
+								)
+								.join("") || `<div class="text-muted p-3 text-center">${esc(L.my_empty)}</div>`;
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				}
+				$("f-done").addEventListener("change", load);
+				load();
+
+				// Нова задача. З іншого розділу: /projects/my/?new=1&ref_type=order&ref_id=5&title=...
+				const QS = new URLSearchParams(location.search);
+				const REF = { type: QS.get("ref_type") || null, id: Number(QS.get("ref_id")) || null };
+				let ready = null;
+				async function prepare() {
+					if (ready) return ready;
+					ready = Promise.all([post("/api/projects/pickable/"), post("/api/projects/users/")]).then(([p, u]) => {
+						$("n-project").innerHTML = p.rows.map((x) => `<option value="${x.id}">${esc(x.code)} · ${esc(x.name)}</option>`).join("") || `<option value="">${esc(L.no_projects)}</option>`;
+						$("n-assignee").innerHTML = `<option value="">${esc(L.nobody)}</option>` + u.rows.map((x) => `<option value="${x.id}">${esc(x.name || "#" + x.id)}</option>`).join("");
+						try {
+							const last = localStorage.getItem("gc.lastProject");
+							if (last && $("n-project").querySelector(`option[value="${CSS.escape(last)}"]`)) $("n-project").value = last;
+						} catch (e) {}
+					});
+					return ready;
+				}
+				async function openNew() {
+					try {
+						await prepare();
+						bootstrap.Modal.getOrCreateInstance($("m-new")).show();
+					} catch (e) {
+						gcDialog.alert(e.message);
+					}
+				}
+				$("btn-new").addEventListener("click", openNew);
+				if (QS.get("new")) {
+					if (QS.get("title")) $("n-title").value = QS.get("title").slice(0, 255);
+					if (REF.type && REF.id) {
+						$("n-ref").textContent = L.source + ": " + ((L.ref || {})[REF.type] || REF.type) + " #" + REF.id;
+						$("n-ref").classList.remove("d-none");
+					}
+					openNew();
+				}
+				$("f-new").addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const btn = e.target.querySelector("[type=submit]");
+					btn.disabled = true;
+					try {
+						const idProject = Number($("n-project").value);
+						const r = await post("/api/projects/tasks/quick/", {
+							id_project: idProject,
+							title: $("n-title").value.trim(),
+							description: $("n-desc").value,
+							id_assignee: Number($("n-assignee").value) || null,
+							id_department: Number($("n-department").value) || null,
+							due_date: $("n-due").value,
+							ref_type: REF.type,
+							ref_id: REF.id,
+						});
+						try {
+							localStorage.setItem("gc.lastProject", String(idProject));
+						} catch (err) {}
+						location.href = r.url;
+					} catch (err) {
+						gcDialog.alert(err.message);
+						btn.disabled = false;
+					}
+				});
+			})();
+		</script>
+	</body>
+</html>

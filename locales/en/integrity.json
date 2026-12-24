@@ -1,0 +1,140 @@
+{
+	"integrity": {
+		"title": "Integrity control",
+		"help": "Checks that the ledger agrees with itself, the documents, the warehouse, cash and settlements. The check does not change any accounting data. All ledgers are checked automatically every night.",
+		"no_ledgers": "There are no ledgers with a chart of accounts. Create a ledger on the page",
+		"f": {
+			"ledger": "Ledger",
+			"from": "Documents from",
+			"to": "Documents to",
+			"what": "Finding",
+			"object": "Object",
+			"date": "Date",
+			"expected": "Expected",
+			"actual": "In the ledger",
+			"diff": "Difference"
+		},
+		"start": "Check",
+		"range_help": "The period limits only the comparison of documents with entries. Other checks cover the whole ledger. Empty dates: previous and current month.",
+		"history": "Previous checks",
+		"empty": "The ledger has not been checked yet",
+		"running": "Check in progress: {{step}}. You can close the page, the result will be saved.",
+		"all_ok": "No discrepancies found",
+		"found": "Checks with errors: {{errors}}, with warnings: {{warnings}}",
+		"auto": "Automatic",
+		"partial": "Documents checked: {{checked}} of {{total}}. To check the rest, choose a shorter period.",
+		"docs_checked": "Documents checked: {{n}}.",
+		"ops_checked": "Entries checked: {{n}}.",
+		"shown": "Showing {{n}} of {{total}}",
+		"server": "Could not load data",
+		"check": {
+			"chain": "Entry chain",
+			"numbers": "Entry numbers",
+			"structure": "Entry contents",
+			"balances": "Monthly totals",
+			"reversals": "Reversals",
+			"duplicates": "Double posting",
+			"closed": "Closed periods",
+			"dimensions": "Account dimensions",
+			"queue": "Processing queues",
+			"documents": "Documents and entries",
+			"money": "Cash and bank accounts",
+			"settlements": "Settlements",
+			"stock": "Inventory",
+			"assets": "Fixed and intangible assets"
+		},
+		"chelp": {
+			"chain": "Each entry contains a control code of the previous one. A break means the data was changed in the database bypassing the system.",
+			"numbers": "Entry numbers of the year are issued in sequence. A gap means a deleted entry or a number changed manually in the numbering settings.",
+			"structure": "Entries have lines, amounts and dates match, accounts belong to the ledger's chart.",
+			"balances": "Monthly totals used in reports equal the sum of the entries.",
+			"reversals": "Each reversal is linked to its entry and equals it with the opposite sign.",
+			"duplicates": "Each document has only one valid posting in the ledger.",
+			"closed": "Closed periods contain no entries posted after closing.",
+			"dimensions": "Required dimensions are filled in and their values exist in the directories.",
+			"queue": "Documents and products the system could not process.",
+			"documents": "Documents of the period are posted with exactly the data they have now.",
+			"money": "Cash and bank balances equal the money accounts in the ledger. A common reason for a difference: missing opening balances or a manual entry.",
+			"settlements": "Customer and supplier balances in settlements equal the settlement accounts in the ledger.",
+			"stock": "The value of goods in warehouses equals the inventory accounts. Rounding differences are posted when closing the month.",
+			"assets": "The value of assets on the cards equals the asset accounts in the ledger."
+		},
+		"status": {
+			"ok": "OK",
+			"warning": "Warning",
+			"error": "Error",
+			"failed": "Not completed",
+			"skipped": "Skipped"
+		},
+		"reason": {
+			"no_numbers": "No numbers have been issued in this period yet.",
+			"no_accounts": "There are no accounts to check.",
+			"no_assets": "There are no assets."
+		},
+		"run": {
+			"running": "Running",
+			"done": "Done",
+			"failed": "Interrupted"
+		},
+		"fix": {
+			"balances": "Recalculate totals",
+			"documents": "Repost documents",
+			"queue": "Retry processing"
+		},
+		"fixq": {
+			"balances": "Recalculate the ledger totals from the entries? The entries themselves will not change.",
+			"documents": "Repost the documents found? Old entries will be reversed and new ones created from the current data. Documents of closed periods will be posted with an open date.",
+			"queue": "Retry processing of all documents and products with errors?"
+		},
+		"fixed": {
+			"balances": "Totals recalculated. Run the check again.",
+			"documents": "Documents queued: {{n}}. They will be processed in a few minutes.",
+			"queue": "Queued: {{n}}. Processing will take a few minutes."
+		},
+		"kind": {
+			"broken": "The chain is broken at the entry",
+			"number": "Number issued, entry missing",
+			"no_entries": "Entry without lines",
+			"total": "Entry amount differs from the sum of its lines",
+			"head": "Date or ledger of the lines differs from the entry",
+			"account": "Account is not in the ledger's chart",
+			"orphan": "Lines without a posted entry",
+			"month": "Account total for the month",
+			"month_dims": "Dimensions or quantity in the monthly total",
+			"reversal_none": "Entry marked as reversed, but there is no reversal",
+			"reversal_sum": "Reversal amount differs from the entry",
+			"reversal_link": "Reversal is not linked to the entry",
+			"duplicate": "Document posted several times",
+			"after_close": "Posted after the period was closed",
+			"dim_empty": "Required dimension is empty",
+			"dim_lost": "Dimension value is not in the directory",
+			"queue": "Document not processed",
+			"valuation": "Cost not calculated",
+			"doc_missing": "Document not posted",
+			"doc_changed": "Document changed after posting",
+			"doc_rules": "Rules changed after posting",
+			"doc_extra": "Posting without a document",
+			"doc_no_rules": "No posting rule",
+			"doc_failed": "Document could not be checked",
+			"money": "Balance differs",
+			"money_none": "Entries without a cash or bank account",
+			"party_client": "Customer",
+			"party_supplier": "Supplier",
+			"party_none": "Entries without a counterparty",
+			"stock_unposted": "Stock movement without an entry",
+			"stock_manual": "Entry without a stock movement",
+			"stock_different": "Entry amount differs from the warehouse",
+			"asset": "Value on the account"
+		},
+		"e": {
+			"ledger": "Ledger not found or disabled",
+			"forbidden": "No access to this ledger",
+			"chart": "The ledger has no chart of accounts",
+			"range": "Check the dates: up to one year, no later than today",
+			"running": "A check of this ledger is already running",
+			"fix": "This fix is not available",
+			"server": "Server error"
+		},
+		"n_title": "{{org}}: integrity control found new errors ({{n}})"
+	}
+}

@@ -1,0 +1,1102 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('modules.accountingUA.rp.title') %></title>
+		<%- include('../../../views/partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.rp-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+			.rp-input { max-width: 170px; margin-left: auto; text-align: right; }
+			.rp-cell { min-width: 80px; max-width: 110px; }
+			#rp-rows .tabulator-row.rp-head .tabulator-cell { background: #f6f7f9; font-weight: 600; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../views/partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('modules.accountingUA.rp.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('modules.accountingUA.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/modules/accountingUA/"><%= i18n.__('modules.accountingUA.title') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('modules.accountingUA.rp.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/modules/accountingUA/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!orgs.length) { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('modules.accountingUA.tx.no_orgs') %> <a href="/settings/organizations/"><%= i18n.__('modules.accountingUA.tx.orgs_link') %></a></div>
+				<% } else { %>
+				<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+					<div>
+						<label class="form-label small mb-1" for="org"><%= i18n.__('modules.accountingUA.tx.organization') %></label>
+						<select class="form-select form-select-sm rounded-0" id="org"><% orgs.forEach((o) => { %><option value="<%= o.id %>"><%= o.name %></option><% }) %></select>
+					</div>
+					<div>
+						<label class="form-label small mb-1" for="year"><%= i18n.__('modules.accountingUA.rp.year') %></label>
+						<input type="number" class="form-control form-control-sm rounded-0" id="year" min="2000" max="2100" style="width: 100px" />
+					</div>
+				</div>
+
+				<ul class="nav nav-tabs" role="tablist">
+					<li class="nav-item"><button class="nav-link active rounded-0" data-bs-toggle="tab" data-bs-target="#t-list" type="button"><%= i18n.__('modules.accountingUA.rp.tab_list') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-diffs" type="button"><%= i18n.__('modules.accountingUA.rp.tab_diffs') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-taxes" type="button"><%= i18n.__('modules.accountingUA.rp.tab_taxes') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-risks" type="button"><%= i18n.__('modules.accountingUA.rp.tab_risks') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-rec" type="button"><%= i18n.__('modules.accountingUA.rp.tab_reconcile') %></button></li>
+					<li class="nav-item"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#t-letters" type="button"><%= i18n.__('modules.accountingUA.lt.tab') %></button></li>
+				</ul>
+				<div class="tab-content bg-white border border-top-0 p-3">
+					<div class="tab-pane fade show active" id="t-list">
+						<% if (perm.edit) { %>
+						<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+							<div>
+								<label class="form-label small mb-1" for="b-code"><%= i18n.__('modules.accountingUA.rp.report') %></label>
+								<select class="form-select form-select-sm rounded-0" id="b-code"><% defs.forEach((d) => { %><option value="<%= d.code %>" data-period="<%= d.period %>"><%= i18n.__('modules.accountingUA.rp.c_' + d.code) %></option><% }) %></select>
+							</div>
+							<div id="b-n-wrap">
+								<label class="form-label small mb-1" for="b-n"><%= i18n.__('modules.accountingUA.rp.period') %></label>
+								<select class="form-select form-select-sm rounded-0" id="b-n"></select>
+							</div>
+							<button type="button" class="btn btn-sm btn-primary rounded-0" id="b-build"><%= i18n.__('modules.accountingUA.rp.build') %></button>
+							<div class="ms-auto d-flex gap-2 align-items-end">
+								<div>
+									<label class="form-label small mb-1" for="sti"><%= i18n.__('modules.accountingUA.tx.sti') %></label>
+									<input class="form-control form-control-sm rounded-0" id="sti" maxlength="4" style="width: 90px" />
+								</div>
+								<label class="btn btn-sm btn-secondary rounded-0 mb-0"><i class="fas fa-file-import"></i> <%= i18n.__('modules.accountingUA.rp.receipts') %><input type="file" id="rcpt" multiple hidden /></label>
+							</div>
+						</div>
+						<% } %>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.rp.help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.rp.tab_list') %></span></div>
+							<div id="list"></div>
+						</div>
+					</div>
+					<!-- ═══ Податкові різниці ═══ -->
+					<div class="tab-pane fade" id="t-diffs">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.df.help') %></div>
+						<div class="d-flex flex-wrap gap-3 align-items-end mb-2">
+							<div>
+								<label class="form-label small mb-1" for="df-n"><%= i18n.__('modules.accountingUA.df.period') %></label>
+								<select class="form-select form-select-sm rounded-0" id="df-n"><option value="1"><%= i18n.__('modules.accountingUA.df.p1') %></option><option value="2"><%= i18n.__('modules.accountingUA.df.p2') %></option><option value="3"><%= i18n.__('modules.accountingUA.df.p3') %></option><option value="0" selected><%= i18n.__('modules.accountingUA.df.p0') %></option></select>
+							</div>
+							<div>
+								<label class="form-label small mb-1" for="df-mode"><%= i18n.__('modules.accountingUA.df.mode') %></label>
+								<select class="form-select form-select-sm rounded-0" id="df-mode"<% if (!perm.edit) { %> disabled<% } %>><option value="with"><%= i18n.__('modules.accountingUA.df.mode_with') %></option><option value="without"><%= i18n.__('modules.accountingUA.df.mode_without') %></option></select>
+							</div>
+							<div>
+								<label class="form-label small mb-1" for="df-base"><%= i18n.__('modules.accountingUA.df.base') %></label>
+								<select class="form-select form-select-sm rounded-0" id="df-base"<% if (!perm.edit) { %> disabled<% } %>><option value="auto"><%= i18n.__('modules.accountingUA.df.base_auto') %></option><option value="quarter"><%= i18n.__('modules.accountingUA.df.base_quarter') %></option><option value="year"><%= i18n.__('modules.accountingUA.df.base_year') %></option></select>
+							</div>
+							<div class="form-check mb-1">
+								<input class="form-check-input rounded-0" type="checkbox" id="df-large"<% if (!perm.edit) { %> disabled<% } %> />
+								<label class="form-check-label small" for="df-large"><%= i18n.__('modules.accountingUA.df.large') %></label>
+							</div>
+							<div class="d-none" id="df-loss-box">
+								<label class="form-label small mb-1" for="df-loss"><%= i18n.__('modules.accountingUA.df.loss_open') %></label>
+								<input class="form-control form-control-sm rounded-0" id="df-loss" inputmode="decimal" title="<%= i18n.__('modules.accountingUA.df.loss_help') %>"<% if (!perm.edit) { %> disabled<% } %> />
+							</div>
+							<div class="small text-muted" id="df-income"></div>
+						</div>
+						<div id="df-notes"></div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.rp.tab_diffs') %></span></div>
+							<div class="table-responsive">
+								<table class="table table-sm align-middle"><thead><tr><th><%= i18n.__('modules.accountingUA.df.row') %></th><th><%= i18n.__('modules.accountingUA.df.kind') %></th><th><%= i18n.__('modules.accountingUA.df.date') %></th><th class="text-end"><%= i18n.__('modules.accountingUA.df.increase') %></th><th class="text-end"><%= i18n.__('modules.accountingUA.df.decrease') %></th><th></th></tr></thead><tbody id="df-rows"></tbody></table>
+							</div>
+						</div>
+						<% if (perm.edit) { %>
+						<form class="border p-2 mb-4" id="df-form">
+							<div class="row g-2 align-items-end">
+								<div class="col-12 col-lg-6"><label class="form-label small mb-1" for="df-row"><%= i18n.__('modules.accountingUA.df.row') %></label><select class="form-select form-select-sm rounded-0" id="df-row"><% diff_rows.forEach((r) => { %><option value="<%= r.code %>"><%= r.code %> (<%= r.dir === "increase" ? "+" : "−" %>) <%= r.name %> — <%= r.article %></option><% }) %></select></div>
+								<div class="col-auto"><label class="form-label small mb-1" for="df-date"><%= i18n.__('modules.accountingUA.df.date') %></label><input type="date" class="form-control form-control-sm rounded-0" id="df-date" required /></div>
+								<div class="col-auto"><label class="form-label small mb-1" for="df-amount"><%= i18n.__('modules.accountingUA.fm.amount') %></label><input class="form-control form-control-sm rounded-0" id="df-amount" inputmode="decimal" required style="width: 140px" /></div>
+								<div class="col"><label class="form-label small mb-1" for="df-desc"><%= i18n.__('modules.accountingUA.df.description') %></label><input class="form-control form-control-sm rounded-0" id="df-desc" maxlength="500" /></div>
+								<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('modules.accountingUA.df.add') %></button></div>
+							</div>
+							<div class="d-none mt-2" id="df-calc">
+								<div class="small fw-semibold"><%= i18n.__('modules.accountingUA.df.calc') %></div>
+								<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.df.calc_help') %></div>
+								<div class="row g-2 align-items-end" id="df-calc-fields"></div>
+								<button type="button" class="btn btn-sm btn-secondary rounded-0 mt-2" id="df-calc-run"><i class="fas fa-calculator"></i> <%= i18n.__('modules.accountingUA.df.calc_run') %></button>
+							</div>
+						</form>
+						<% } %>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.df.pt_help') %></div>
+						<div class="card border-primary rounded-0 mb-3">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.df.pt_title') %></span></div>
+							<div id="pt-rows"></div>
+						</div>
+						<% if (perm.edit) { %>
+						<form class="row g-2 align-items-end mb-4" id="pt-form">
+							<div class="col-12 col-md-3"><label class="form-label small mb-1" for="pt-q"><%= i18n.__('modules.accountingUA.df.pt_search') %></label><input class="form-control form-control-sm rounded-0" id="pt-q" autocomplete="off" /></div>
+							<div class="col-12 col-md-3"><label class="form-label small mb-1" for="pt-party"><%= i18n.__('modules.accountingUA.df.pt_name') %></label><select class="form-select form-select-sm rounded-0" id="pt-party" required></select></div>
+							<div class="col-12 col-md-3"><label class="form-label small mb-1" for="pt-status"><%= i18n.__('modules.accountingUA.df.pt_status') %></label><select class="form-select form-select-sm rounded-0" id="pt-status"><option value="offshore"><%= i18n.__('modules.accountingUA.df.s.offshore') %></option><option value="legal_form"><%= i18n.__('modules.accountingUA.df.s.legal_form') %></option><option value="nonprofit"><%= i18n.__('modules.accountingUA.df.s.nonprofit') %></option></select></div>
+							<div class="col-auto"><label class="form-label small mb-1" for="pt-from"><%= i18n.__('modules.accountingUA.df.pt_from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="pt-from" /></div>
+							<div class="col-auto"><label class="form-label small mb-1" for="pt-to"><%= i18n.__('modules.accountingUA.df.pt_to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="pt-to" /></div>
+							<div class="col-auto"><div class="form-check mb-1"><input class="form-check-input rounded-0" type="checkbox" id="pt-arm" /><label class="form-check-label small" for="pt-arm"><%= i18n.__('modules.accountingUA.df.pt_arm') %></label></div></div>
+							<div class="col-auto"><button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('modules.accountingUA.df.add') %></button></div>
+						</form>
+						<% } %>
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.df.fa_help') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.df.fa_title') %></span></div>
+							<div id="fa-rows"></div>
+						</div>
+					</div>
+					<!-- ═══ Податки в обліку ═══ -->
+					<div class="tab-pane fade" id="t-taxes">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.tl.help') %></div>
+						<div class="alert alert-warning rounded-0 d-none" id="tl-note"><%= i18n.__('modules.accountingUA.tl.no_ledger') %></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.rp.tab_taxes') %></span></div>
+							<div id="tl-rows"></div>
+						</div>
+					</div>
+					<!-- ═══ Ризики ═══ -->
+					<div class="tab-pane fade" id="t-risks">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.rk.help') %></div>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0 mb-2" id="rk-run"><i class="fas fa-rotate"></i> <%= i18n.__('modules.accountingUA.rk.run') %></button>
+						<div id="rk-rows"></div>
+					</div>
+					<!-- ═══ Звірка з Кабінетом ═══ -->
+					<div class="tab-pane fade" id="t-rec">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.rp.reconcile_help') %></div>
+						<% if (perm.edit) { %>
+						<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+							<div><label class="form-label small mb-1" for="cb-kind"><%= i18n.__('modules.accountingUA.cb.kind') %></label><select class="form-select form-select-sm rounded-0" id="cb-kind"><option value="balance"><%= i18n.__('modules.accountingUA.cb.k_balance') %></option><option value="reports"><%= i18n.__('modules.accountingUA.cb.k_reports') %></option><option value="invoices"><%= i18n.__('modules.accountingUA.cb.k_invoices') %></option></select></div>
+							<div class="d-none" id="cb-dir-wrap"><label class="form-label small mb-1" for="cb-dir"><%= i18n.__('modules.accountingUA.cb.direction') %></label><select class="form-select form-select-sm rounded-0" id="cb-dir"><option value="out"><%= i18n.__('modules.accountingUA.cb.d_out') %></option><option value="in"><%= i18n.__('modules.accountingUA.cb.d_in') %></option></select></div>
+							<label class="btn btn-sm btn-primary rounded-0 mb-0"><i class="fas fa-file-import"></i> <%= i18n.__('modules.accountingUA.rp.reconcile_file') %><input type="file" id="cab" accept=".csv,.txt,.xlsx" hidden /></label>
+						</div>
+						<% } %>
+						<div id="cb-result"></div>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.cb.log') %></span></div>
+							<div id="cb-rows"></div>
+						</div>
+					</div>
+					<!-- ═══ Листи ДПС ═══ -->
+					<div class="tab-pane fade" id="t-letters">
+						<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.lt.help') %></div>
+						<% if (perm.edit) { %><button type="button" class="btn btn-sm btn-primary rounded-0 mb-2" id="lt-add"><i class="fas fa-plus"></i> <%= i18n.__('modules.accountingUA.lt.add') %></button><% } %>
+						<div class="card border-primary rounded-0">
+							<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('modules.accountingUA.lt.tab') %></span></div>
+							<div id="lt-rows"></div>
+						</div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<!-- Звіт -->
+		<div class="modal fade" id="m-rep" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title" id="r-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div id="r-checks"></div>
+						<div class="d-flex flex-wrap gap-2 align-items-center mb-2 small text-muted" id="r-meta"></div>
+						<table class="table table-sm align-middle">
+							<thead id="r-headrow"></thead>
+							<tbody id="rp-rows"></tbody>
+						</table>
+						<div id="r-texts"></div>
+						<div class="alert alert-info rounded-0 py-2 small d-none" id="r-hidden"><%= i18n.__('modules.accountingUA.rp.hidden') %></div>
+						<div id="r-annexes"></div>
+						<div id="r-subs"></div>
+						<div id="r-log"></div>
+					</div>
+					<div class="modal-footer justify-content-between">
+						<div class="d-flex gap-2 flex-wrap" id="r-actions"></div>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('modules.accountingUA.fm.cancel') %></button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Лист ДПС -->
+		<div class="modal fade" id="m-lt" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg">
+				<form class="modal-content rounded-0" id="lt-form">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('modules.accountingUA.lt.title') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body">
+						<div class="row g-2">
+							<div class="col-12 col-md-6"><label class="form-label small mb-1" for="lt-kind"><%= i18n.__('modules.accountingUA.lt.kind') %></label><select class="form-select form-select-sm rounded-0" id="lt-kind"><option value="ppr"><%= i18n.__('modules.accountingUA.lt.k.ppr') %></option><option value="demand"><%= i18n.__('modules.accountingUA.lt.k.demand') %></option><option value="request"><%= i18n.__('modules.accountingUA.lt.k.request') %></option><option value="audit"><%= i18n.__('modules.accountingUA.lt.k.audit') %></option><option value="decision"><%= i18n.__('modules.accountingUA.lt.k.decision') %></option><option value="other"><%= i18n.__('modules.accountingUA.lt.k.other') %></option></select></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-number"><%= i18n.__('modules.accountingUA.lt.number') %></label><input class="form-control form-control-sm rounded-0" id="lt-number" maxlength="64" /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-tax"><%= i18n.__('modules.accountingUA.lt.tax') %></label><select class="form-select form-select-sm rounded-0" id="lt-tax"><option value="">—</option><option value="vat"><%= i18n.__('modules.accountingUA.cal_tax.vat') %></option><option value="profit"><%= i18n.__('modules.accountingUA.cal_tax.profit') %></option><option value="pit"><%= i18n.__('modules.accountingUA.cal_tax.pit') %></option><option value="single"><%= i18n.__('modules.accountingUA.cal_tax.single') %></option><option value="levy"><%= i18n.__('modules.accountingUA.cal_tax.levy') %></option><option value="esv"><%= i18n.__('modules.accountingUA.cal_tax.esv') %></option></select></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-date-doc"><%= i18n.__('modules.accountingUA.lt.date_doc') %></label><input class="form-control form-control-sm rounded-0" id="lt-date-doc" type="date" required /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-date-received"><%= i18n.__('modules.accountingUA.lt.received') %></label><input class="form-control form-control-sm rounded-0" id="lt-date-received" type="date" required /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-amount-tax"><%= i18n.__('modules.accountingUA.lt.amount_tax') %></label><input class="form-control form-control-sm rounded-0" id="lt-amount-tax" inputmode="decimal" /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-amount-fine"><%= i18n.__('modules.accountingUA.lt.amount_fine') %></label><input class="form-control form-control-sm rounded-0" id="lt-amount-fine" inputmode="decimal" /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-deadline"><%= i18n.__('modules.accountingUA.lt.deadline') %></label><input class="form-control form-control-sm rounded-0" id="lt-deadline" type="date" /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-status"><%= i18n.__('modules.accountingUA.lt.status') %></label><select class="form-select form-select-sm rounded-0" id="lt-status"><option value="new"><%= i18n.__('modules.accountingUA.lt.s.new') %></option><option value="work"><%= i18n.__('modules.accountingUA.lt.s.work') %></option><option value="appealed"><%= i18n.__('modules.accountingUA.lt.s.appealed') %></option><option value="done"><%= i18n.__('modules.accountingUA.lt.s.done') %></option><option value="cancelled"><%= i18n.__('modules.accountingUA.lt.s.cancelled') %></option></select></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-date-appeal"><%= i18n.__('modules.accountingUA.lt.date_appeal') %></label><input class="form-control form-control-sm rounded-0" id="lt-date-appeal" type="date" /></div>
+							<div class="col-6 col-md-3"><label class="form-label small mb-1" for="lt-file"><%= i18n.__('modules.accountingUA.lt.file') %></label><input class="form-control form-control-sm rounded-0" id="lt-file" type="file" /></div>
+							<div class="col-12"><label class="form-label small mb-1" for="lt-note"><%= i18n.__('modules.accountingUA.lt.note') %></label><textarea class="form-control form-control-sm rounded-0" id="lt-note" rows="2" maxlength="1000"></textarea></div>
+						</div>
+						<div class="form-text"><%= i18n.__('modules.accountingUA.lt.terms_help') %></div>
+					</div>
+					<div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary rounded-0" data-bs-dismiss="modal"><%= i18n.__('modules.accountingUA.fm.cancel') %></button> <button type="submit" class="btn btn-sm btn-primary rounded-0"><%= i18n.__('modules.accountingUA.fm.save') %></button></div>
+				</form>
+			</div>
+		</div>
+		<!-- Квитанція -->
+		<div class="modal fade" id="m-rcpt" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header"><h5 class="modal-title"><%= i18n.__('modules.accountingUA.sb.receipt') %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+					<div class="modal-body"><pre class="small mb-0" id="rcpt-text" style="white-space: pre-wrap"></pre></div>
+				</div>
+			</div>
+		</div>
+
+		<%- include('../../../views/partials/footer'); %>
+		<%- include('../../../views/partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const ORGS = <%- JSON.stringify(orgs).replace(/</g, '\\u003c') %>;
+				const PDF = <%- JSON.stringify(!!pdf) %>;
+				const DEFS = <%- JSON.stringify(defs).replace(/</g, '\\u003c') %>;
+				const EDIT = <%- JSON.stringify(!!perm.edit) %>;
+				if (!ORGS.length) return;
+				const API = "/api/module/accountingUA/";
+				const LANG = document.documentElement.lang || undefined;
+				const $ = (id) => document.getElementById(id);
+				const dfRowsGrid = gcGrid("df-rows");
+				const rpRowsGrid = gcGrid("rp-rows");
+				const listTable = new Tabulator("#list", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.rp.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.rp.report') %>", field: "report", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.rp.period') %>", field: "period", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.rp.doc_stan') %>", field: "doc_stan", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.rp.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.rp.due') %>", field: "due", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.rp.pay') %>", field: "pay", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.rp.reg_number') %>", field: "reg_number", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const ptRowsTable = new Tabulator("#pt-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.df.pt_empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.df.pt_name') %>", field: "pt_name", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.pt_status') %>", field: "pt_status", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.pt_dates') %>", field: "pt_dates", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.pt_purchases') %>", field: "pt_purchases", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.pt_sales') %>", field: "pt_sales", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const faRowsTable = new Tabulator("#fa-rows", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('modules.accountingUA.df.fa_empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.df.fa_asset') %>", field: "fa_asset", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.fa_cost') %>", field: "fa_cost", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.fa_months') %>", field: "fa_months", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.fa_group') %>", field: "fa_group", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.fa_tax_months') %>", field: "fa_tax_months", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.df.fa_tax_year') %>", field: "fa_tax_year", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const tlRowsTable = new Tabulator("#tl-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.rp.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.tl.account') %>", field: "account", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.tl.opening') %>", field: "opening", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.tl.accrued') %>", field: "accrued", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.tl.paid') %>", field: "paid", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.tl.closing') %>", field: "closing", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.tl.declared') %>", field: "declared", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+					],
+				});
+				const cbRowsTable = new Tabulator("#cb-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.cb.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.cb.date') %>", field: "date", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.cb.kind') %>", field: "kind", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('modules.accountingUA.cb.file') %>", field: "file", formatter: "html", headerSort: false, cssClass: "small text-break", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.cb.total') %>", field: "total", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.cb.diffs') %>", field: "diffs", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.cb.user') %>", field: "user", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const ltRowsTable = new Tabulator("#lt-rows", {
+					layout: "fitColumns",
+					pagination: true,
+					paginationSize: 20,
+					paginationSizeSelector: [10, 20, 50, 100],
+					placeholder: "<%= i18n.__('modules.accountingUA.lt.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('modules.accountingUA.lt.doc') %>", field: "doc", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.lt.received') %>", field: "received", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.lt.tax') %>", field: "tax", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.lt.total') %>", field: "total", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('modules.accountingUA.lt.deadline') %>", field: "deadline", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.lt.appeal_by') %>", field: "appeal_by", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('modules.accountingUA.lt.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "", field: "actions", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", minWidth: 140, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const nf = new Intl.NumberFormat(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+				const num = (v) => nf.format(Number(v) || 0);
+				const dt = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const fill = (text, vars) => String(text).replace(/\{\{(\w+)\}\}/g, (_, n) => (vars && vars[n] !== undefined ? vars[n] : ""));
+				const org = () => Number($("org").value);
+				const year = () => Number($("year").value);
+				async function post(url, body) {
+					const r = await fetch(API + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(Object.assign({ id_organization: org() }, body || {})) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.error || "<%= i18n.__('modules.accountingUA.e.server') %>");
+					return d;
+				}
+				const fail = (err) => gcDialog.alert(err.message);
+				$("year").value = new Date().getFullYear();
+				try {
+					const saved = JSON.parse(localStorage.getItem("ua_tax_ctx") || "{}");
+					if (saved.org && ORGS.some((o) => o.id === saved.org)) $("org").value = saved.org;
+					if ($("sti") && saved.sti) $("sti").value = saved.sti;
+				} catch (e) {}
+				function remember() {
+					try {
+						const saved = JSON.parse(localStorage.getItem("ua_tax_ctx") || "{}");
+						localStorage.setItem("ua_tax_ctx", JSON.stringify(Object.assign(saved, { org: org(), sti: $("sti") ? $("sti").value : saved.sti || "" })));
+					} catch (e) {}
+				}
+				const defOf = (code) => DEFS.find((d) => d.code === code) || {};
+				function periodLabel(code, n, y) {
+					const d = defOf(code);
+					if (d.period === "month") return new Date(y, n - 1, 1).toLocaleDateString(LANG, { month: "long", year: "numeric" });
+					if (d.period === "quarter") return fill(d.cumulative ? "<%= i18n.__('modules.accountingUA.rp.q_cum') %>" : "<%= i18n.__('modules.accountingUA.rp.q') %>", { n, y });
+					return String(y);
+				}
+
+				/* ═══ Формування ═══ */
+				function fillPeriods() {
+					if (!$("b-code")) return;
+					const d = defOf($("b-code").value);
+					const now = new Date();
+					let opts = [];
+					if (d.period === "month") opts = Array.from({ length: 12 }, (_, i) => [i + 1, new Date(2000, i, 1).toLocaleDateString(LANG, { month: "long" })]);
+					else if (d.period === "quarter") opts = [1, 2, 3, 4].slice(0, d.quarters).map((q) => [q, fill(d.cumulative ? "<%= i18n.__('modules.accountingUA.rp.q_cum') %>" : "<%= i18n.__('modules.accountingUA.rp.q') %>", { n: q, y: "" }).trim()]);
+					$("b-n-wrap").classList.toggle("d-none", d.period === "year");
+					$("b-n").innerHTML = opts.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+					const prevMonth = now.getMonth() === 0 ? 12 : now.getMonth();
+					if (d.period === "month") $("b-n").value = prevMonth;
+					if (d.period === "quarter") $("b-n").value = Math.min(d.quarters, Math.max(1, Math.ceil(prevMonth / 3)));
+				}
+				if ($("b-code")) {
+					$("b-code").addEventListener("change", fillPeriods);
+					fillPeriods();
+					$("b-build").addEventListener("click", async () => {
+						const d = defOf($("b-code").value);
+						try {
+							const r = await post("reports/build/", { code: d.code, year: year(), n: d.period === "year" ? 0 : Number($("b-n").value) });
+							await loadList();
+							show(r.item);
+						} catch (e) {
+							fail(e);
+						}
+					});
+				}
+
+				/* ═══ Список ═══ */
+				const ST_BADGE = { draft: "bg-secondary", ready: "bg-info text-dark", sent: "bg-primary", accepted: "bg-success", rejected: "bg-danger" };
+				async function loadList() {
+					const rows = (await post("reports/list/", { year: year() })).rows;
+					const today = new Date().toISOString().slice(0, 10);
+					listTable.setData(
+						rows.map((r) => {
+							const late = r.due && r.due < today && !["sent", "accepted"].includes(r.status);
+							return {
+								report: esc({ vat: "<%= i18n.__('modules.accountingUA.rp.c_vat') %>", single3: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_single3')) %>, profit: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_profit')) %>, fin_small: "<%= i18n.__('modules.accountingUA.rp.c_fin_small') %>", fin_micro: "<%= i18n.__('modules.accountingUA.rp.c_fin_micro') %>", fin_full: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_fin_full')) %>, fin_interim: "<%= i18n.__('modules.accountingUA.rp.c_fin_interim') %>", fin_small_q: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_fin_small_q')) %>, fop_general: "<%= i18n.__('modules.accountingUA.rp.c_fop_general') %>", single12: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_single12')) %>, profit_q: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_profit_q')) %>, pit_m: "<%= i18n.__('modules.accountingUA.rp.c_pit_m') %>", pit_q: "<%= i18n.__('modules.accountingUA.rp.c_pit_q') %>" }[r.code]),
+								period: esc(periodLabel(r.code, r.n, r.year)),
+								doc_stan: esc({ "1": "<%= i18n.__('modules.accountingUA.rp.stan_1') %>", "2": "<%= i18n.__('modules.accountingUA.rp.stan_2') %>", "3": "<%= i18n.__('modules.accountingUA.rp.stan_3') %>" }[r.doc_stan]),
+								status: `<span class="badge rounded-0 ${ST_BADGE[r.status] || "bg-secondary"}">${esc({ draft: "<%= i18n.__('modules.accountingUA.rp.st_draft') %>", ready: "<%= i18n.__('modules.accountingUA.rp.st_ready') %>", sent: "<%= i18n.__('modules.accountingUA.rp.st_sent') %>", accepted: "<%= i18n.__('modules.accountingUA.rp.st_accepted') %>", rejected: "<%= i18n.__('modules.accountingUA.rp.st_rejected') %>" }[r.status])}</span>`,
+								due: `<div class="${late ? "text-danger fw-semibold" : ""}">${dt(r.due)}</div>`,
+								pay: num(r.pay),
+								reg_number: esc(r.reg_number),
+								actions: `<button class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-open="${r.id}"><%= i18n.__('modules.accountingUA.rp.open') %></button>`,
+							};
+						})
+					);
+				}
+				$("list").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-open]");
+					if (!b) return;
+					try {
+						show((await post("reports/get/", { id: b.dataset.open })).item);
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Картка звіту ═══ */
+				let CUR = null;
+				const modal = () => bootstrap.Modal.getOrCreateInstance($("m-rep"));
+				const logVal = (v) => (v === "" || v === null || v === undefined ? "—" : /^-?\d+([.,]\d+)?$/.test(String(v).replace(/\s/g, "")) ? num(String(v).replace(/\s/g, "").replace(",", ".")) : String(v));
+				const cellVal = (v, f) => (v === "" || v === null || v === undefined ? "" : f === "m2" ? num(v) : f === "date" ? dt(v) : f === "chk" ? "✓" : esc(v));
+				/** Додаток до декларації: таблиці з підсумками */
+				function annexHtml(a, i) {
+					const tables = a.tables
+						.map(
+							(tb) =>
+								`<div class="small fw-semibold mt-2">${esc(tb.title)}</div>` +
+								(tb.cols.length
+									? `<div class="table-responsive"><table class="table table-sm align-middle small mb-1"><thead><tr>${tb.cols.map((c) => `<th${c.f === "m2" ? ' class="text-end"' : ""}>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>${tb.rows.map((r) => `<tr>${r.map((v, n) => `<td${tb.cols[n].f === "m2" ? ' class="rp-num"' : ""}>${cellVal(v, tb.cols[n].f)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+									: "") +
+								`<div class="small text-muted">${tb.totals.filter((x) => x.value !== null && x.value !== "").map((x) => `${esc(x.label)}: <span class="fw-semibold">${esc(x.value)}</span>`).join(" · ")}</div>`
+						)
+						.join("");
+					return `<details class="border p-2 mb-2"${i === 0 ? " open" : ""}><summary>${esc(a.title)}</summary>${tables}</details>`;
+				}
+				function show(x) {
+					CUR = x;
+					const locked = ["sent", "accepted"].includes(x.status);
+					const fin = x.rows.some((r) => (r.cols || []).length > 1);
+					const sheets = x.rows.some((r) => r.heads);
+					const wide = x.rows.some((r) => (r.cols || []).some((c) => c.input));
+					$("r-title").closest(".modal-dialog").classList.toggle("modal-fullscreen", wide);
+					const span = Math.max(2, ...x.rows.map((r) => (r.cols || []).length)) + 1;
+					$("r-title").textContent = `${({ vat: "<%= i18n.__('modules.accountingUA.rp.c_vat') %>", single3: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_single3')) %>, profit: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_profit')) %>, fin_small: "<%= i18n.__('modules.accountingUA.rp.c_fin_small') %>", fin_micro: "<%= i18n.__('modules.accountingUA.rp.c_fin_micro') %>", fin_full: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_fin_full')) %>, fin_interim: "<%= i18n.__('modules.accountingUA.rp.c_fin_interim') %>", fin_small_q: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_fin_small_q')) %>, fop_general: "<%= i18n.__('modules.accountingUA.rp.c_fop_general') %>", single12: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_single12')) %>, profit_q: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_profit_q')) %>, pit_m: "<%= i18n.__('modules.accountingUA.rp.c_pit_m') %>", pit_q: "<%= i18n.__('modules.accountingUA.rp.c_pit_q') %>" })[x.code]} · ${periodLabel(x.code, x.n, x.year)}`;
+					$("r-meta").innerHTML = [
+						`<span class="badge rounded-0 ${ST_BADGE[x.status]}">${esc({ draft: "<%= i18n.__('modules.accountingUA.rp.st_draft') %>", ready: "<%= i18n.__('modules.accountingUA.rp.st_ready') %>", sent: "<%= i18n.__('modules.accountingUA.rp.st_sent') %>", accepted: "<%= i18n.__('modules.accountingUA.rp.st_accepted') %>", rejected: "<%= i18n.__('modules.accountingUA.rp.st_rejected') %>" }[x.status])}</span>`,
+						esc({ "1": "<%= i18n.__('modules.accountingUA.rp.stan_1') %>", "2": "<%= i18n.__('modules.accountingUA.rp.stan_2') %>", "3": "<%= i18n.__('modules.accountingUA.rp.stan_3') %>" }[x.doc_stan]),
+						x.due ? "<%= i18n.__('modules.accountingUA.rp.due') %>" + ": " + dt(x.due) : "",
+						x.file_name ? `<code>${esc(x.file_name)}</code>` : "",
+						x.reg_number ? "<%= i18n.__('modules.accountingUA.rp.reg_number') %>" + ": " + esc(x.reg_number) : "",
+						x.computed_at ? "<%= i18n.__('modules.accountingUA.rp.computed') %>" + ": " + new Date(x.computed_at).toLocaleString(LANG) : "",
+						x.form ? `<%= i18n.__('modules.accountingUA.rp.form') %>: <code>${esc(x.form)}</code>` : "",
+					]
+						.filter(Boolean)
+						.join(" · ");
+					$("r-log").innerHTML = (x.log || []).length
+						? `<details class="small mt-2"><summary><%= i18n.__('modules.accountingUA.rp.log') %> (${x.log.length})</summary><ul class="mb-0">${x.log.slice().reverse().map((g) => `<li>${new Date(g.at).toLocaleString(LANG)} · ${esc(g.row)}: ${esc(logVal(g.from))} → ${esc(logVal(g.to))}</li>`).join("")}</ul></details>`
+						: "";
+					const bad = (x.checks || []).filter((c) => !c.ok && c.level !== "warning");
+					const warn = (x.checks || []).filter((c) => !c.ok && c.level === "warning");
+					$("r-checks").innerHTML = bad.length ? `<div class="alert alert-danger rounded-0 py-2 small"><%= i18n.__('modules.accountingUA.rp.checks_failed') %>: ${bad.map((c) => esc(c.code === "chart" ? "<%= i18n.__('modules.accountingUA.rp.chart_mismatch') %>" : c.name)).join("; ")}</div>` : "";
+					if (warn.length) $("r-checks").innerHTML += `<div class="alert alert-warning rounded-0 py-2 small"><%= i18n.__('modules.accountingUA.rp.checks_warn') %><ul class="mb-0 ps-3">${warn.map((c) => `<li>${esc(c.name)}</li>`).join("")}</ul></div>`;
+					const isFin = x.code.startsWith("fin");
+					if (wide && isFin && EDIT && !locked) $("r-checks").innerHTML += `<div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.rp.n5_help') %></div>`;
+					const PV = x.prev ? x.prev.values : null;
+					rpRowsGrid.head(sheets ? "" : fin
+						? `<tr><th></th><th class="text-end"><%= i18n.__('modules.accountingUA.rp.col_g3') %></th><th class="text-end"><%= i18n.__('modules.accountingUA.rp.col_g4') %></th></tr>`
+						: `<tr><th></th><th class="text-end"><%= i18n.__('modules.accountingUA.rp.value') %></th>${PV ? `<th class="text-end">${esc(fill("<%= i18n.__('modules.accountingUA.rp.prev') %>", { period: periodLabel(x.code, x.prev.n, x.prev.year) }))}</th><th class="text-end"><%= i18n.__('modules.accountingUA.rp.delta') %></th>` : ""}</tr>`);
+					rpRowsGrid.set(x.rows
+						.map((r) => {
+							if (r.header) return `<tr class="rp-head"><td${r.heads ? "" : ` colspan="${span}"`}>${esc(r.label)}</td>${(r.heads || []).map((h) => `<td class="small text-end">${esc(h)}</td>`).join("")}</tr>`;
+							const cells = (r.cols || []).map((c) => (c.input && EDIT && !locked ? `<td><input class="form-control form-control-sm rounded-0 rp-input rp-cell" data-input="${esc(c.input)}" data-auto="${esc(c.auto)}" value="${esc(c.value)}" title="${esc(c.field)}" inputmode="decimal" /></td>` : r.input && EDIT && !locked ? `<td><input class="form-control form-control-sm rounded-0 rp-input" data-input="${esc(r.code)}"${r.auto === undefined ? "" : ` data-auto="${esc(r.auto)}"`} value="${esc(c.value)}" inputmode="decimal" /></td>` : `<td class="rp-num">${c.value === null || c.value === undefined ? "" : num(c.value)}</td>`)).join("");
+							let cmp = "";
+							if (PV && !fin) {
+								const pv = PV[r.code] ? PV[r.code][0] : null;
+								const d = pv === null || pv === undefined ? null : Number(r.cols[0].value) - Number(pv);
+								cmp = `<td class="rp-num text-muted">${pv === null || pv === undefined ? "" : num(pv)}</td><td class="rp-num ${d ? (d > 0 ? "text-success" : "text-danger") : "text-muted"}">${d === null ? "" : (d > 0 ? "+" : "") + num(d)}</td>`;
+							}
+							return `<tr class="${r.pay ? "table-warning" : ""}"><td class="${r.bold ? "fw-semibold" : ""}">${esc(r.label)}${r.input ? ` <span class="badge text-bg-light border rounded-0"><%= i18n.__('modules.accountingUA.rp.input') %></span>` : ""}</td>${cells}${cmp}</tr>`;
+						})
+						.join(""));
+					$("r-texts").innerHTML = (x.texts || []).length
+						? (sheets && isFin ? `<h6 class="mt-3"><%= i18n.__('modules.accountingUA.rp.fin_inputs') %></h6><div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.rp.fin_inputs_help') %></div>` : !x.texts.some((f) => f.rows) ? `<div class="mt-3"></div>` : `<h6 class="mt-3"><%= i18n.__('modules.accountingUA.rp.annex_inputs') %></h6><div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.rp.annex_inputs_help') %></div>`) +
+							x.texts
+								.map((f) => {
+									const dis = EDIT && !locked ? "" : " disabled";
+									const id = "rt-" + f.code;
+									return `<div class="mb-2"><label class="form-label small mb-1" for="${id}">${esc(f.label)}</label>${f.options ? `<select class="form-select form-select-sm rounded-0" id="${id}" data-text="${esc(f.code)}"${dis}>${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === f.value ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>` : f.rows ? `<textarea class="form-control form-control-sm rounded-0" id="${id}" data-text="${esc(f.code)}" rows="${f.rows}"${dis}>${esc(f.value)}</textarea>` : `<input class="form-control form-control-sm rounded-0" id="${id}" data-text="${esc(f.code)}" value="${esc(f.value)}"${dis} />`}</div>`;
+								})
+								.join("")
+						: "";
+					$("r-hidden").classList.toggle("d-none", !x.hidden);
+					$("r-annexes").innerHTML = (x.annexes || []).length ? `<h6 class="mt-3"><%= i18n.__('modules.accountingUA.rp.annexes') %></h6>` + x.annexes.map(annexHtml).join("") : "";
+					gcGrid.all("r-annexes");
+					const acts = [];
+					if (EDIT && !locked) acts.push(`<button class="btn btn-sm btn-primary rounded-0" data-act="rebuild"><%= i18n.__('modules.accountingUA.rp.rebuild') %></button>`);
+					if (EDIT && x.status === "draft") acts.push(`<button class="btn btn-sm btn-success rounded-0" data-act="st" data-st="ready"><%= i18n.__('modules.accountingUA.rp.to_ready') %></button>`);
+					if (EDIT && x.status === "ready") acts.push(`<button class="btn btn-sm btn-secondary rounded-0" data-act="st" data-st="draft"><%= i18n.__('modules.accountingUA.rp.to_draft') %></button>`);
+					acts.push(`<button class="btn btn-sm btn-secondary rounded-0" data-act="xml"><i class="fas fa-file-code"></i> XML</button>`);
+					if (EDIT && x.status === "ready") UPLOADS.filter((c) => c.id_organization === Number(org())).forEach((c) => acts.push(`<button class="btn btn-sm btn-primary rounded-0" data-act="upload" data-conn="${c.id}"><i class="fas fa-cloud-arrow-up"></i> ${esc(fill(<%- JSON.stringify(i18n.__('modules.accountingUA.up.to')) %>, { service: c.name }))}</button>`));
+					acts.push(`<a class="btn btn-sm btn-secondary rounded-0" target="_blank" rel="noopener" href="/modules/accountingUA/reports/print/?org=${org()}&id=${x.id}"><i class="fas fa-print"></i> <%= i18n.__('modules.accountingUA.fm.print') %></a>`);
+					if (PDF) acts.push(`<a class="btn btn-sm btn-secondary rounded-0" href="/modules/accountingUA/reports/print/?org=${org()}&id=${x.id}&format=pdf"><i class="fas fa-file-pdf"></i> PDF</a>`);
+					if (EDIT && x.status === "ready") acts.push(`<button class="btn btn-sm btn-primary rounded-0" data-act="st" data-st="sent"><%= i18n.__('modules.accountingUA.rp.to_sent') %></button>`);
+					if (EDIT && x.status === "sent") acts.push(`<button class="btn btn-sm btn-success rounded-0" data-act="accept"><%= i18n.__('modules.accountingUA.rp.to_accepted') %></button> <button class="btn btn-sm btn-danger rounded-0" data-act="st" data-st="rejected"><%= i18n.__('modules.accountingUA.rp.to_rejected') %></button>`);
+					if (EDIT && x.status === "rejected") acts.push(`<button class="btn btn-sm btn-secondary rounded-0" data-act="st" data-st="draft"><%= i18n.__('modules.accountingUA.rp.to_draft') %></button>`);
+					if (EDIT && !locked) acts.push(`<select class="form-select form-select-sm rounded-0 w-auto" data-act="stan">${[1, 2, 3].map((s) => `<option value="${s}"${s === x.doc_stan ? " selected" : ""}>${esc({ "1": "<%= i18n.__('modules.accountingUA.rp.stan_1') %>", "2": "<%= i18n.__('modules.accountingUA.rp.stan_2') %>", "3": "<%= i18n.__('modules.accountingUA.rp.stan_3') %>" }[s])}</option>`).join("")}</select>`);
+					if (EDIT && !locked) acts.push(`<button class="btn btn-sm btn-danger rounded-0" data-act="remove"><%= i18n.__('modules.accountingUA.rp.remove') %></button>`);
+					$("r-actions").innerHTML = acts.join("");
+					$("r-subs").innerHTML = "";
+					post("reports/submissions/", { id_report: x.id }).then((d) => CUR && CUR.id === x.id && showSubs(d)).catch(fail);
+					modal().show();
+				}
+				/* ═══ Подання і квитанції ═══ */
+				const UPLOADS = <%- JSON.stringify(channels).replace(/</g, "\\u003c") %>;
+				const CHANNELS = ["cabinet", "bank", "medoc", "vchasno", "sota", "other"];
+				const SB = { formed: "bg-secondary", sent: "bg-primary", delivered: "bg-info text-dark", accepted: "bg-success", rejected: "bg-danger", blocked: "bg-danger" };
+				const dtm = (v) => (v ? new Date(v).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "—");
+				const badge = (st) => `<span class="badge rounded-0 ${SB[st] || "bg-secondary"}">${esc({ formed: "<%= i18n.__('modules.accountingUA.sb.st_formed') %>", sent: "<%= i18n.__('modules.accountingUA.sb.st_sent') %>", delivered: "<%= i18n.__('modules.accountingUA.sb.st_delivered') %>", accepted: "<%= i18n.__('modules.accountingUA.sb.st_accepted') %>", rejected: "<%= i18n.__('modules.accountingUA.sb.st_rejected') %>", blocked: "<%= i18n.__('modules.accountingUA.sb.st_blocked') %>" }[st])}</span>`;
+				const rcptRow = (r) => `<div class="small mt-1">${badge(r.result)} ${esc(r.num ? fill("<%= i18n.__('modules.accountingUA.sb.receipt_n') %>", { n: r.num }) : "<%= i18n.__('modules.accountingUA.sb.receipt') %>")}${r.date ? " · " + esc(dtm(r.date)) : ""}${r.reg_number ? " · № " + esc(r.reg_number) : ""} <button type="button" class="btn btn-sm btn-secondary rounded-0 py-0 px-1" data-rcpt="${r.id}"><%= i18n.__('modules.accountingUA.rp.open') %></button>${r.reason ? `<div class="text-danger" style="white-space: pre-wrap">${esc(r.reason)}</div>` : ""}</div>`;
+				function showSubs(d) {
+					const field = (label, html) => `<div class="col-6 col-md-3"><label class="form-label small mb-1">${esc(label)}${html}</label></div>`;
+					const inp = (k, v, dis) => `<input type="${k === "external_id" ? "text" : "datetime-local"}" class="form-control form-control-sm rounded-0" data-sb="${k}" value="${esc(v || "")}"${k === "external_id" ? ' maxlength="100"' : ""}${dis ? " disabled" : ""} />`;
+					$("r-subs").innerHTML =
+						d.rows.length || d.receipts.length
+							? `<h6 class="mt-3"><%= i18n.__('modules.accountingUA.sb.title') %></h6><div class="form-text mt-0 mb-2"><%= i18n.__('modules.accountingUA.sb.help') %></div>` +
+								d.rows
+									.map(
+										(s, i) => `<details class="border p-2 mb-2" data-sub="${s.id}"${i ? "" : " open"}><summary>${badge(s.status)} ${esc(fill("<%= i18n.__('modules.accountingUA.sb.formed') %>", { date: dtm(s.date_add) }))}${s.reg_number ? " · № " + esc(s.reg_number) : ""}</summary>
+											<div class="small text-muted mt-1">${[s.signer && "<%= i18n.__('modules.accountingUA.sb.signer') %>" + ": " + s.signer, s.date_sent && "<%= i18n.__('modules.accountingUA.sb.date_sent') %>" + ": " + dtm(s.date_sent), s.date_delivered && "<%= i18n.__('modules.accountingUA.sb.date_delivered') %>" + ": " + dtm(s.date_delivered), s.date_result && "<%= i18n.__('modules.accountingUA.sb.date_result') %>" + ": " + dtm(s.date_result)].filter(Boolean).map(esc).join(" · ")}</div>
+											${s.files.map((f) => `<div class="small mt-1 text-break"><button type="button" class="btn btn-sm btn-secondary rounded-0 py-0 px-1" data-sfile="${f.id}" title="SHA-256: ${esc(f.sha256)}"><i class="fas fa-download"></i> ${esc(f.form)}</button> ${esc(f.file_name)}</div>`).join("")}
+											${s.uploaded ? `<div class="small mt-1 ${s.status === "formed" ? "text-primary" : "text-muted"}">${esc(fill(<%- JSON.stringify(i18n.__('modules.accountingUA.up.uploaded')) %>, { service: s.uploaded.service, date: dtm(s.uploaded.date) }))}${s.status === "formed" ? " " + esc(<%- JSON.stringify(i18n.__('modules.accountingUA.up.next')) %>) : ""}</div>` : ""}
+											${s.receipts.map(rcptRow).join("")}
+											<div class="row g-2 mt-1 align-items-end">${field("<%= i18n.__('modules.accountingUA.sb.channel') %>", `<select class="form-select form-select-sm rounded-0" data-sb="channel"${EDIT ? "" : " disabled"}><option value="">—</option>${CHANNELS.map((c) => `<option value="${c}"${c === s.channel ? " selected" : ""}>${esc({ cabinet: "<%= i18n.__('modules.accountingUA.sb.ch_cabinet') %>", bank: "<%= i18n.__('modules.accountingUA.sb.ch_bank') %>", medoc: "<%= i18n.__('modules.accountingUA.sb.ch_medoc') %>", vchasno: "<%= i18n.__('modules.accountingUA.sb.ch_vchasno') %>", sota: "<%= i18n.__('modules.accountingUA.sb.ch_sota') %>", other: "<%= i18n.__('modules.accountingUA.sb.ch_other') %>" }[c])}</option>`).join("")}</select>`)}${field("<%= i18n.__('modules.accountingUA.sb.date_signed') %>", inp("date_signed", s.date_signed, !EDIT))}${field("<%= i18n.__('modules.accountingUA.sb.date_sent') %>", inp("date_sent", s.date_sent, !EDIT || s.status === "formed"))}${field(<%- JSON.stringify(i18n.__('modules.accountingUA.sb.external_id')) %>, inp("external_id", s.external_id, !EDIT))}</div>
+											${EDIT ? `<button type="button" class="btn btn-sm btn-primary rounded-0 mt-2" data-sub-save="${s.id}"><%= i18n.__('modules.accountingUA.fm.save') %></button>` : ""}
+										</details>`
+									)
+									.join("") +
+								d.receipts.map(rcptRow).join("")
+							: "";
+				}
+				$("r-subs").addEventListener("click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					try {
+						if (b.dataset.sfile) {
+							const f = await post("reports/submissions/file/", { id: Number(b.dataset.sfile) });
+							download(f.file, f.b64);
+						} else if (b.dataset.rcpt) {
+							$("rcpt-text").textContent = (await post("reports/receipts/get/", { id: Number(b.dataset.rcpt) })).text;
+							modal().hide();
+							bootstrap.Modal.getOrCreateInstance($("m-rcpt")).show();
+						} else if (b.dataset.subSave) {
+							const box = b.closest("[data-sub]");
+							const v = (k) => box.querySelector(`[data-sb="${k}"]`).value;
+							showSubs(await post("reports/submissions/save/", { id: Number(b.dataset.subSave), channel: v("channel"), external_id: v("external_id"), date_signed: v("date_signed").slice(0, 16), date_sent: v("date_sent").slice(0, 16) }));
+							notyf.success("<%= i18n.__('modules.accountingUA.fm.saved') %>");
+						}
+					} catch (err) {
+						fail(err);
+					}
+				});
+				// Після перегляду квитанції — назад до звіту
+				$("m-rcpt").addEventListener("hidden.bs.modal", () => CUR && modal().show());
+				function download(name, b64) {
+					const bin = atob(b64);
+					const bytes = new Uint8Array(bin.length);
+					for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+					const a = document.createElement("a");
+					a.href = URL.createObjectURL(new Blob([bytes], { type: /\.xml$/i.test(name) ? "application/xml" : "application/octet-stream" }));
+					a.download = name;
+					document.body.appendChild(a);
+					a.click();
+					setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 1000);
+				}
+				async function act(fn) {
+					try {
+						const r = await fn();
+						if (r && r.item) show(r.item);
+						await loadList();
+					} catch (e) {
+						fail(e);
+					}
+				}
+				$("r-actions").addEventListener("change", (e) => {
+					if (e.target.dataset.act === "stan") act(() => post("reports/stan/", { id: CUR.id, doc_stan: Number(e.target.value) }));
+				});
+				$("r-actions").addEventListener("click", async (e) => {
+					const b = e.target.closest("button[data-act]");
+					if (!b || !CUR) return;
+					const a = b.dataset.act;
+					if (a === "rebuild") {
+						const inputs = {};
+						document.querySelectorAll("[data-input]").forEach((i) => (inputs[i.dataset.input] = i.dataset.auto !== undefined && Number(i.value.replace(/\s/g, "").replace(",", ".")) === Number(i.dataset.auto) ? "" : i.value));
+						document.querySelectorAll("[data-text]").forEach((i) => (inputs[i.dataset.text] = i.value));
+						return act(() => post("reports/build/", { id: CUR.id, code: CUR.code, year: CUR.year, n: CUR.n, inputs }));
+					}
+					if (a === "st") return act(() => post("reports/status/", { id: CUR.id, status: b.dataset.st }));
+					if (a === "accept") {
+						const reg = await gcDialog.prompt(<%- JSON.stringify(i18n.__('modules.accountingUA.rp.reg_prompt')) %>, CUR.reg_number || "");
+						if (reg === null || reg === undefined) return;
+						return act(() => post("reports/status/", { id: CUR.id, status: "accepted", reg_number: reg }));
+					}
+					if (a === "remove") {
+						if (!(await gcDialog.confirm("<%= i18n.__('modules.accountingUA.rp.remove_q') %>"))) return;
+						try {
+							await post("reports/remove/", { id: CUR.id });
+							modal().hide();
+							await loadList();
+						} catch (err) {
+							fail(err);
+						}
+						return;
+					}
+					if (a === "upload") {
+						const sti = $("sti") ? $("sti").value.trim() : "";
+						if (!/^\d{4}$/.test(sti)) return gcDialog.alert(<%- JSON.stringify(i18n.__('modules.accountingUA.e.sti')) %>);
+						remember();
+						b.disabled = true;
+						return act(async () => {
+							try {
+								const r = await post("reports/upload/", { id: CUR.id, sti, id_connection: Number(b.dataset.conn) });
+								notyf.success(fill(<%- JSON.stringify(i18n.__('modules.accountingUA.up.done')) %>, { service: esc(r.service) }));
+								return post("reports/get/", { id: CUR.id });
+							} finally {
+								b.disabled = false;
+							}
+						});
+					}
+					if (a === "xml") {
+						const sti = $("sti") ? $("sti").value.trim() : "";
+						if (!/^\d{4}$/.test(sti)) return gcDialog.alert(<%- JSON.stringify(i18n.__('modules.accountingUA.e.sti')) %>);
+						remember();
+						return act(async () => {
+							const r = await post("reports/export/", { id: CUR.id, sti });
+							// Декларація з додатками — кілька файлів; пауза, щоб браузер не відкинув завантаження
+							for (const f of r.files) (download(f.file, f.b64), await new Promise((ok) => setTimeout(ok, 300)));
+							if ((r.warnings || []).length) gcDialog.alert(r.warnings.map((w) => fill({ annex_mpz: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.w_annex_mpz')) %>, annex_more: "<%= i18n.__('modules.accountingUA.rp.w_annex_more') %>" }[w.code], w.vars)).join(" "));
+							return post("reports/get/", { id: CUR.id });
+						});
+					}
+				});
+
+				/* ═══ Квитанції ═══ */
+				async function readFiles(input) {
+					const out = [];
+					for (const f of input.files) {
+						const buf = await f.arrayBuffer();
+						const head = new TextDecoder("ascii").decode(buf.slice(0, 200));
+						let enc = /windows-1251|cp1251/i.test(head) ? "windows-1251" : "utf-8";
+						let text = new TextDecoder(enc).decode(buf);
+						if (enc === "utf-8" && text.includes("\uFFFD")) text = new TextDecoder("windows-1251").decode(buf);
+						out.push({ name: f.name, content: text });
+					}
+					input.value = "";
+					return out;
+				}
+				if ($("rcpt"))
+					$("rcpt").addEventListener("change", async (e) => {
+						const files = await readFiles(e.target);
+						let matched = 0;
+						let repeated = 0;
+						const miss = [];
+						for (const f of files) {
+							try {
+								const r = await post("reports/receipts/", { files: [f] });
+								matched += r.matched;
+								repeated += r.repeated;
+								r.unmatched.forEach((u) => miss.push(u.file));
+							} catch (err) {
+								miss.push(f.name + ": " + err.message);
+							}
+						}
+						notyf.success(fill("<%= i18n.__('modules.accountingUA.rp.receipts_done') %>", { n: matched }) + (repeated ? " " + fill("<%= i18n.__('modules.accountingUA.sb.repeated') %>", { n: repeated }) : ""));
+						if (miss.length) gcDialog.alert("<%= i18n.__('modules.accountingUA.rp.receipts_miss') %>" + "\n" + miss.join("\n"));
+						loadList().catch(fail);
+					});
+
+				/* ═══ Звірка з Кабінетом ═══ */
+				const b64Of = (buf) => {
+					const a = new Uint8Array(buf);
+					let out = "";
+					for (let i = 0; i < a.length; i += 32768) out += String.fromCharCode.apply(null, a.subarray(i, i + 32768));
+					return btoa(out);
+				};
+				const table = (heads, rows) => `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr>${heads.map(([h, r]) => `<th${r ? ' class="text-end"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+				const both = (c, bad) => `<td class="rp-num">${c.cabinet === null ? "—" : num(c.cabinet)}</td><td class="rp-num${bad ? " table-danger fw-semibold" : ""}">${c.ours === null ? "—" : num(c.ours)}</td>`;
+				const CB = {
+					balance: (r) =>
+						table(
+							[["<%= i18n.__('modules.accountingUA.rp.tax') %>"], ...["accrued", "paid", "balance"].flatMap((k) => [[{ accrued: "<%= i18n.__('modules.accountingUA.cb.b_accrued') %>", paid: "<%= i18n.__('modules.accountingUA.cb.b_paid') %>", balance: "<%= i18n.__('modules.accountingUA.cb.b_balance') %>" }[k] + ": " + "<%= i18n.__('modules.accountingUA.cb.cabinet') %>", 1], [{ accrued: "<%= i18n.__('modules.accountingUA.cb.b_accrued') %>", paid: "<%= i18n.__('modules.accountingUA.cb.b_paid') %>", balance: "<%= i18n.__('modules.accountingUA.cb.b_balance') %>" }[k] + ": " + "<%= i18n.__('modules.accountingUA.cb.ours') %>", 1]])],
+							r.rows.map((x) => `<tr><td>${esc({ vat: "<%= i18n.__('modules.accountingUA.rp.tax_vat') %>", single: "<%= i18n.__('modules.accountingUA.rp.tax_single') %>", military: "<%= i18n.__('modules.accountingUA.rp.tax_military') %>", profit: "<%= i18n.__('modules.accountingUA.rp.tax_profit') %>", pit: "<%= i18n.__('modules.accountingUA.rp.tax_pit') %>" }[x.tax])}<div class="small text-muted">${x.names.map(esc).join("; ")}</div></td>${["accrued", "paid", "balance"].map((k) => both(x[k], x.bad.includes(k))).join("")}</tr>`)
+						),
+					reports: (r) =>
+						table(
+							[["<%= i18n.__('modules.accountingUA.cb.diff') %>"], ["<%= i18n.__('modules.accountingUA.rp.report') %>"], ["<%= i18n.__('modules.accountingUA.rp.period') %>"], [<%- JSON.stringify(i18n.__('modules.accountingUA.rp.reg_number')) %>], ["<%= i18n.__('modules.accountingUA.cb.cabinet') %>"], ["<%= i18n.__('modules.accountingUA.cb.ours') %>"]],
+							r.rows.map((x) => `<tr><td>${esc({ missing: "<%= i18n.__('modules.accountingUA.cb.r_missing') %>", status: "<%= i18n.__('modules.accountingUA.cb.r_status') %>", number: <%- JSON.stringify(i18n.__('modules.accountingUA.cb.r_number')) %>, extra: "<%= i18n.__('modules.accountingUA.cb.r_extra') %>" }[x.kind])}</td><td>${esc(x.code ? { vat: "<%= i18n.__('modules.accountingUA.rp.c_vat') %>", single3: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_single3')) %>, profit: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_profit')) %>, fin_small: "<%= i18n.__('modules.accountingUA.rp.c_fin_small') %>", fin_micro: "<%= i18n.__('modules.accountingUA.rp.c_fin_micro') %>", fin_full: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_fin_full')) %>, fin_interim: "<%= i18n.__('modules.accountingUA.rp.c_fin_interim') %>", fin_small_q: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_fin_small_q')) %>, fop_general: "<%= i18n.__('modules.accountingUA.rp.c_fop_general') %>", single12: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_single12')) %>, profit_q: <%- JSON.stringify(i18n.__('modules.accountingUA.rp.c_profit_q')) %>, pit_m: "<%= i18n.__('modules.accountingUA.rp.c_pit_m') %>", pit_q: "<%= i18n.__('modules.accountingUA.rp.c_pit_q') %>" }[x.code] : x.name || x.form)}</td><td class="small">${esc(x.code ? periodLabel(x.code, x.n, x.year) : [x.period, x.date && dt(x.date)].filter(Boolean).join(", "))}</td><td>${esc(x.reg)}</td><td>${x.status ? esc({ draft: "<%= i18n.__('modules.accountingUA.rp.st_draft') %>", ready: "<%= i18n.__('modules.accountingUA.rp.st_ready') %>", sent: "<%= i18n.__('modules.accountingUA.rp.st_sent') %>", accepted: "<%= i18n.__('modules.accountingUA.rp.st_accepted') %>", rejected: "<%= i18n.__('modules.accountingUA.rp.st_rejected') %>" }[x.status]) : "—"}</td><td>${x.ours ? esc({ draft: "<%= i18n.__('modules.accountingUA.rp.st_draft') %>", ready: "<%= i18n.__('modules.accountingUA.rp.st_ready') %>", sent: "<%= i18n.__('modules.accountingUA.rp.st_sent') %>", accepted: "<%= i18n.__('modules.accountingUA.rp.st_accepted') %>", rejected: "<%= i18n.__('modules.accountingUA.rp.st_rejected') %>" }[x.ours]) : "—"}</td></tr>`)
+						),
+					invoices: (r) =>
+						table(
+							[["<%= i18n.__('modules.accountingUA.cb.diff') %>"], ["<%= i18n.__('modules.accountingUA.cb.invoice') %>"], ["<%= i18n.__('modules.accountingUA.cb.party') %>"], ["<%= i18n.__('modules.accountingUA.cb.vat') %>", 1], ["<%= i18n.__('modules.accountingUA.cb.cabinet') %>"], ["<%= i18n.__('modules.accountingUA.cb.ours') %>"]],
+							r.rows.map((x) => `<tr><td>${esc({ missing: "<%= i18n.__('modules.accountingUA.cb.i_missing') %>", vat: "<%= i18n.__('modules.accountingUA.cb.i_vat') %>", status: "<%= i18n.__('modules.accountingUA.cb.i_status') %>", extra: "<%= i18n.__('modules.accountingUA.cb.i_extra') %>" }[x.diff])}</td><td>${esc({ pn: "<%= i18n.__('modules.accountingUA.cb.t_pn') %>", rk: "<%= i18n.__('modules.accountingUA.cb.t_rk') %>" }[x.kind])} № ${x.number}, ${dt(x.date)}</td><td class="small">${esc(x.party || "")} ${esc(x.ipn || "")}</td><td class="rp-num">${num(x.vat)}</td><td>${x.status ? esc(<%- JSON.stringify(i18n.__('modules.accountingUA.vst')) %>[x.status]) : "—"}</td><td>${x.diff === "vat" ? num(x.ours) : x.ours ? esc(<%- JSON.stringify(i18n.__('modules.accountingUA.vst')) %>[x.ours]) : "—"}</td></tr>`)
+						),
+				};
+				function showSync(x) {
+					const r = x.result;
+					$("cb-result").innerHTML = `<h6>${esc({ balance: "<%= i18n.__('modules.accountingUA.cb.k_balance') %>", reports: "<%= i18n.__('modules.accountingUA.cb.k_reports') %>", invoices: "<%= i18n.__('modules.accountingUA.cb.k_invoices') %>" }[x.kind])}, ${esc(dtm(x.date))}</h6><div class="alert ${x.diffs ? "alert-warning" : "alert-success"} rounded-0 py-2 small">${esc(fill(x.diffs ? "<%= i18n.__('modules.accountingUA.cb.found') %>" : "<%= i18n.__('modules.accountingUA.cb.same') %>", { n: x.diffs, total: x.total }))}${r.cut ? " " + esc(fill("<%= i18n.__('modules.accountingUA.cb.cut') %>", { n: r.rows.length })) : ""}</div>${r.rows.length ? CB[x.kind](r) : ""}`;
+					gcGrid.all("cb-result");
+				}
+				async function loadSyncs() {
+					const { rows } = await post("reports/cabinet/", { year: year() });
+					cbRowsTable.setData(
+						rows.map((x) => ({
+							date: esc(dtm(x.date)),
+							kind: esc({ balance: "<%= i18n.__('modules.accountingUA.cb.k_balance') %>", reports: "<%= i18n.__('modules.accountingUA.cb.k_reports') %>", invoices: "<%= i18n.__('modules.accountingUA.cb.k_invoices') %>" }[x.kind]),
+							file: esc(x.file_name),
+							total: x.total,
+							diffs: `<div class="${x.diffs ? "text-danger fw-semibold" : ""}">${x.diffs}</div>`,
+							user: esc(x.user),
+							actions: `<button class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-cb-open="${x.id}"><%= i18n.__('modules.accountingUA.rp.open') %></button>${EDIT ? ` <button class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-cb-del="${x.id}"><%= i18n.__('modules.accountingUA.rp.remove') %></button>` : ""}`,
+						}))
+					);
+				}
+				const openTab = () => (($("cb-result").innerHTML = ""), loadSyncs());
+				$("cb-rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					try {
+						if (b.dataset.cbOpen) return showSync((await post("reports/cabinet/get/", { id: Number(b.dataset.cbOpen) })).item);
+						if (!(await gcDialog.confirm("<%= i18n.__('modules.accountingUA.cb.remove_q') %>"))) return;
+						await post("reports/cabinet/remove/", { id: Number(b.dataset.cbDel) });
+						await openTab();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("cab")) {
+					$("cb-kind").addEventListener("change", () => $("cb-dir-wrap").classList.toggle("d-none", $("cb-kind").value !== "invoices"));
+					$("cab").addEventListener("change", async (e) => {
+						const f0 = e.target.files[0];
+						if (!f0) return;
+						if (f0.size > 5 * 1024 * 1024) return (e.target.value = ""), fail(new Error("<%= i18n.__('modules.accountingUA.e.file_size') %>"));
+						const xlsx = /\.xlsx$/i.test(f0.name);
+						const buf = xlsx ? await f0.arrayBuffer() : null;
+						const [f] = await readFiles(e.target);
+						try {
+							const r = await post("reports/cabinet/run/", { year: year(), kind: $("cb-kind").value, direction: $("cb-dir").value, file: xlsx ? { name: f0.name, b64: b64Of(buf) } : f });
+							showSync(r.item);
+							await loadSyncs();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				/* ═══ Листи ДПС ═══ */
+				const LS = { new: "bg-primary", work: "bg-info text-dark", appealed: "bg-warning text-dark", done: "bg-success", cancelled: "bg-secondary" };
+				let LETTERS = [];
+				function showLetters(d) {
+					LETTERS = d.rows;
+					const open = (x) => ["new", "work"].includes(x.status);
+					const late = (x, day) => (open(x) && day && day < d.today ? "text-danger fw-semibold" : "");
+					ltRowsTable.setData(
+						d.rows.map((x) => ({
+							doc: `${esc(<%- JSON.stringify(i18n.__('modules.accountingUA.lt.k')) %>[x.kind])}${x.number ? " № " + esc(x.number) : ""} ${esc(fill("<%= i18n.__('modules.accountingUA.lt.of') %>", { date: dt(x.date_doc) }))}${x.note ? `<div class="small text-muted">${esc(x.note)}</div>` : ""}`,
+							received: dt(x.date_received),
+							tax: x.tax ? esc(<%- JSON.stringify(i18n.__('modules.accountingUA.cal_tax')) %>[x.tax]) : "",
+							total: Number(x.total) ? num(x.total) : "",
+							deadline: `<div class="${late(x, x.deadline)}">${dt(x.deadline)}</div>`,
+							appeal_by: `<div class="${late(x, x.appeal_by)}">${x.appeal_by ? dt(x.appeal_by) : ""}</div>`,
+							status: `<span class="badge rounded-0 ${LS[x.status]}">${esc(<%- JSON.stringify(i18n.__('modules.accountingUA.lt.s')) %>[x.status])}</span>`,
+							actions: `${x.file_name ? `<button class="btn btn-sm btn-secondary rounded-0 py-0 px-1" data-lt-file="${x.id}" title="${esc(x.file_name)}"><i class="fas fa-download"></i></button> ` : ""}${EDIT ? `<button class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-lt-open="${x.id}"><%= i18n.__('modules.accountingUA.rp.open') %></button> <button class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-lt-del="${x.id}"><%= i18n.__('modules.accountingUA.rp.remove') %></button>` : ""}`,
+						}))
+					);
+				}
+				const loadLetters = async () => showLetters(await post("reports/letters/", { year: year() }));
+				const LF = { kind: "lt-kind", number: "lt-number", tax: "lt-tax", date_doc: "lt-date-doc", date_received: "lt-date-received", amount_tax: "lt-amount-tax", amount_fine: "lt-amount-fine", deadline: "lt-deadline", status: "lt-status", date_appeal: "lt-date-appeal", note: "lt-note" };
+				let letterId = 0;
+				function editLetter(x) {
+					letterId = x ? x.id : 0;
+					for (const [k, id] of Object.entries(LF)) $(id).value = x ? x[k] || "" : { kind: "ppr", status: "new" }[k] || "";
+					$("lt-file").value = "";
+					bootstrap.Modal.getOrCreateInstance($("m-lt")).show();
+				}
+				$("lt-rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("button");
+					if (!b) return;
+					try {
+						if (b.dataset.ltOpen) return editLetter(LETTERS.find((x) => x.id === Number(b.dataset.ltOpen)));
+						if (b.dataset.ltFile) {
+							const f = await post("reports/letters/file/", { id: Number(b.dataset.ltFile) });
+							return download(f.file, f.b64);
+						}
+						if (!(await gcDialog.confirm("<%= i18n.__('modules.accountingUA.lt.remove_q') %>"))) return;
+						showLetters(await post("reports/letters/remove/", { id: Number(b.dataset.ltDel), year: year() }));
+					} catch (err) {
+						fail(err);
+					}
+				});
+				if ($("lt-add")) {
+					$("lt-add").addEventListener("click", () => editLetter(null));
+					// Інший вид чи дата отримання — строк рахується заново
+					["lt-kind", "lt-date-received"].forEach((id) => $(id).addEventListener("change", () => ($("lt-deadline").value = "")));
+					$("lt-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const body = { id: letterId, year: year() };
+						for (const [k, id] of Object.entries(LF)) body[k] = $(id).value;
+						const f = $("lt-file").files[0];
+						try {
+							if (f && f.size > 5 * 1024 * 1024) throw new Error("<%= i18n.__('modules.accountingUA.e.file_size') %>");
+							if (f) body.file = { name: f.name, b64: b64Of(await f.arrayBuffer()) };
+							showLetters(await post("reports/letters/save/", body));
+							bootstrap.Modal.getOrCreateInstance($("m-lt")).hide();
+							notyf.success("<%= i18n.__('modules.accountingUA.fm.saved') %>");
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+
+				/* ═══ Податкові різниці ═══ */
+				const DIFF_ROWS = <%- JSON.stringify(diff_rows).replace(/</g, "\\u003c") %>;
+				const dfN = () => Number($("df-n").value);
+				async function loadDiffs() {
+					const d = await post("reports/diffs/", { year: year(), n: dfN() });
+					$("df-mode").value = d.mode;
+					$("df-mode").querySelector('option[value="without"]').disabled = !d.may_skip;
+					$("df-base").value = d.base_set;
+					$("df-large").checked = d.large;
+					$("df-loss-box").classList.toggle("d-none", !d.large);
+					$("df-loss").value = d.loss_open || "";
+					$("df-loss").placeholder = d.large ? num(d.loss) : "";
+					$("df-income").textContent = (d.income_prev === null ? <%- JSON.stringify(i18n.__('modules.accountingUA.df.income_unknown')) %> : fill(d.may_skip ? <%- JSON.stringify(i18n.__('modules.accountingUA.df.income_small')) %> : <%- JSON.stringify(i18n.__('modules.accountingUA.df.income_big')) %>, { income: num(d.income_prev) })) + " " + (d.base === "quarter" ? "<%= i18n.__('modules.accountingUA.df.is_quarter') %>" : <%- JSON.stringify(i18n.__('modules.accountingUA.df.is_year')) %>);
+					const warn = [];
+					if (d.no_card && d.mode === "with") warn.push(esc(fill(<%- JSON.stringify(i18n.__('modules.accountingUA.df.no_card')) %>, { n: d.no_card })));
+					if (d.missing_rates.length) warn.push(esc(fill("<%= i18n.__('modules.accountingUA.df.no_rates') %>", { list: d.missing_rates.slice(0, 5).join(", ") })));
+					if (d.controlled.length) warn.push(esc(fill("<%= i18n.__('modules.accountingUA.df.controlled') %>", { list: d.controlled.join(", ") })));
+					$("df-notes").innerHTML =
+						(warn.length ? `<div class="alert alert-warning rounded-0 py-2 small">${warn.join("<br />")}</div>` : "") +
+						(d.hints.length && d.mode === "with"
+							? `<div class="border p-2 mb-2 small"><div class="fw-semibold"><%= i18n.__('modules.accountingUA.df.hints') %></div>${d.hints.map((h) => `<div class="d-flex flex-wrap gap-2 align-items-center mt-1"><span>${esc(h.row)} ${esc(h.name)}: <span class="fw-semibold">${num(h.amount)}</span></span><span class="text-muted">${esc(h.basis)}</span>${Number(h.entered) ? `<span class="badge text-bg-light border rounded-0">${esc(fill("<%= i18n.__('modules.accountingUA.df.hint_entered') %>", { amount: num(h.entered) }))}</span>` : EDIT ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-hint="${esc(h.row)}" data-amount="${esc(h.amount)}"><%= i18n.__('modules.accountingUA.df.add') %></button>` : ""}</div>`).join("")}</div>`
+							: "");
+					const rows = d.rows
+						.map((r) => `<tr class="${r.applied ? "" : "text-muted"}"><td>${esc(r.row)}</td><td>${esc(r.name)}${r.auto ? ` <span class="badge text-bg-light border rounded-0"><%= i18n.__('modules.accountingUA.df.auto') %></span>` : ""}<div class="small text-muted">${esc([r.article, r.description].filter(Boolean).join(" · "))}</div></td><td class="small">${r.date ? dt(r.date) : ""}</td><td class="rp-num">${r.direction === "increase" ? num(r.amount) : ""}</td><td class="rp-num">${r.direction === "decrease" ? num(r.amount) : ""}</td><td class="text-end">${!r.auto && EDIT ? `<button class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-df-del="${r.id}"><%= i18n.__('modules.accountingUA.rp.remove') %></button>` : ""}</td></tr>`)
+						.join("");
+					dfRowsGrid.set((rows || `<tr><td colspan="6" class="text-muted small"><%= i18n.__('modules.accountingUA.df.empty') %></td></tr>`) +
+						`<tr class="fw-semibold"><td colspan="3">${esc(d.mode === "with" ? "<%= i18n.__('modules.accountingUA.df.total') %>" : "<%= i18n.__('modules.accountingUA.df.total_without') %>")}</td><td class="rp-num">${num(d.increase)}</td><td class="rp-num">${num(d.decrease)}</td><td></td></tr>`);
+					ptRowsTable.setData(
+						d.parties.map((p) => ({
+							pt_name: `${esc(p.name)}<div class="small text-muted">${esc(p.party_type === "client" ? "<%= i18n.__('modules.accountingUA.df.pt_client') %>" : "<%= i18n.__('modules.accountingUA.df.pt_supplier') %>")}</div>`,
+							pt_status: `${esc(<%- JSON.stringify(i18n.__('modules.accountingUA.df.s')) %>[p.tax_status])}${p.arm_length ? `<div class="text-muted"><%= i18n.__('modules.accountingUA.df.pt_arm') %></div>` : ""}`,
+							pt_dates: p.date_from || p.date_to ? `${p.date_from ? dt(p.date_from) : "…"} — ${p.date_to ? dt(p.date_to) : "…"}` : "",
+							pt_purchases: num(p.purchases),
+							pt_sales: num(p.sales),
+							actions: EDIT ? `<button class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-pt-del="${p.id}"><%= i18n.__('modules.accountingUA.rp.remove') %></button>` : "",
+						}))
+					);
+					const fa = await post("reports/fa/", { year: year() });
+					const opts = (sel) => `<option value=""><%= i18n.__('modules.accountingUA.df.fa_none') %></option>` + fa.groups.map((g) => `<option value="${esc(g.code)}"${g.code === sel ? " selected" : ""}>${esc(g.name)}${g.min_months ? ` (≥ ${g.min_months})` : ""}</option>`).join("");
+					faRowsTable.setData(
+						fa.rows.map((a) => ({
+							_attr: { "data-fa": a.id },
+							fa_asset: `${esc(a.code)} ${esc(a.name)}`,
+							fa_cost: num(a.cost),
+							fa_months: a.useful_months,
+							fa_group: `<select class="form-select form-select-sm rounded-0" data-fa-group${EDIT ? "" : " disabled"}>${opts(a.tax_group)}</select>`,
+							fa_tax_months: `<input type="number" min="0" max="1200" class="form-control form-control-sm rounded-0" style="width: 90px" data-fa-months value="${a.tax_months || ""}"${EDIT ? "" : " disabled"} />`,
+							fa_tax_year: a.tax_year === null ? "" : num(a.tax_year),
+							actions: EDIT ? `<button class="btn btn-sm btn-primary rounded-0" data-fa-save><%= i18n.__('modules.accountingUA.fm.save') %></button>` : "",
+						}))
+					);
+				}
+				$("df-n").addEventListener("change", () => loadDiffs().catch(fail));
+				for (const id of ["df-mode", "df-base", "df-large", "df-loss"])
+					$(id).addEventListener("change", async () => {
+						try {
+							await post("reports/diffs/mode/", { year: year(), n: dfN(), mode: $("df-mode").value, base_period: $("df-base").value, large: $("df-large").checked, loss_open: $("df-loss").value });
+							notyf.success("<%= i18n.__('modules.accountingUA.fm.saved') %>");
+						} catch (e) {
+							fail(e);
+						}
+						loadDiffs().catch(fail);
+					});
+				if ($("df-form")) {
+					const calcOf = () => (DIFF_ROWS.find((r) => r.code === $("df-row").value) || {}).calc;
+					const calcValues = () => Object.fromEntries([...$("df-calc-fields").querySelectorAll("[data-calc]")].map((i) => [i.dataset.calc, i.value]));
+					// Дата різниці — кінець вибраного періоду
+					const setDate = () => ($("df-date").value = `${year()}-${{ 1: "03-31", 2: "06-30", 3: "09-30" }[dfN()] || "12-31"}`);
+					const runCalc = async (values) => {
+						const r = await post("reports/diffs/calc/", { year: year(), n: dfN(), row: $("df-row").value, values });
+						$("df-calc-fields").innerHTML = r.fields.map((f) => `<div class="col-6 col-md-3"><label class="form-label small mb-1" for="c-${f}">${esc(<%- JSON.stringify(i18n.__('modules.accountingUA.df.f')) %>[f])}</label><input class="form-control form-control-sm rounded-0" id="c-${f}" data-calc="${f}" inputmode="decimal" value="${Number(r.values[f]) ? esc(r.values[f]) : ""}" /></div>`).join("");
+						if (values) $("df-amount").value = r.amount;
+					};
+					const pickRow = async () => {
+						$("df-calc").classList.toggle("d-none", !calcOf());
+						$("df-calc-fields").innerHTML = "";
+						if (calcOf()) await runCalc(null);
+					};
+					setDate();
+					$("df-n").addEventListener("change", setDate);
+					$("year").addEventListener("change", setDate);
+					$("df-row").addEventListener("change", () => pickRow().catch(fail));
+					$("df-calc-run").addEventListener("click", () => runCalc(calcValues()).catch(fail));
+					// Сума, змінена вручну, важливіша за розрахунок
+					let manual = false;
+					$("df-amount").addEventListener("input", () => (manual = true));
+					$("df-calc-run").addEventListener("click", () => (manual = false));
+					$("df-notes").addEventListener("click", async (e) => {
+						const b = e.target.closest("[data-hint]");
+						if (!b) return;
+						$("df-row").value = b.dataset.hint;
+						$("df-amount").value = b.dataset.amount;
+						await pickRow().catch(fail);
+						$("df-amount").focus();
+					});
+					$("df-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						try {
+							const calc = calcOf() && !manual && Object.values(calcValues()).some(Boolean) ? calcValues() : null;
+							await post("reports/diffs/save/", { year: year(), n: dfN(), row: $("df-row").value, date: $("df-date").value, amount: $("df-amount").value, description: $("df-desc").value, calc });
+							$("df-amount").value = "";
+							$("df-desc").value = "";
+							manual = false;
+							await loadDiffs();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+				if ($("pt-form")) {
+					let timer = null;
+					$("pt-q").addEventListener("input", () => {
+						clearTimeout(timer);
+						timer = setTimeout(async () => {
+							try {
+								const r = await post("reports/parties/search/", { q: $("pt-q").value });
+								$("pt-party").innerHTML = r.rows.map((p) => `<option value="${p.party_type}:${p.id}">${esc(p.name)}${p.country ? ` (${esc(p.country)})` : ""} — ${esc(p.party_type === "client" ? "<%= i18n.__('modules.accountingUA.df.pt_client') %>" : "<%= i18n.__('modules.accountingUA.df.pt_supplier') %>")}</option>`).join("");
+							} catch (err) {
+								fail(err);
+							}
+						}, 300);
+					});
+					$("pt-form").addEventListener("submit", async (e) => {
+						e.preventDefault();
+						const [type, id] = String($("pt-party").value || "").split(":");
+						if (!id) return;
+						try {
+							await post("reports/parties/save/", { party_type: type, id_party: Number(id), tax_status: $("pt-status").value, date_from: $("pt-from").value, date_to: $("pt-to").value, arm_length: $("pt-arm").checked });
+							$("pt-q").value = "";
+							$("pt-party").innerHTML = "";
+							await loadDiffs();
+						} catch (err) {
+							fail(err);
+						}
+					});
+				}
+				$("pt-rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-pt-del]");
+					if (!b || !(await gcDialog.confirm("<%= i18n.__('modules.accountingUA.rp.remove_q') %>"))) return;
+					try {
+						await post("reports/parties/remove/", { id: Number(b.dataset.ptDel) });
+						await loadDiffs();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("df-rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-df-del]");
+					if (!b || !(await gcDialog.confirm("<%= i18n.__('modules.accountingUA.rp.remove_q') %>"))) return;
+					try {
+						await post("reports/diffs/remove/", { year: year(), n: dfN(), id: Number(b.dataset.dfDel) });
+						await loadDiffs();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("fa-rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-fa-save]");
+					if (!b) return;
+					const tr = b.closest(".tabulator-row");
+					try {
+						await post("reports/fa/save/", { id_asset: Number(tr.dataset.fa), tax_group: tr.querySelector("[data-fa-group]").value, tax_months: Number(tr.querySelector("[data-fa-months]").value) || 0 });
+						notyf.success("<%= i18n.__('modules.accountingUA.fm.saved') %>");
+						await loadDiffs();
+					} catch (err) {
+						fail(err);
+					}
+				});
+
+				/* ═══ Податки в обліку ═══ */
+				async function loadTaxes() {
+					const d = await post("reports/taxes/", { year: year() });
+					$("tl-note").classList.toggle("d-none", !!d.ledger);
+					tlRowsTable.setData(
+						d.rows.map((r) => ({
+							account: `${esc(r.account)} ${esc(<%- JSON.stringify(i18n.__('modules.accountingUA.tl.acc')) %>[r.account])}`,
+							opening: num(r.opening),
+							accrued: num(r.accrued),
+							paid: num(r.paid),
+							closing: `<div class="text-nowrap fw-semibold ${Number(r.closing) > 0 ? "text-danger" : Number(r.closing) < 0 ? "text-success" : ""}">${num(r.closing)}</div>`,
+							declared: r.declared === null ? "" : num(r.declared),
+						}))
+					);
+				}
+
+				/* ═══ Ризики ═══ */
+				const RK = { danger: "alert-danger", warning: "alert-warning", info: "alert-info" };
+				let RISKS = [];
+				const riskRow = (r, i) => `<div class="alert ${r.note ? "alert-light border" : RK[r.level]} rounded-0 py-2 mb-2 small d-flex flex-wrap gap-2 align-items-start"><div class="flex-grow-1">${esc(fill(<%- JSON.stringify(i18n.__('modules.accountingUA.rk.c')) %>[r.code], r.vars))}${r.link ? ` <a href="${esc(r.link)}" class="alert-link ms-1"><%= i18n.__('modules.accountingUA.rk.open') %></a>` : ""}${r.basis ? `<div class="text-muted"><%= i18n.__('modules.accountingUA.rk.basis') %>: ${esc(r.basis)}</div>` : ""}${r.note ? `<div><%= i18n.__('modules.accountingUA.rk.reviewed') %>: ${esc(r.note.comment)} (${esc([r.note.user, dt(r.note.date)].filter(Boolean).join(", "))})</div>` : ""}</div>${EDIT ? `<button type="button" class="btn btn-sm btn-secondary rounded-0 py-0 px-1" data-rk="${i}">${esc(r.note ? "<%= i18n.__('modules.accountingUA.rk.reopen') %>" : "<%= i18n.__('modules.accountingUA.rk.review') %>")}</button>` : ""}</div>`;
+				async function loadRisks() {
+					$("rk-rows").innerHTML = `<div class="text-muted small"><%= i18n.__('modules.accountingUA.rk.loading') %></div>`;
+					RISKS = (await post("reports/risks/", { year: year() })).rows;
+					const part = (seen) => RISKS.map((r, i) => (!!r.note === seen ? riskRow(r, i) : "")).join("");
+					const seen = RISKS.filter((r) => r.note).length;
+					$("rk-rows").innerHTML = (part(false) || `<div class="alert alert-success rounded-0 py-2 small"><%= i18n.__('modules.accountingUA.rk.none') %></div>`) + (seen ? `<details class="mt-3"><summary>${esc(fill("<%= i18n.__('modules.accountingUA.rk.reviewed_n') %>", { n: seen }))}</summary><div class="mt-2">${part(true)}</div></details>` : "");
+				}
+				$("rk-rows").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-rk]");
+					if (!b) return;
+					const r = RISKS[Number(b.dataset.rk)];
+					let comment = "";
+					if (!r.note) {
+						comment = String((await gcDialog.prompt(<%- JSON.stringify(i18n.__('modules.accountingUA.rk.review_prompt')) %>, "")) || "").trim();
+						if (!comment) return;
+					}
+					try {
+						await post("reports/risks/note/", { year: year(), code: r.code, hash: r.hash, comment });
+						await loadRisks();
+					} catch (err) {
+						fail(err);
+					}
+				});
+				$("rk-run").addEventListener("click", () => loadRisks().catch(fail));
+				const onTab = { "#t-diffs": loadDiffs, "#t-taxes": loadTaxes, "#t-risks": loadRisks, "#t-rec": openTab, "#t-letters": loadLetters };
+				document.querySelectorAll('[data-bs-toggle="tab"]').forEach((b) => b.addEventListener("shown.bs.tab", () => onTab[b.dataset.bsTarget] && onTab[b.dataset.bsTarget]().catch(fail)));
+				const reloadActive = () => {
+					const a = document.querySelector('[data-bs-toggle="tab"].active');
+					if (a && onTab[a.dataset.bsTarget]) onTab[a.dataset.bsTarget]().catch(fail);
+				};
+
+				$("org").addEventListener("change", () => (remember(), loadList().catch(fail), reloadActive()));
+				$("year").addEventListener("change", () => (loadList().catch(fail), reloadActive()));
+				loadList().catch(fail);
+			})();
+		</script>
+	</body>
+</html>

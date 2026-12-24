@@ -1,0 +1,174 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('contracts.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('contracts.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('contracts.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<% if (perm.add) { %>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<a href="/finance/contracts/new/" class="btn btn-primary rounded-0"><i class="fa-solid fa-plus me-1"></i><%= i18n.__('contracts.add') %></a>
+			</div>
+		</div>
+		<% } %>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+
+				<div class="card border-primary rounded-0 mb-3">
+					<div class="card-header text-bg-primary rounded-0 d-flex justify-content-between align-items-center"><span><%= i18n.__('contracts.title') %></span><button class="btn btn-sm btn-light rounded-0" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('orders.list.filters') %></button></div>
+					<div class="collapse" id="filter-panel">
+						<div class="card-body border-bottom bg-light table-filter">
+							<form class="row g-2 align-items-end" id="filter">
+								<% if (organizations.length > 1) { %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-org"><%= i18n.__('contracts.f.organization') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-org"><option value=""><%= i18n.__('contracts.all') %></option><% organizations.forEach(function (o) { %><option value="<%= o.id %>"><%= o.name_short %></option><% }) %></select>
+								</div>
+								<% } %>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-status"><%= i18n.__('contracts.f.status') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-status">
+										<option value="current"><%= i18n.__('contracts.current') %></option>
+										<option value=""><%= i18n.__('contracts.all') %></option>
+										<% statuses.forEach(function (s) { %><option value="<%= s %>"><%= i18n.__('contracts.status.' + s) %></option><% }) %>
+									</select>
+								</div>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-kind"><%= i18n.__('contracts.f.kind') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-kind"><option value=""><%= i18n.__('contracts.all') %></option><% kinds.forEach(function (k) { %><option value="<%= k %>"><%= i18n.__('contracts.kind.' + k) %></option><% }) %></select>
+								</div>
+								<div class="col-sm-6 col-lg-2">
+									<label class="form-label small mb-1" for="f-ending"><%= i18n.__('contracts.f.ending') %></label>
+									<select class="form-select form-select-sm rounded-0" id="f-ending">
+										<option value=""><%= i18n.__('contracts.all') %></option>
+										<option value="30"><%= i18n.__('contracts.ending_days', { n: '30' }) %></option>
+										<option value="90"><%= i18n.__('contracts.ending_days', { n: '90' }) %></option>
+									</select>
+								</div>
+								<div class="col-sm-6 col-lg-3">
+									<label class="form-label small mb-1" for="f-q"><%= i18n.__('contracts.f.search') %></label>
+									<input class="form-control form-control-sm rounded-0" id="f-q" maxlength="64" />
+								</div>
+								<div class="col-auto">
+									<button type="submit" class="btn btn-sm btn-primary rounded-0"><i class="fa-solid fa-filter me-1"></i><%= i18n.__('contracts.show') %></button>
+								</div>
+							</form>
+						</div>
+					</div>
+					<div id="body"></div>
+				</div>
+				<div class="d-flex align-items-center gap-2 mt-2">
+					<span class="small text-muted" id="total"></span>
+					<div class="ms-auto btn-group">
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="prev" aria-label="<%= i18n.__('contracts.prev') %>"><i class="fa-solid fa-angle-left"></i></button>
+						<button type="button" class="btn btn-sm btn-secondary rounded-0" id="next" aria-label="<%= i18n.__('contracts.next') %>"><i class="fa-solid fa-angle-right"></i></button>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				"use strict";
+				const BADGE = { draft: "secondary", active: "success", suspended: "warning", closed: "dark", terminated: "danger" };
+				const $ = (id) => document.getElementById(id);
+				const bodyTable = new Tabulator("#body", {
+					layout: "fitColumns",
+					placeholder: "<%= i18n.__('contracts.empty') %>",
+					columns: [
+						{ title: "<%= i18n.__('contracts.f.number') %>", field: "number", formatter: "html", headerSort: false, cssClass: "text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('contracts.f.counterparty') %>", field: "counterparty", formatter: "html", headerSort: false, minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('contracts.f.kind') %>", field: "kind", formatter: "html", headerSort: false, cssClass: "small", minWidth: 160, widthGrow: 3 },
+						{ title: "<%= i18n.__('contracts.f.status') %>", field: "status", formatter: "html", headerSort: false, minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('contracts.f.period') %>", field: "period", formatter: "html", headerSort: false, cssClass: "small text-nowrap", minWidth: 115, widthGrow: 2 },
+						{ title: "<%= i18n.__('contracts.f.amount_total') %>", field: "amount_total", formatter: "html", headerSort: false, hozAlign: "right", headerHozAlign: "right", cssClass: "font-monospace text-nowrap", minWidth: 115, widthGrow: 1 },
+						{ title: "<%= i18n.__('contracts.f.responsible') %>", field: "responsible", formatter: "html", headerSort: false, cssClass: "small", minWidth: 115, widthGrow: 2 },
+					],
+				});
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (tpl, vars) => String(tpl).replace(/\[(\w+)\]/g, (m, k) => (k in vars ? vars[k] : m));
+				const LANG = document.documentElement.lang || undefined;
+				const fmt = (v, cur) => (v === null || v === undefined ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: String(v).includes(".") ? String(v).split(".")[1].length : 0 }) + " " + cur);
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('contracts.e.server') %>");
+					return d;
+				}
+				let page = 1;
+				async function load() {
+					const d = await post("/api/finance/contracts/list/", {
+						id_organization: $("f-org") ? Number($("f-org").value) || null : null,
+						status: $("f-status").value || null,
+						kind: $("f-kind").value || null,
+						ending_days: Number($("f-ending").value) || 0,
+						q: $("f-q").value.trim() || null,
+						page,
+						limit: 50,
+					});
+					bodyTable.setData(
+						d.rows.map((c) => {
+							const left = c.days_left;
+							const warn = c.status === "active" && left !== null && left <= 30;
+							return {
+								number: `<a href="/finance/contracts/${c.id}/"><b>${esc(c.number)}</b></a>${c.is_default ? ` <span class="badge text-bg-primary rounded-0" title="<%= i18n.__('contracts.default') %>"><i class="fa-solid fa-star"></i></span>` : ""}<div class="small text-muted">${esc(c.title || "")}</div>`,
+								counterparty: `${c.counterparty_type === "client" ? `<a href="/clients/${c.id_client}/">${esc(c.counterparty)}</a>` : esc(c.counterparty || "—")}<div class="small text-muted">${esc(c.organization)}</div>`,
+								kind: esc(<%- JSON.stringify(i18n.__('contracts.kind')) %>[c.kind]),
+								status: `<span class="badge text-bg-${BADGE[c.status]} rounded-0">${esc(<%- JSON.stringify(i18n.__('contracts.status')) %>[c.status])}</span>`,
+								period: `${esc(c.date_start || c.date_sign || "")} — ${esc(c.date_end || "<%= i18n.__('contracts.open_end') %>")}${warn ? `<div class="text-${left < 0 ? "danger" : "warning"}">${esc(left < 0 ? "<%= i18n.__('contracts.expired') %>" : fill("<%= i18n.__('contracts.days_left') %>", { n: left }))}</div>` : ""}`,
+								amount_total: esc(fmt(c.amount_total, c.currency)),
+								responsible: esc(c.user_name || ""),
+							};
+						})
+					);
+					$("total").textContent = fill("<%= i18n.__('contracts.total') %>", { n: d.total });
+					$("prev").disabled = page <= 1;
+					$("next").disabled = page * d.limit >= d.total;
+				}
+				const run = () => load().catch((err) => gcDialog.alert(err.message));
+				$("filter").addEventListener("submit", (e) => {
+					e.preventDefault();
+					page = 1;
+					run();
+				});
+				$("prev").addEventListener("click", () => {
+					page = Math.max(1, page - 1);
+					run();
+				});
+				$("next").addEventListener("click", () => {
+					page++;
+					run();
+				});
+				run();
+			})();
+		</script>
+	</body>
+</html>

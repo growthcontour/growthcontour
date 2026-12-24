@@ -1,0 +1,345 @@
+{
+	"_comment": "Звіти України: період, строк подання, розрахунок (engine) або форми фінзвітності (statements). doc — версії форми з датою початку дії; для періоду береться остання версія з from ≤ кінця періоду. Рядки й поля декларацій — у controllers, структура форм — у data/schemas.json.",
+	"declarations": [
+		{
+			"code": "vat",
+			"tax": "vat",
+			"names": {
+				"uk": "Податкова декларація з ПДВ"
+			},
+			"period": "month",
+			"doc": [
+				{
+					"c_doc": "J02",
+					"sub": "001",
+					"ver": "26",
+					"from": "2024-10-01"
+				}
+			],
+			"due": {
+				"months_after": 1,
+				"day": 20
+			},
+			"engine": "vatdecl",
+			"rows": []
+		},
+		{
+			"code": "single3",
+			"tax": "single",
+			"names": {
+				"uk": "Декларація платника єдиного податку 3 групи"
+			},
+			"period": "quarter",
+			"cumulative": true,
+			"engine": "single",
+			"due": {
+				"days_after": 40
+			},
+			"rows": []
+		},
+		{
+			"code": "single12",
+			"tax": "single",
+			"names": {
+				"uk": "Декларація платника єдиного податку 1 і 2 груп"
+			},
+			"period": "year",
+			"engine": "single",
+			"due": {
+				"days_after": 60
+			},
+			"rows": []
+		},
+		{
+			"code": "profit_q",
+			"tax": "profit",
+			"names": {
+				"uk": "Податкова декларація з податку на прибуток: квартал, півріччя, три квартали"
+			},
+			"period": "quarter",
+			"quarters": 3,
+			"cumulative": true,
+			"engine": "profit",
+			"due": {
+				"days_after": 40
+			},
+			"rows": []
+		},
+		{
+			"code": "profit",
+			"tax": "profit",
+			"names": {
+				"uk": "Податкова декларація з податку на прибуток за рік"
+			},
+			"period": "year",
+			"engine": "profit",
+			"due": {
+				"days_after": 60
+			},
+			"rows": []
+		},
+		{
+			"code": "pit_m",
+			"tax": "payroll",
+			"names": {
+				"uk": "Податковий розрахунок доходів фізосіб, ПДФО і ЄСВ (юридична особа)"
+			},
+			"period": "month",
+			"engine": "pit",
+			"doc": [
+				{
+					"c_doc": "J05",
+					"sub": "001",
+					"ver": "11",
+					"from": "2026-07-01"
+				}
+			],
+			"due": {
+				"months_after": 1,
+				"day": 20
+			},
+			"rows": []
+		},
+		{
+			"code": "pit_q",
+			"tax": "payroll",
+			"names": {
+				"uk": "Податковий розрахунок доходів фізосіб, ПДФО і ЄСВ (ФОП)"
+			},
+			"period": "quarter",
+			"engine": "pit",
+			"doc": [
+				{
+					"c_doc": "F05",
+					"sub": "001",
+					"ver": "11",
+					"from": "2026-04-01"
+				}
+			],
+			"due": {
+				"days_after": 40
+			},
+			"rows": []
+		},
+		{
+			"code": "fop_general",
+			"tax": "pit",
+			"names": {
+				"uk": "Декларація про майновий стан і доходи: ФОП на загальній системі"
+			},
+			"period": "year",
+			"due": {
+				"next_year": "04-30"
+			},
+			"rows": [],
+			"engine": "general"
+		},
+		{
+			"code": "fin_full",
+			"tax": null,
+			"names": {
+				"uk": "Фінансова звітність підприємства (форми № 1, 2, 3 або 3-н, 4, 5)"
+			},
+			"period": "year",
+			"statements": [
+				{
+					"form": "ua_balance",
+					"doc": "J0900108"
+				},
+				{
+					"form": "ua_pl",
+					"doc": "J0900207"
+				},
+				{
+					"form": "ua_cashflow",
+					"doc": "J0900904",
+					"when": {
+						"cf_method": "direct"
+					}
+				},
+				{
+					"form": "ua_cashflow_ind",
+					"doc": "J0901602",
+					"split": true,
+					"when": {
+						"cf_method": "indirect"
+					}
+				},
+				{
+					"form": "ua_equity",
+					"doc": "J0901005"
+				},
+				{
+					"notes": true,
+					"form": "n5",
+					"doc": "J0901301",
+					"when": {
+						"n5": "yes"
+					}
+				}
+			],
+			"inputs": [
+				"cf_method",
+				"n5",
+				"n5_agri",
+				"h_koatuu",
+				"h_territory",
+				"h_staff"
+			],
+			"doc": [
+				{
+					"c_doc": "J09",
+					"sub": "001",
+					"ver": "08",
+					"from": "2025-01-01"
+				}
+			],
+			"due": {
+				"days_after": 60
+			},
+			"rows": []
+		},
+		{
+			"code": "fin_interim",
+			"tax": null,
+			"names": {
+				"uk": "Проміжна фінансова звітність (форми № 1, 2)"
+			},
+			"period": "quarter",
+			"cumulative": true,
+			"statements": [
+				{
+					"form": "ua_balance",
+					"doc": "J0900108"
+				},
+				{
+					"form": "ua_pl",
+					"doc": "J0900207"
+				}
+			],
+			"inputs": [
+				"h_koatuu",
+				"h_territory",
+				"h_staff"
+			],
+			"doc": [
+				{
+					"c_doc": "J09",
+					"sub": "001",
+					"ver": "08",
+					"from": "2025-01-01"
+				}
+			],
+			"due": {
+				"days_after": 40
+			},
+			"rows": []
+		},
+		{
+			"code": "fin_small",
+			"tax": null,
+			"names": {
+				"uk": "Фінансова звітність малого підприємства (форми № 1-м, № 2-м)"
+			},
+			"period": "year",
+			"statements": [
+				{
+					"form": "ua_small_balance",
+					"doc": "J0901107"
+				},
+				{
+					"form": "ua_small_pl",
+					"doc": "J0901107"
+				}
+			],
+			"inputs": [
+				"h_koatuu",
+				"h_territory",
+				"h_staff"
+			],
+			"doc": [
+				{
+					"c_doc": "J09",
+					"sub": "011",
+					"ver": "07",
+					"from": "2025-01-01"
+				}
+			],
+			"due": {
+				"days_after": 60
+			},
+			"rows": []
+		},
+		{
+			"code": "fin_small_q",
+			"tax": null,
+			"names": {
+				"uk": "Фінансова звітність малого підприємства за квартал (форми № 1-м, № 2-м)"
+			},
+			"period": "quarter",
+			"cumulative": true,
+			"statements": [
+				{
+					"form": "ua_small_balance",
+					"doc": "J0901107"
+				},
+				{
+					"form": "ua_small_pl",
+					"doc": "J0901107"
+				}
+			],
+			"inputs": [
+				"h_koatuu",
+				"h_territory",
+				"h_staff"
+			],
+			"doc": [
+				{
+					"c_doc": "J09",
+					"sub": "011",
+					"ver": "07",
+					"from": "2025-01-01"
+				}
+			],
+			"due": {
+				"days_after": 40
+			},
+			"rows": []
+		},
+		{
+			"code": "fin_micro",
+			"tax": null,
+			"names": {
+				"uk": "Фінансова звітність мікропідприємства (форми № 1-мс, № 2-мс)"
+			},
+			"period": "year",
+			"statements": [
+				{
+					"form": "ua_micro_balance",
+					"doc": "J0901205"
+				},
+				{
+					"form": "ua_micro_pl",
+					"doc": "J0901205"
+				}
+			],
+			"inputs": [
+				"h_koatuu",
+				"h_territory",
+				"h_staff"
+			],
+			"doc": [
+				{
+					"c_doc": "J09",
+					"sub": "012",
+					"ver": "05",
+					"from": "2025-01-01"
+				}
+			],
+			"due": {
+				"days_after": 60
+			},
+			"rows": []
+		}
+	]
+}

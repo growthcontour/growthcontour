@@ -1,0 +1,191 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('integrity.title') %></title>
+		<%- include('../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+		<style>
+			.num { text-align: right; white-space: nowrap; }
+			.check + .check { border-top: 1px solid var(--bs-border-color); }
+			.check summary { cursor: pointer; list-style: none; }
+			.check summary::-webkit-details-marker { display: none; }
+			.check .state { width: 1.5rem; }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('integrity.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('finance.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <a href="/finance/"><%= i18n.__('finance.menu') %></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('integrity.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/finance/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<main class="flex-shrink-0">
+			<div class="container-fluid mt-3 mb-4">
+				<% if (!ledgers.length) { %>
+				<div class="alert alert-info rounded-0"><%= i18n.__('integrity.no_ledgers') %> <a href="/finance/periods/" class="alert-link"><%= i18n.__('periods.title') %></a></div>
+				<% } else { %>
+				<div class="bg-white border p-3 mb-3">
+					<div class="form-text mt-0 mb-2"><%= i18n.__('integrity.help') %></div>
+					<div class="row g-2 align-items-end">
+						<div class="col-12 col-md-4">
+							<label class="form-label small mb-1" for="ledger"><%= i18n.__('integrity.f.ledger') %></label>
+							<select class="form-select rounded-0" id="ledger"><% ledgers.forEach((l) => { %><option value="<%= l.id %>" <%= l.id === ledger ? 'selected' : '' %>><%= l.organization %> — <%= l.name %></option><% }) %></select>
+						</div>
+						<% if (perm.edit) { %>
+						<div class="col-6 col-md-2"><label class="form-label small mb-1" for="from"><%= i18n.__('integrity.f.from') %></label><input type="date" class="form-control rounded-0" id="from" /></div>
+						<div class="col-6 col-md-2"><label class="form-label small mb-1" for="to"><%= i18n.__('integrity.f.to') %></label><input type="date" class="form-control rounded-0" id="to" /></div>
+						<div class="col-12 col-md-auto"><button type="button" class="btn btn-success rounded-0" id="start"><i class="fa-solid fa-shield-halved me-1"></i><%= i18n.__('integrity.start') %></button></div>
+						<% } %>
+					</div>
+					<% if (perm.edit) { %><div class="form-text"><%= i18n.__('integrity.range_help') %></div><% } %>
+				</div>
+
+				<div class="alert alert-info rounded-0 d-none" id="progress"><i class="fa-solid fa-spinner fa-spin me-2"></i><span id="progress-text"></span></div>
+
+				<div class="row g-3">
+					<div class="col-12">
+						<div class="bg-white border">
+							<div class="p-3 border-bottom d-none" id="summary"></div>
+							<div id="checks"></div>
+						</div>
+					</div>
+					<div class="col-12">
+						<div class="bg-white border p-3">
+							<h6 class="mb-2"><%= i18n.__('integrity.history') %></h6>
+							<div class="list-group list-group-flush" id="runs"></div>
+						</div>
+					</div>
+				</div>
+				<% } %>
+			</div>
+		</main>
+
+		<%- include('../../partials/footer'); %>
+		<%- include('../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<% if (ledgers.length) { %>
+		<script>
+			(function () {
+				"use strict";
+				const PERM = <%- JSON.stringify(perm).replace(/</g, '\\u003c') %>;
+				const NAMES = <%- JSON.stringify(names).replace(/</g, '\\u003c') %>;
+				const LANG = document.documentElement.lang || "en";
+				const ICON = { ok: "fa-circle-check text-success", warning: "fa-triangle-exclamation text-warning", error: "fa-circle-xmark text-danger", failed: "fa-circle-question text-danger", skipped: "fa-circle-minus text-secondary" };
+				const COLOR = { ok: "success", warning: "warning", error: "danger", failed: "danger", skipped: "secondary" };
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fill = (s, v) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => (v[k] === undefined ? "" : v[k]));
+				const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(LANG) : "");
+				const time = (d) => (d ? new Date(String(d).replace(" ", "T")).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "");
+				const num = (v) => (v === undefined || v === null ? "" : Number(v).toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+				async function post(url, body) {
+					const r = await fetch("/api/finance/integrity/" + url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ id_ledger: Number($("ledger").value), ...(body || {}) }) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || "<%= i18n.__('integrity.server') %>");
+					return d;
+				}
+				const fail = (e) => gcDialog.alert(e.message);
+
+				function table(c) {
+					if (!c.rows.length) return "";
+					const has = (k) => c.rows.some((r) => r[k] !== undefined && r[k] !== null && r[k] !== "");
+					const sums = has("expected") || has("actual");
+					const about = (r) => [r.doc && (NAMES.doc[r.doc] || r.doc), r.source && (NAMES.source[r.source] || r.source), r.dim && (NAMES.dim[r.dim] || r.dim)].filter(Boolean).join(", ");
+					const object = (r) => `${about(r) ? `<span class="text-muted">${esc(about(r))}:</span> ` : ""}${r.url ? `<a href="${esc(r.url)}">${esc(r.ref || r.number || "—")}</a>` : esc(r.ref)}${r.number && r.number !== r.ref ? ` <span class="text-muted">№ ${esc(r.number)}</span>` : ""}${r.note ? `<div class="small text-muted">${esc(r.note)}</div>` : ""}`;
+					return `<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0"><thead><tr><th><%= i18n.__('integrity.f.what') %></th><th><%= i18n.__('integrity.f.object') %></th>${has("date") ? `<th><%= i18n.__('integrity.f.date') %></th>` : ""}${sums ? `<th class="num"><%= i18n.__('integrity.f.expected') %></th><th class="num"><%= i18n.__('integrity.f.actual') %></th><th class="num"><%= i18n.__('integrity.f.diff') %></th>` : ""}</tr></thead><tbody>${c.rows
+						.map((r) => `<tr><td>${esc(<%- JSON.stringify(i18n.__('integrity.kind')) %>[r.kind] || r.kind)}</td><td>${object(r)}</td>${has("date") ? `<td class="text-nowrap">${esc(day(r.date))}</td>` : ""}${sums ? `<td class="num">${num(r.expected)}</td><td class="num">${num(r.actual)}</td><td class="num fw-semibold">${num(r.diff)}</td>` : ""}</tr>`)
+						.join("")}</tbody></table></div>${c.n > c.rows.length ? `<div class="form-text">${esc(fill("<%= i18n.__('integrity.shown') %>", { n: c.rows.length, total: c.n }))}</div>` : ""}`;
+				}
+				function checkRow(c) {
+					const note = [c.partial ? fill("<%= i18n.__('integrity.partial') %>", c.vars) : c.vars.total !== undefined ? fill("<%= i18n.__('integrity.docs_checked') %>", { n: c.vars.checked }) : c.vars.checked !== undefined ? fill("<%= i18n.__('integrity.ops_checked') %>", { n: c.vars.checked }) : "", c.reason ? <%- JSON.stringify(i18n.__('integrity.reason')) %>[c.reason] || "" : ""].filter(Boolean).join(" ");
+					const bad = !["ok", "skipped"].includes(c.status);
+					const fix = c.fix && PERM.fix.includes(c.code) ? `<button type="button" class="btn btn-sm btn-primary rounded-0 mt-2" data-fix="${c.code}"><i class="fa-solid fa-wrench me-1"></i>${esc(<%- JSON.stringify(i18n.__('integrity.fix')) %>[c.code])}</button>` : "";
+					return `<details class="check p-3" ${c.status === "error" ? "open" : ""}><summary class="d-flex align-items-center gap-2"><i class="fa-solid ${ICON[c.status]} state"></i><span class="fw-semibold flex-grow-1">${esc(<%- JSON.stringify(i18n.__('integrity.check')) %>[c.code])}</span><span class="badge rounded-0 text-bg-${COLOR[c.status]}">${esc(<%- JSON.stringify(i18n.__('integrity.status')) %>[c.status])}${bad && c.n ? `: ${c.n}` : ""}</span></summary>
+						<div class="mt-2 small text-muted">${esc(<%- JSON.stringify(i18n.__('integrity.chelp')) %>[c.code])}${note ? ` ${esc(note)}` : ""}</div>${table(c)}${fix}</details>`;
+				}
+				let current = null;
+				let timer = null;
+				function draw(d) {
+					const r = d.run;
+					current = r ? r.id : null;
+					$("summary").classList.toggle("d-none", !r);
+					if (r) {
+						const clean = !r.errors && !r.warnings;
+						$("summary").innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center"><strong class="text-${r.errors ? "danger" : clean ? "success" : "body"}">${esc(clean ? "<%= i18n.__('integrity.all_ok') %>" : fill("<%= i18n.__('integrity.found') %>", { errors: r.errors, warnings: r.warnings }))}</strong><span class="text-muted small ms-auto">${esc(time(r.date_end || r.date_start))}, ${esc(r.auto ? "<%= i18n.__('integrity.auto') %>" : r.user || "")}. ${esc(day(r.date_from))} — ${esc(day(r.date_to))}</span></div>`;
+					}
+					const order = { error: 0, failed: 0, warning: 1, ok: 2, skipped: 3 };
+					$("checks").innerHTML = r && r.checks.length ? [...r.checks].sort((a, b) => order[a.status] - order[b.status]).map(checkRow).join("") : `<div class="text-muted text-center p-4"><%= i18n.__('integrity.empty') %></div>`;
+					gcGrid.all("checks");
+					$("runs").innerHTML = d.runs
+						.map((x) => `<button type="button" class="list-group-item list-group-item-action px-2 py-1 small ${x.id === current ? "active" : ""}" data-run="${x.id}" ${x.status === "done" ? "" : "disabled"}><div class="d-flex justify-content-between"><span>${esc(time(x.date_start))}</span><span>${x.status === "done" ? (x.errors ? `<span class="badge rounded-0 text-bg-danger">${x.errors}</span> ` : "") + (x.warnings ? `<span class="badge rounded-0 text-bg-warning">${x.warnings}</span>` : "") + (!x.errors && !x.warnings ? `<i class="fa-solid fa-check"></i>` : "") : esc(<%- JSON.stringify(i18n.__('integrity.run')) %>[x.status])}</span></div><div class="opacity-75">${esc(x.auto ? "<%= i18n.__('integrity.auto') %>" : x.user || "")}</div></button>`)
+						.join("");
+					busy(d.running);
+				}
+				function busy(run) {
+					$("progress").classList.toggle("d-none", !run);
+					if ($("start")) $("start").disabled = !!run;
+					clearTimeout(timer);
+					if (!run) return;
+					$("progress-text").textContent = fill("<%= i18n.__('integrity.running') %>", { step: run.step ? <%- JSON.stringify(i18n.__('integrity.check')) %>[run.step] : "" });
+					timer = setTimeout(() => load().catch(() => busy(run)), 2500);
+				}
+				async function load(id) {
+					const ledger = $("ledger").value;
+					const d = await post("", id ? { id } : {});
+					// Поки відповідь ішла, могли вибрати іншу книгу
+					if (ledger === $("ledger").value) draw(d);
+				}
+				$("ledger").addEventListener("change", () => {
+					history.replaceState(null, "", "?ledger=" + $("ledger").value);
+					load().catch(fail);
+				});
+				$("runs").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-run]");
+					if (b) load(Number(b.dataset.run)).catch(fail);
+				});
+				if ($("start"))
+					$("start").addEventListener("click", async () => {
+						$("start").disabled = true;
+						try {
+							await post("start/", { date_from: $("from").value, date_to: $("to").value });
+							await load();
+						} catch (e) {
+							$("start").disabled = false;
+							fail(e);
+						}
+					});
+				$("checks").addEventListener("click", async (e) => {
+					const b = e.target.closest("[data-fix]");
+					if (!b || !(await gcDialog.confirm(<%- JSON.stringify(i18n.__('integrity.fixq')) %>[b.dataset.fix]))) return;
+					b.disabled = true;
+					try {
+						const r = await post("fix/", { check: b.dataset.fix });
+						notyf.success(fill(<%- JSON.stringify(i18n.__('integrity.fixed')) %>[b.dataset.fix], { n: r.done }));
+					} catch (err) {
+						b.disabled = false;
+						fail(err);
+					}
+				});
+				load().catch(fail);
+			})();
+		</script>
+		<% } %>
+	</body>
+</html>

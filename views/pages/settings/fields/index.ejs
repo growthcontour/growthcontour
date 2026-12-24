@@ -1,0 +1,480 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('fields.title') %></title>
+		<%- include('../../../partials/head'); %>
+		<link href="/assets/css/tabulator/tabulator.min.css" rel="stylesheet" />
+		<link href="/assets/css/tabulator/tabulator_bootstrap5.min.css" rel="stylesheet" />
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<div class="breadcrumbs pt-3 pb-3">
+			<div class="container-fluid">
+				<div class="row align-items-center">
+					<div class="col">
+						<span><%= i18n.__('fields.title') %></span>
+						<div>
+							<ul class="list-inline mb-0">
+								<li class="list-inline-item"><a href="/"><i class="fas fa-home"></i> <span><%= i18n.__('fields.home') %></span></a></li>
+								<li class="list-inline-item"><i class="fas fa-chevron-right"></i> <%= i18n.__('fields.title') %></li>
+							</ul>
+						</div>
+					</div>
+					<% if (perm.add) { %>
+					<div class="col-auto d-flex align-items-center gap-2">
+						<a href="/" class="btn btn-primary rounded-0"><i class="fa-solid fa-angle-left"></i></a>
+					</div>
+					<% } %>
+				</div>
+			</div>
+		</div>
+		<div class="container-fluid mt-3">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<button type="button" class="btn btn-primary rounded-0" id="f-add"><i class="fa-solid fa-plus"></i> <%= i18n.__('fields.add') %></button>
+			</div>
+		</div>
+
+		<div class="container-fluid mt-3 mb-4">
+			<div class="form-text mt-0 mb-2"><%= i18n.__('fields.help') %></div>
+			<ul class="nav nav-tabs mb-3" id="f-entities">
+				<% entities.forEach((e, i) => { %><li class="nav-item"><button type="button" class="nav-link rounded-0<%= i === 0 ? ' active' : '' %>" data-entity="<%= e %>"><%= i18n.__('fields.entities.' + e) %></button></li><% }) %>
+			</ul>
+			<div class="table-responsive">
+				<table class="table table-sm table-bordered align-middle">
+					<thead>
+						<tr>
+							<th style="width: 70px"></th>
+							<th><%= i18n.__('fields.c_name') %></th>
+							<th><%= i18n.__('fields.c_code') %></th>
+							<th><%= i18n.__('fields.c_type') %></th>
+							<th class="text-center"><%= i18n.__('fields.c_required') %></th>
+							<th class="text-center"><%= i18n.__('fields.c_list') %></th>
+							<th class="text-center"><%= i18n.__('fields.c_active') %></th>
+							<th class="text-end"><%= i18n.__('fields.c_usage') %></th>
+							<th style="width: 90px"></th>
+						</tr>
+					</thead>
+					<tbody id="f-rows"></tbody>
+				</table>
+			</div>
+		</div>
+
+		<!-- Поле -->
+		<form class="modal fade" id="f-modal" tabindex="-1" aria-hidden="true" autocomplete="off">
+			<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+				<div class="modal-content rounded-0">
+					<div class="modal-header">
+						<h5 class="modal-title" id="f-modal-title"></h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					</div>
+					<div class="modal-body">
+						<input type="hidden" name="id" />
+						<div class="row g-2 mb-2">
+							<div class="col-md-6">
+								<label class="form-label small mb-1"><%= i18n.__('fields.c_code') %></label>
+								<input type="text" name="code" class="form-control rounded-0 font-monospace" maxlength="64" pattern="[a-z][a-z0-9_]*" required />
+								<div class="form-text"><%= i18n.__('fields.code_help') %></div>
+							</div>
+							<div class="col-md-6">
+								<label class="form-label small mb-1"><%= i18n.__('fields.c_type') %></label>
+								<select name="type" class="form-select rounded-0">
+									<% types.forEach((t) => { %><option value="<%= t %>"><%= i18n.__('fields.types.' + t) %></option><% }) %>
+								</select>
+							</div>
+						</div>
+						<div id="f-langs"></div>
+						<!-- Властивості типу: data-for — для яких типів показувати -->
+						<div class="row g-2 mb-2" id="f-props">
+							<div class="col-md-4" data-for="link">
+								<label class="form-label small mb-1" for="p-target"><%= i18n.__('fields.p.target') %></label>
+								<select class="form-select form-select-sm rounded-0" id="p-target" data-p="target"><% targets.forEach((x) => { %><option value="<%= x %>"><%= i18n.__('fields.targets.' + x) %></option><% }) %></select>
+							</div>
+							<div class="col-md-4" data-for="money"><label class="form-label small mb-1" for="p-currency"><%= i18n.__('fields.p.currency') %></label><input class="form-control form-control-sm rounded-0 text-uppercase" id="p-currency" data-p="currency" maxlength="3" /></div>
+							<div class="col-md-4" data-for="barcode">
+								<label class="form-label small mb-1" for="p-format"><%= i18n.__('fields.p.format') %></label>
+								<select class="form-select form-select-sm rounded-0" id="p-format" data-p="format"><% barcodes.forEach((x) => { %><option value="<%= x %>"><%= i18n.__('fields.barcodes.' + x) %></option><% }) %></select>
+							</div>
+							<div class="col-12" data-for="formula">
+								<label class="form-label small mb-1" for="p-formula"><%= i18n.__('fields.p.formula') %></label>
+								<textarea class="form-control form-control-sm rounded-0 font-monospace" id="p-formula" data-p="formula" rows="2" maxlength="4000" placeholder="round(price * qty * (1 - discount / 100), 2)"></textarea>
+								<div class="form-text"><%= i18n.__('fields.p.formula_help') %> <span id="p-codes"></span></div>
+							</div>
+							<div class="col-md-4" data-for="formula">
+								<label class="form-label small mb-1" for="p-result"><%= i18n.__('fields.p.result') %></label>
+								<select class="form-select form-select-sm rounded-0" id="p-result" data-p="result"><option value="number"><%= i18n.__('fields.types.number') %></option><option value="text"><%= i18n.__('fields.types.text') %></option></select>
+							</div>
+							<div class="col-md-4" data-for="formula"><label class="form-label small mb-1" for="p-suffix"><%= i18n.__('fields.p.suffix') %></label><input class="form-control form-control-sm rounded-0" id="p-suffix" data-p="suffix" maxlength="16" /></div>
+							<div class="col-md-4" data-for="number money percent formula"><label class="form-label small mb-1" for="p-precision"><%= i18n.__('fields.p.precision') %></label><input type="number" min="0" max="6" class="form-control form-control-sm rounded-0" id="p-precision" data-p="precision" /></div>
+							<div class="col-md-4" data-for="number money percent"><label class="form-label small mb-1" for="p-min"><%= i18n.__('fields.p.min') %></label><input inputmode="decimal" class="form-control form-control-sm rounded-0" id="p-min" data-p="min" /></div>
+							<div class="col-md-4" data-for="number money percent"><label class="form-label small mb-1" for="p-max"><%= i18n.__('fields.p.max') %></label><input inputmode="decimal" class="form-control form-control-sm rounded-0" id="p-max" data-p="max" /></div>
+							<div class="col-md-4" data-for="date datetime"><label class="form-label small mb-1" for="p-dmin"><%= i18n.__('fields.p.date_min') %></label><input type="date" class="form-control form-control-sm rounded-0" id="p-dmin" data-p="min" /></div>
+							<div class="col-md-4" data-for="date datetime"><label class="form-label small mb-1" for="p-dmax"><%= i18n.__('fields.p.date_max') %></label><input type="date" class="form-control form-control-sm rounded-0" id="p-dmax" data-p="max" /></div>
+							<div class="col-md-4" data-for="text textarea phone barcode"><label class="form-label small mb-1" for="p-lmin"><%= i18n.__('fields.p.min_length') %></label><input type="number" min="0" max="10000" class="form-control form-control-sm rounded-0" id="p-lmin" data-p="min_length" /></div>
+							<div class="col-md-4" data-for="text textarea phone barcode"><label class="form-label small mb-1" for="p-lmax"><%= i18n.__('fields.p.max_length') %></label><input type="number" min="0" max="10000" class="form-control form-control-sm rounded-0" id="p-lmax" data-p="max_length" /></div>
+							<div class="col-md-4" data-for="text phone barcode"><label class="form-label small mb-1" for="p-mask"><%= i18n.__('fields.p.mask') %></label><input class="form-control form-control-sm rounded-0 font-monospace" id="p-mask" data-p="mask" maxlength="64" placeholder="+38 (099) 999-99-99" /><div class="form-text"><%= i18n.__('fields.p.mask_help') %></div></div>
+							<div class="col-md-4" data-for="text textarea phone barcode"><label class="form-label small mb-1" for="p-pattern"><%= i18n.__('fields.p.pattern') %></label><input class="form-control form-control-sm rounded-0 font-monospace" id="p-pattern" data-p="pattern" maxlength="255" placeholder="^[A-Z]{2}\d{6}$" /></div>
+							<div class="col-md-4" data-for="text textarea number money percent url email phone color barcode"><label class="form-label small mb-1" for="p-default"><%= i18n.__('fields.p.default') %></label><input class="form-control form-control-sm rounded-0" id="p-default" data-p="default" maxlength="1000" /></div>
+							<div class="col-md-4" data-for="boolean"><label class="form-label small mb-1" for="p-dbool"><%= i18n.__('fields.p.default') %></label><select class="form-select form-select-sm rounded-0" id="p-dbool" data-p="default"><option value=""></option><option value="1"><%= i18n.__('fields.yes') %></option><option value="0"><%= i18n.__('fields.no') %></option></select></div>
+							<div class="col-md-4" data-for="date datetime"><label class="form-label small mb-1" for="p-ddate"><%= i18n.__('fields.p.default') %></label><select class="form-select form-select-sm rounded-0" id="p-ddate" data-p="default"><option value=""></option><option value="today"><%= i18n.__('fields.p.today') %></option></select></div>
+							<div class="col-12" data-for="file image"><div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="p-multiple" data-p="multiple" /><label class="form-check-label" for="p-multiple"><%= i18n.__('fields.p.multiple') %></label></div></div>
+						</div>
+						<div class="row g-2 mb-2 d-none" id="f-scope">
+							<div class="col-md-4"><label class="form-label small mb-1" for="p-scope" id="p-scope-label"></label><select class="form-select form-select-sm rounded-0" id="p-scope" data-p="scope"></select></div>
+						</div>
+						<div id="f-columns" class="d-none mb-2">
+							<div class="fw-semibold small mb-1"><%= i18n.__('fields.p.columns') %></div>
+							<div id="f-col-rows"></div>
+							<button type="button" class="btn btn-sm btn-secondary rounded-0 mt-1" id="f-col-add"><i class="fa-solid fa-plus"></i> <%= i18n.__('fields.p.column_add') %></button>
+							<div class="form-text"><%= i18n.__('fields.p.columns_help') %></div>
+						</div>
+						<div class="d-flex flex-wrap gap-3 my-2">
+							<div class="form-check" data-not-formula><input class="form-check-input rounded-0" type="checkbox" name="required" id="f-req" /><label class="form-check-label" for="f-req"><%= i18n.__('fields.c_required') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" name="show_in_list" id="f-list" /><label class="form-check-label" for="f-list"><%= i18n.__('fields.list_help') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" name="searchable" id="f-search" /><label class="form-check-label" for="f-search"><%= i18n.__('fields.p.searchable') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" id="f-report" data-p="report" /><label class="form-check-label" for="f-report"><%= i18n.__('fields.p.report') %></label></div>
+							<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" name="active" id="f-act" checked /><label class="form-check-label" for="f-act"><%= i18n.__('fields.c_active') %></label></div>
+						</div>
+						<div id="f-options" class="d-none">
+							<div class="fw-semibold small mb-1"><%= i18n.__('fields.options') %></div>
+							<div id="f-opt-rows"></div>
+							<button type="button" class="btn btn-sm btn-secondary rounded-0 mt-1" id="f-opt-add"><i class="fa-solid fa-plus"></i> <%= i18n.__('fields.option_add') %></button>
+						</div>
+						<ul class="nav nav-tabs mt-3" role="tablist">
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0 active" data-bs-toggle="tab" data-bs-target="#f-t-visible" type="button" role="tab"><%= i18n.__('fields.p.visible') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#f-t-editable" type="button" role="tab" data-not-formula><%= i18n.__('fields.p.editable') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#f-t-roles" type="button" role="tab"><%= i18n.__('fields.p.roles') %></button></li>
+							<li class="nav-item" role="presentation"><button class="nav-link rounded-0" data-bs-toggle="tab" data-bs-target="#f-t-period" type="button" role="tab"><%= i18n.__('fields.p.period') %></button></li>
+						</ul>
+						<div class="tab-content border border-top-0 p-2">
+							<% ['visible', 'editable'].forEach((k) => { %>
+							<div class="tab-pane fade<%= k === 'visible' ? ' show active' : '' %>" id="f-t-<%= k %>" role="tabpanel" data-cond="<%= k %>">
+								<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span class="small"><%= i18n.__('fields.p.' + k + '_help') %></span>
+									<select class="form-select form-select-sm rounded-0 w-auto" data-mode><option value="all"><%= i18n.__('fields.p.mode_all') %></option><option value="any"><%= i18n.__('fields.p.mode_any') %></option></select></div>
+								<div data-rules></div>
+								<button type="button" class="btn btn-sm btn-secondary rounded-0" data-rule-add><i class="fa-solid fa-plus"></i> <%= i18n.__('fields.p.rule_add') %></button>
+							</div>
+							<% }) %>
+							<div class="tab-pane fade" id="f-t-roles" role="tabpanel">
+								<div class="row g-3">
+									<div class="col-md-6"><div class="small fw-semibold mb-1"><%= i18n.__('fields.p.view_groups') %></div><div data-groups="view_groups"></div></div>
+									<div class="col-md-6"><div class="small fw-semibold mb-1"><%= i18n.__('fields.p.edit_groups') %></div><div data-groups="edit_groups"></div></div>
+								</div>
+								<div class="form-text"><%= i18n.__('fields.p.roles_help') %></div>
+							</div>
+							<div class="tab-pane fade" id="f-t-period" role="tabpanel">
+								<div class="row g-2">
+									<div class="col-md-4"><label class="form-label small mb-1" for="p-from"><%= i18n.__('fields.p.date_from') %></label><input type="date" class="form-control form-control-sm rounded-0" id="p-from" data-p="date_from" /></div>
+									<div class="col-md-4"><label class="form-label small mb-1" for="p-to"><%= i18n.__('fields.p.date_to') %></label><input type="date" class="form-control form-control-sm rounded-0" id="p-to" data-p="date_to" /></div>
+								</div>
+								<div class="form-text"><%= i18n.__('fields.p.period_help') %></div>
+							</div>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= i18n.__('fields.cancel') %></button>
+						<button type="submit" class="btn btn-primary rounded-0"><i class="fa-solid fa-floppy-disk"></i> <%= i18n.__('fields.save') %></button>
+					</div>
+				</div>
+			</div>
+		</form>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script src="/assets/js/tabulator/tabulator.min.js"></script>
+		<script>
+			(function () {
+				const $ = (id) => document.getElementById(id);
+				const fRowsGrid = gcGrid("f-rows");
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const PERM = { add: <%= !!perm.add %>, edit: <%= !!perm.edit %>, del: <%= !!perm.del %> };
+				const UI_LANG = <%- JSON.stringify(Number(user && user.id_lang) || 0) %>;
+				const typeName = (t) => ({ <% types.forEach((t) => { %><%- JSON.stringify(t) %>: <%- JSON.stringify(i18n.__('fields.types.' + t)) %>, <% }) %> })[t] || t;
+				let ENTITY = <%- JSON.stringify(entities[0]) %>;
+				let DATA = { fields: [], usage: {}, languages: [], groups: [], scopes: [] };
+				const COL_TYPES = [<% columnTypes.forEach((x) => { %><%- JSON.stringify([x, i18n.__('fields.types.' + x)]) %>, <% }) %>];
+				const OPS = [<% ops.forEach((x) => { %><%- JSON.stringify([x, i18n.__('fields.ops.' + x)]) %>, <% }) %>];
+
+				async function post(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ entity: ENTITY, ...(body || {}) }) });
+					const d = await r.json().catch(() => ({}));
+					if (!r.ok || !d.ok) throw new Error(d.message || <%- JSON.stringify(i18n.__('fields.e.server')) %>);
+					return d;
+				}
+				const nameOf = (map) => {
+					const def = DATA.languages.find((l) => l.is_default);
+					const v = map[UI_LANG] || (def && map[def.id]) || Object.values(map)[0];
+					return typeof v === "object" ? (v && v.name) || "" : v || "";
+				};
+				const yes = (v) => (v ? '<i class="fa-solid fa-check text-success"></i>' : '<span class="text-muted">—</span>');
+
+				function render() {
+					const rows = DATA.fields;
+					if (!rows.length) {
+						fRowsGrid.set(`<tr><td colspan="9" class="text-muted small py-3">${esc(<%- JSON.stringify(i18n.__('fields.none')) %>)}</td></tr>`);
+						return;
+					}
+					fRowsGrid.set(rows
+						.map(
+							(f, i) => `<tr data-id="${f.id}"${f.active ? "" : ' class="text-muted"'}>
+							<td class="text-nowrap">${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-move="-1" ${i ? "" : "disabled"}><i class="fa-solid fa-arrow-up"></i></button> <button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-move="1" ${i < rows.length - 1 ? "" : "disabled"}><i class="fa-solid fa-arrow-down"></i></button>` : ""}</td>
+							<td class="fw-semibold">${esc(nameOf(f.i18n))}${f.options.length ? `<div class="small text-muted fw-normal">${f.options.filter((o) => o.active).map((o) => esc(nameOf(o.i18n))).join(", ")}</div>` : ""}</td>
+							<td><code>${esc(f.code)}</code></td>
+							<td>${esc(typeName(f.type))}${f.settings.formula ? `<div class="small text-muted font-monospace text-truncate" title="${esc(f.settings.formula)}">${esc(f.settings.formula)}</div>` : ""}${f.restricted ? ` <i class="fa-solid fa-lock text-muted" title="${esc(<%- JSON.stringify(i18n.__('fields.p.view_groups')) %>)}"></i>` : ""}${f.settings.visible ? ` <i class="fa-solid fa-code-branch text-muted" title="${esc(<%- JSON.stringify(i18n.__('fields.p.visible')) %>)}"></i>` : ""}</td>
+							<td class="text-center">${yes(f.required)}</td>
+							<td class="text-center">${yes(f.show_in_list)}</td>
+							<td class="text-center">${yes(f.active)}</td>
+							<td class="text-end">${Number(DATA.usage[f.id] || 0)}</td>
+							<td class="text-end text-nowrap">${PERM.edit ? `<button type="button" class="btn btn-sm btn-primary rounded-0 py-0 px-1" data-edit><i class="fa-solid fa-pen"></i></button>` : ""}${PERM.del ? ` <button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-del><i class="fa-solid fa-trash"></i></button>` : ""}</td>
+						</tr>`
+						)
+						.join(""));
+				}
+				const load = () =>
+					post("/api/settings/fields/data/")
+						.then((d) => {
+							DATA = d;
+							render();
+						})
+						.catch((e) => gcDialog.alert(e.message));
+
+				$("f-entities").addEventListener("click", (e) => {
+					const b = e.target.closest("[data-entity]");
+					if (!b) return;
+					ENTITY = b.dataset.entity;
+					document.querySelectorAll("#f-entities [data-entity]").forEach((x) => x.classList.toggle("active", x === b));
+					load();
+				});
+
+				/* ─── Модалка поля ─── */
+				const M = $("f-modal");
+				const optRow = (o) =>
+					`<div class="d-flex gap-1 align-items-center mb-1" data-opt="${o && o.id ? o.id : ""}">
+						<input type="color" class="form-control form-control-color rounded-0" value="${esc((o && o.color) || "#6c757d")}" data-color>
+						${DATA.languages.map((l) => `<input type="text" class="form-control form-control-sm rounded-0" maxlength="255" placeholder="${esc(l.name)}" data-lang="${l.id}" value="${esc((o && o.i18n && o.i18n[l.id]) || "")}">`).join("")}
+						<div class="form-check ms-1" title="${esc(<%- JSON.stringify(i18n.__('fields.p.default')) %>)}"><input class="form-check-input rounded-0" type="checkbox" data-default ${o && o.is_default ? "checked" : ""}><label class="form-check-label small text-nowrap">${esc(<%- JSON.stringify(i18n.__('fields.p.default_short')) %>)}</label></div>
+						<div class="form-check ms-1" title="${esc(<%- JSON.stringify(i18n.__('fields.c_active')) %>)}"><input class="form-check-input rounded-0" type="checkbox" data-active ${!o || o.active ? "checked" : ""}></div>
+						<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-opt-del><i class="fa-solid fa-xmark"></i></button>
+					</div>`;
+				function toggleOptions() {
+					const t = M.querySelector('[name="type"]').value;
+					$("f-options").classList.toggle("d-none", t !== "select" && t !== "multiselect");
+					$("f-columns").classList.toggle("d-none", t !== "table");
+					$("f-props").querySelectorAll("[data-for]").forEach((x) => x.classList.toggle("d-none", !x.dataset.for.split(" ").includes(t)));
+					M.querySelectorAll("[data-not-formula]").forEach((x) => x.classList.toggle("d-none", t === "formula"));
+					M.querySelector('[name="searchable"]').closest(".form-check").classList.toggle("d-none", ["number", "money", "percent", "date", "boolean", "select", "multiselect", "link", "file", "image", "table"].includes(t));
+				}
+				/** Елементи властивостей, які стосуються вибраного типу: однакові коди (min, default) мають різні поля для різних типів */
+				const propEls = () => [...M.querySelectorAll("[data-p]")].filter((x) => !x.closest("[data-for]") || x.closest("[data-for]").dataset.for.split(" ").includes(M.querySelector('[name="type"]').value));
+				const others = () => DATA.fields.filter((f) => String(f.id) !== M.querySelector('[name="id"]').value);
+
+				/* ─── Колонки таблиці ─── */
+				const colRow = (c) =>
+					`<div class="d-flex flex-wrap gap-1 align-items-center mb-1" data-col>
+						<input type="text" class="form-control form-control-sm rounded-0 font-monospace w-auto" size="12" maxlength="64" data-c="code" placeholder="${esc(<%- JSON.stringify(i18n.__('fields.c_code')) %>)}" value="${esc((c && c.code) || "")}">
+						${DATA.languages.map((l) => `<input type="text" class="form-control form-control-sm rounded-0 w-auto flex-grow-1" maxlength="100" placeholder="${esc(l.name)}" data-lang="${l.id}" value="${esc((c && c.i18n && c.i18n[l.id]) || "")}">`).join("")}
+						<select class="form-select form-select-sm rounded-0 w-auto" data-c="type">${COL_TYPES.map(([k, n]) => `<option value="${k}"${c && c.type === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+						<input type="text" class="form-control form-control-sm rounded-0 font-monospace w-auto flex-grow-1${c && c.type === "formula" ? "" : " d-none"}" maxlength="4000" data-c="formula" placeholder="qty * price" value="${esc((c && c.formula) || "")}">
+						<div class="form-check ms-1"><input class="form-check-input rounded-0" type="checkbox" data-c="required" ${c && c.required ? "checked" : ""}><label class="form-check-label small">${esc(<%- JSON.stringify(i18n.__('fields.c_required')) %>)}</label></div>
+						<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-col-del><i class="fa-solid fa-xmark"></i></button>
+					</div>`;
+				$("f-col-add").addEventListener("click", () => $("f-col-rows").insertAdjacentHTML("beforeend", colRow(null)));
+				$("f-col-rows").addEventListener("click", (e) => e.target.closest("[data-col-del]") && e.target.closest("[data-col]").remove());
+				$("f-col-rows").addEventListener("change", (e) => {
+					if (e.target.dataset.c === "type") e.target.closest("[data-col]").querySelector('[data-c="formula"]').classList.toggle("d-none", e.target.value !== "formula");
+				});
+
+				/* ─── Умови ─── */
+				/** Поле значення умови: для списків — варіанти, для так / ні — вибір, інакше текст */
+				function ruleValue(code, value) {
+					const f = DATA.fields.find((x) => x.code === code);
+					const list = !f ? null : f.type === "boolean" ? [["1", <%- JSON.stringify(i18n.__('fields.yes')) %>], ["0", <%- JSON.stringify(i18n.__('fields.no')) %>]] : f.options.length ? f.options.map((o) => [String(o.id), nameOf(o.i18n)]) : null;
+					return list ? `<select class="form-select form-select-sm rounded-0 w-auto" data-r="value">${list.map(([k, n]) => `<option value="${esc(k)}"${k === String(value) ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : `<input type="text" class="form-control form-control-sm rounded-0 w-auto" maxlength="255" data-r="value" value="${esc(value || "")}">`;
+				}
+				const ruleRow = (r) =>
+					`<div class="d-flex flex-wrap gap-1 align-items-center mb-1" data-rule>
+						<select class="form-select form-select-sm rounded-0 w-auto" data-r="code">${others().filter((f) => !["file", "image", "table"].includes(f.type) || (r && r.code === f.code)).map((f) => `<option value="${esc(f.code)}"${r && r.code === f.code ? " selected" : ""}>${esc(nameOf(f.i18n))}</option>`).join("")}</select>
+						<select class="form-select form-select-sm rounded-0 w-auto" data-r="op">${OPS.map(([k, n]) => `<option value="${k}"${r && r.op === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+						<span data-value></span>
+						<button type="button" class="btn btn-sm btn-danger rounded-0 py-0 px-1" data-rule-del><i class="fa-solid fa-xmark"></i></button>
+					</div>`;
+				function drawValue(row, value) {
+					const op = row.querySelector('[data-r="op"]').value;
+					row.querySelector("[data-value]").innerHTML = op === "set" || op === "empty" ? "" : ruleValue(row.querySelector('[data-r="code"]').value, value);
+				}
+				function addRule(box, r) {
+					if (!others().length) return gcDialog.alert(<%- JSON.stringify(i18n.__('fields.p.no_fields')) %>);
+					box.querySelector("[data-rules]").insertAdjacentHTML("beforeend", ruleRow(r));
+					drawValue(box.querySelector("[data-rules]").lastElementChild, r && r.value);
+				}
+				M.querySelectorAll("[data-cond]").forEach((box) => {
+					box.querySelector("[data-rule-add]").addEventListener("click", () => addRule(box, null));
+					box.addEventListener("click", (e) => e.target.closest("[data-rule-del]") && e.target.closest("[data-rule]").remove());
+					box.addEventListener("change", (e) => {
+						if (e.target.matches('[data-r="code"], [data-r="op"]')) drawValue(e.target.closest("[data-rule]"), "");
+					});
+				});
+
+				const SCOPE_LABEL = { client: <%- JSON.stringify(i18n.__('fields.p.scope_client')) %>, deal: <%- JSON.stringify(i18n.__('fields.p.scope_deal')) %> };
+				function fillSettings(f) {
+					const s = (f && f.settings) || {};
+					$("f-scope").classList.toggle("d-none", !DATA.scopes.length);
+					$("p-scope-label").textContent = SCOPE_LABEL[ENTITY] || "";
+					// Вимкнена воронка лишається у списку, якщо поле вже прив'язане до неї
+					const list = [...DATA.scopes, ...(s.scope && !DATA.scopes.some((x) => x.id === s.scope) ? [{ id: s.scope, name: "#" + s.scope }] : [])];
+					$("p-scope").innerHTML = `<option value="">${esc(<%- JSON.stringify(i18n.__('fields.p.scope_all')) %>)}</option>` + list.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+					M.querySelectorAll("[data-p]").forEach((x) => {
+						const v = s[x.dataset.p];
+						if (x.type === "checkbox") x.checked = !!v;
+						else if (x.tagName === "SELECT") x.value = v == null ? (x.options[0] || {}).value || "" : v;
+						else x.value = v == null ? "" : v;
+					});
+					if (!f) M.querySelector('[data-p="currency"]').value = <%- JSON.stringify(currency) %>;
+					M.querySelectorAll("[data-cond]").forEach((box) => {
+						const c = s[box.dataset.cond];
+						box.querySelector("[data-mode]").value = (c && c.mode) || "all";
+						box.querySelector("[data-rules]").innerHTML = "";
+						((c && c.rules) || []).forEach((r) => addRule(box, r));
+					});
+					M.querySelectorAll("[data-groups]").forEach((box) => {
+						const on = s[box.dataset.groups] || [];
+						box.innerHTML = DATA.groups.filter((g) => g.id !== 1).map((g) => `<div class="form-check"><input class="form-check-input rounded-0" type="checkbox" value="${g.id}" id="g-${box.dataset.groups}-${g.id}" ${on.includes(g.id) ? "checked" : ""}><label class="form-check-label small" for="g-${box.dataset.groups}-${g.id}">${esc(g.name)}</label></div>`).join("");
+					});
+					$("f-col-rows").innerHTML = (s.columns || [null]).map(colRow).join("");
+					$("p-codes").innerHTML = others().filter((x) => x.type !== "file" && x.type !== "image").flatMap((x) => (x.type === "table" ? x.settings.columns.filter((c) => ["number", "money", "formula"].includes(c.type)).map((c) => `sum(${x.code}.${c.code})`) : [x.code])).map((c) => `<code class="me-2">${esc(c)}</code>`).join("");
+					bootstrap.Tab.getOrCreateInstance(M.querySelector('[data-bs-target="#f-t-visible"]')).show();
+				}
+				function readSettings() {
+					const s = {};
+					propEls().forEach((x) => (s[x.dataset.p] = x.type === "checkbox" ? x.checked : x.value));
+					M.querySelectorAll("[data-cond]").forEach((box) => {
+						s[box.dataset.cond] = { mode: box.querySelector("[data-mode]").value, rules: [...box.querySelectorAll("[data-rule]")].map((r) => Object.fromEntries([...r.querySelectorAll("[data-r]")].map((x) => [x.dataset.r, x.value]))) };
+					});
+					M.querySelectorAll("[data-groups]").forEach((box) => (s[box.dataset.groups] = [...box.querySelectorAll("input:checked")].map((x) => Number(x.value))));
+					s.columns = [...M.querySelectorAll("#f-col-rows [data-col]")].map((r) => {
+						const c = { i18n: {} };
+						r.querySelectorAll("[data-c]").forEach((x) => (c[x.dataset.c] = x.type === "checkbox" ? x.checked : x.value.trim()));
+						r.querySelectorAll("[data-lang]").forEach((x) => (c.i18n[x.dataset.lang] = x.value));
+						return c;
+					}).filter((c) => c.code || Object.values(c.i18n).some(Boolean));
+					return s;
+				}
+				function open(f) {
+					M.querySelector('[name="id"]').value = f ? f.id : "";
+					M.querySelector('[name="code"]').value = f ? f.code : "";
+					M.querySelector('[name="type"]').value = f ? f.type : "text";
+					M.querySelector('[name="required"]').checked = !!(f && f.required);
+					M.querySelector('[name="show_in_list"]').checked = !!(f && f.show_in_list);
+					M.querySelector('[name="active"]').checked = !f || f.active;
+					M.querySelector('[name="searchable"]').checked = !!(f && f.searchable);
+					$("f-modal-title").textContent = f ? nameOf(f.i18n) : <%- JSON.stringify(i18n.__('fields.add')) %>;
+					$("f-langs").innerHTML = DATA.languages
+						.map(
+							(l) => `<div class="row g-2 mb-2" data-lang-row="${l.id}">
+							<div class="col-md-4"><label class="form-label small mb-1">${esc(<%- JSON.stringify(i18n.__('fields.c_name')) %>)} · ${esc(l.name)}</label><input type="text" class="form-control rounded-0" maxlength="255" data-name value="${esc((f && f.i18n[l.id] && f.i18n[l.id].name) || "")}"></div>
+							<div class="col-md-4"><label class="form-label small mb-1">${esc(<%- JSON.stringify(i18n.__('fields.placeholder')) %>)} · ${esc(l.name)}</label><input type="text" class="form-control rounded-0" maxlength="255" data-ph value="${esc((f && f.i18n[l.id] && f.i18n[l.id].placeholder) || "")}"></div>
+							<div class="col-md-4"><label class="form-label small mb-1">${esc(<%- JSON.stringify(i18n.__('fields.hint')) %>)} · ${esc(l.name)}</label><input type="text" class="form-control rounded-0" maxlength="500" data-hint value="${esc((f && f.i18n[l.id] && f.i18n[l.id].hint) || "")}"></div>
+						</div>`
+						)
+						.join("");
+					fillSettings(f);
+					const def = [].concat((f && f.settings.default_options) || []);
+					$("f-opt-rows").innerHTML = (f ? f.options : []).map((o) => optRow({ ...o, is_default: def.includes(o.id) })).join("") || optRow(null);
+					toggleOptions();
+					bootstrap.Modal.getOrCreateInstance(M).show();
+				}
+				M.querySelector('[name="type"]').addEventListener("change", toggleOptions);
+				$("f-opt-add").addEventListener("click", () => $("f-opt-rows").insertAdjacentHTML("beforeend", optRow(null)));
+				$("f-opt-rows").addEventListener("click", (e) => {
+					const d = e.target.closest("[data-opt-del]");
+					if (d) d.closest("[data-opt]").remove();
+				});
+				// Код з назви, поки код порожній
+				M.addEventListener("input", (e) => {
+					if (!e.target.matches("[data-name]")) return;
+					const code = M.querySelector('[name="code"]');
+					if (code.dataset.touched) return;
+					const v = e.target.value
+						.toLowerCase()
+						.normalize("NFKD")
+						.replace(/[^a-z0-9]+/g, "_")
+						.replace(/^_+|_+$/g, "");
+					if (v && !M.querySelector('[name="id"]').value) code.value = /^[a-z]/.test(v) ? v.slice(0, 64) : ("f_" + v).slice(0, 64);
+				});
+				M.querySelector('[name="code"]').addEventListener("input", (e) => (e.target.dataset.touched = "1"));
+				M.addEventListener("hidden.bs.modal", () => delete M.querySelector('[name="code"]').dataset.touched);
+
+				M.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					const i18n = {};
+					M.querySelectorAll("[data-lang-row]").forEach((r) => (i18n[r.dataset.langRow] = { name: r.querySelector("[data-name]").value, placeholder: r.querySelector("[data-ph]").value, hint: r.querySelector("[data-hint]").value }));
+					const options = [...M.querySelectorAll("#f-opt-rows [data-opt]")].map((r) => {
+						const tr = {};
+						r.querySelectorAll("[data-lang]").forEach((x) => (tr[x.dataset.lang] = x.value));
+						return { id: r.dataset.opt || null, color: r.querySelector("[data-color]").value, active: r.querySelector("[data-active]").checked, is_default: r.querySelector("[data-default]").checked, i18n: tr };
+					});
+					try {
+						const d = await post("/api/settings/fields/save/", {
+							id: M.querySelector('[name="id"]').value || null,
+							code: M.querySelector('[name="code"]').value,
+							type: M.querySelector('[name="type"]').value,
+							required: M.querySelector('[name="required"]').checked,
+							show_in_list: M.querySelector('[name="show_in_list"]').checked,
+							active: M.querySelector('[name="active"]').checked,
+							searchable: M.querySelector('[name="searchable"]').checked,
+							settings: readSettings(),
+							i18n,
+							options,
+						});
+						DATA.fields = d.fields;
+						render();
+						bootstrap.Modal.getOrCreateInstance(M).hide();
+						gcDialog.success(<%- JSON.stringify(i18n.__('fields.saved')) %>);
+					} catch (err) {
+						gcDialog.alert(err.message);
+					}
+				});
+
+				if ($("f-add")) $("f-add").addEventListener("click", () => open(null));
+				$("f-rows").addEventListener("click", async (e) => {
+					const tr = e.target.closest("[data-id]");
+					if (!tr) return;
+					const id = Number(tr.dataset.id);
+					const f = DATA.fields.find((x) => x.id === id);
+					if (e.target.closest("[data-edit]")) return open(f);
+					const mv = e.target.closest("[data-move]");
+					if (mv) {
+						const ids = DATA.fields.map((x) => x.id);
+						const i = ids.indexOf(id);
+						const j = i + Number(mv.dataset.move);
+						if (j < 0 || j >= ids.length) return;
+						[ids[i], ids[j]] = [ids[j], ids[i]];
+						try {
+							DATA.fields = (await post("/api/settings/fields/reorder/", { ids })).fields;
+							render();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+						return;
+					}
+					if (e.target.closest("[data-del]")) {
+						const n = Number(DATA.usage[id] || 0);
+						if (!(await gcDialog.confirm(<%- JSON.stringify(i18n.__('fields.delete_q')) %>.replace("%s", nameOf(f.i18n)).replace("%d", n), { danger: true }))) return;
+						try {
+							DATA.fields = (await post("/api/settings/fields/delete/", { id })).fields;
+							delete DATA.usage[id];
+							render();
+						} catch (err) {
+							gcDialog.alert(err.message);
+						}
+					}
+				});
+
+				// /settings/fields/?entity=client — одразу потрібний розділ
+				const want = document.querySelector(`#f-entities [data-entity="${CSS.escape(new URLSearchParams(location.search).get("entity") || "")}"]`);
+				if (want) want.click();
+				else load();
+			})();
+		</script>
+	</body>
+</html>

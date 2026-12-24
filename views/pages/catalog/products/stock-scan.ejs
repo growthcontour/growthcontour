@@ -1,0 +1,210 @@
+<!doctype html>
+<html class="h-100" lang="<%= i18n.__('lang_iso') %>">
+	<head>
+		<title><%= i18n.__('catalog.stock.scan.title') %> · <%= doc.number %></title>
+		<%- include('../../../partials/head'); %>
+		<style>
+			#scan-video { width: 100%; max-height: 45vh; object-fit: cover; background: #000; }
+			.scan-line .qty { min-width: 4.5rem; }
+			.scan-flash { animation: scanflash 0.6s; }
+			@keyframes scanflash { from { background: #d1e7dd; } to { background: transparent; } }
+		</style>
+	</head>
+	<body class="d-flex flex-column h-100">
+		<%- include('../../../partials/header'); %>
+
+		<main class="flex-shrink-0">
+			<div class="container py-3" style="max-width: 720px">
+				<div class="d-flex align-items-center gap-2 mb-2">
+					<a href="/catalog/stock/documents/<%= doc.id %>/" class="btn btn-primary rounded-0" aria-label="<%= i18n.__('catalog.stock.scan.back') %>"><i class="fa-solid fa-angle-left"></i></a>
+					<div class="flex-grow-1">
+						<h1 class="h5 mb-0"><%= i18n.__('catalog.stock.types.' + doc.type) %> <%= doc.number %></h1>
+						<div class="small text-muted"><%= doc.warehouse_code %> — <%= doc.warehouse %></div>
+					</div>
+				</div>
+
+				<% if (doc.status !== 'draft') { %>
+				<div class="alert alert-warning rounded-0"><%= i18n.__('catalog.stock.scan.not_draft') %></div>
+				<% } else { %>
+				<div class="form-text mt-0 mb-2"><%= i18n.__('catalog.stock.scan.help') %></div>
+
+				<div class="row g-2 mb-2">
+					<% if (locations.length) { %>
+					<div class="col-7">
+						<label class="form-label small mb-1" for="s-location"><%= i18n.__('catalog.stock.scan.location') %></label>
+						<select class="form-select rounded-0" id="s-location">
+							<option value=""><%= i18n.__('catalog.stock.scan.no_location') %></option>
+							<% locations.forEach(function (l) { %><option value="<%= l.id %>"><%= l.code %><%= l.name ? ' — ' + l.name : '' %></option><% }) %>
+						</select>
+					</div>
+					<% } %>
+					<div class="col">
+						<label class="form-label small mb-1" for="s-step"><%= i18n.__('catalog.stock.scan.step') %></label>
+						<input type="number" class="form-control rounded-0" id="s-step" value="1" step="any" />
+					</div>
+				</div>
+
+				<div class="input-group mb-2">
+					<input type="text" class="form-control form-control-lg rounded-0" id="s-code" autocomplete="off" inputmode="text" autofocus placeholder="<%= i18n.__('catalog.stock.scan.code_ph') %>" aria-label="<%= i18n.__('catalog.stock.scan.code_ph') %>" />
+					<button type="button" class="btn btn-primary rounded-0" id="s-add" aria-label="<%= i18n.__('catalog.stock.scan.add') %>"><i class="fa-solid fa-plus"></i></button>
+					<button type="button" class="btn btn-primary rounded-0" id="s-camera" aria-label="<%= i18n.__('catalog.stock.scan.camera') %>" title="<%= i18n.__('catalog.stock.scan.camera') %>"><i class="fa-solid fa-camera"></i></button>
+				</div>
+				<div class="mb-2 d-none" id="s-cam-box">
+					<video id="scan-video" playsinline muted></video>
+					<div class="small text-muted mt-1" id="s-cam-state"></div>
+				</div>
+				<div class="small mb-2" id="s-last" aria-live="polite"></div>
+				<% } %>
+
+				<div class="d-flex justify-content-between align-items-center mt-3 mb-1">
+					<strong><%= i18n.__('catalog.stock.scan.lines') %> <span class="badge text-bg-secondary rounded-0" id="s-count">0</span></strong>
+					<span class="small text-muted"><%= i18n.__('catalog.stock.scan.total') %>: <b id="s-total">0</b></span>
+				</div>
+				<ul class="list-group rounded-0" id="s-lines"></ul>
+			</div>
+		</main>
+
+		<%- include('../../../partials/footer'); %>
+		<%- include('../../../partials/script'); %>
+		<script>
+			(function () {
+				"use strict";
+				const DOC = <%- JSON.stringify({ id: doc.id, type: doc.type, draft: doc.status === 'draft' }) %>;
+				const T = <%- JSON.stringify({ not_found: i18n.__('catalog.stock.scan.not_found_code'), added: i18n.__('catalog.stock.scan.added'), no_camera: i18n.__('catalog.stock.scan.no_camera'), camera_on: i18n.__('catalog.stock.scan.camera_on'), expected: i18n.__('catalog.stock.scan.expected'), empty: i18n.__('catalog.stock.scan.empty'), error: i18n.__('catalog.stock.scan.error') }).replace(/</g, '\\u003c') %>;
+				const $ = (id) => document.getElementById(id);
+				const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+				const fmt = (n) => Number(n || 0).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 3 });
+				let rows = [];
+
+				async function api(url, body) {
+					const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body || {}) });
+					const j = await r.json().catch(() => ({}));
+					if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || T.error), { status: r.status });
+					return j;
+				}
+				function render() {
+					$("s-count").textContent = rows.length;
+					$("s-total").textContent = fmt(rows.reduce((t, r) => t + Number(r.qty || 0), 0));
+					$("s-lines").innerHTML = rows.length
+						? rows
+								.map(
+									(r) => `<li class="list-group-item scan-line d-flex align-items-center gap-2" data-id="${r.id}">
+							<div class="flex-grow-1 small"><div class="fw-semibold">${esc(r.name)}</div><div class="text-muted">${esc(r.sku || "")}${r.location ? " · " + esc(r.location) : ""}${r.qty_expected !== null && DOC.type === "inventory" ? " · " + esc(T.expected) + " " + fmt(r.qty_expected) : ""}</div></div>
+							${DOC.draft ? `<button type="button" class="btn btn-sm btn-secondary rounded-0" data-act="minus" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
+							<input type="number" step="any" class="form-control form-control-sm rounded-0 text-end qty" value="${r.qty}" data-act="set" aria-label="${esc(r.name)}" />
+							<button type="button" class="btn btn-sm btn-secondary rounded-0" data-act="plus" aria-label="+1"><i class="fa-solid fa-plus"></i></button>` : `<b>${fmt(r.qty)}</b>`}
+						</li>`
+								)
+								.join("")
+						: `<li class="list-group-item text-muted small">${esc(T.empty)}</li>`;
+				}
+				async function load() {
+					try {
+						const r = await api(`/api/catalog/products/stock/documents/${DOC.id}/scan/lines/`);
+						rows = r.rows;
+						render();
+					} catch (e) {}
+				}
+				function feedback(ok) {
+					try {
+						if (navigator.vibrate) navigator.vibrate(ok ? 60 : [80, 60, 80]);
+						const ctx = new (window.AudioContext || window.webkitAudioContext)();
+						const o = ctx.createOscillator();
+						o.frequency.value = ok ? 1200 : 300;
+						o.connect(ctx.destination);
+						o.start();
+						o.stop(ctx.currentTime + 0.08);
+					} catch (e) {}
+				}
+				function upsert(line) {
+					const i = rows.findIndex((x) => x.id === line.id);
+					if (line.id && i >= 0) rows[i] = line;
+					else if (line.id) rows.unshift(line);
+					else rows = rows.filter((x) => !(x.id_product === line.id_product && x.id_variant === line.id_variant));
+					render();
+					const li = document.querySelector(`[data-id="${line.id}"]`);
+					if (li) li.classList.add("scan-flash");
+				}
+				const loc = () => ($("s-location") ? $("s-location").value || null : null);
+				async function scan(body) {
+					try {
+						const r = await api(`/api/catalog/products/stock/documents/${DOC.id}/scan/`, { id_location: loc(), ...body });
+						upsert(r.line);
+						feedback(true);
+						$("s-last").innerHTML = `<span class="text-success"><i class="fa-solid fa-check me-1"></i>${esc(T.added)}: ${esc(r.line.name)} — ${fmt(r.line.qty)}</span>`;
+					} catch (e) {
+						feedback(false);
+						$("s-last").innerHTML = `<span class="text-danger"><i class="fa-solid fa-xmark me-1"></i>${esc(e.status === 404 && body.code ? T.not_found.replace("[code]", body.code) : e.message)}</span>`;
+					}
+				}
+				if (DOC.draft) {
+					const step = () => Number($("s-step").value) || 1;
+					const submit = () => {
+						const code = $("s-code").value.trim();
+						$("s-code").value = "";
+						$("s-code").focus();
+						if (code) scan({ code, qty: step() });
+					};
+					$("s-code").addEventListener("keydown", (e) => {
+						if (e.key === "Enter") {
+							e.preventDefault();
+							submit();
+						}
+					});
+					$("s-add").addEventListener("click", submit);
+					$("s-lines").addEventListener("click", (e) => {
+						const b = e.target.closest("[data-act]");
+						if (!b || b.tagName === "INPUT") return;
+						const r = rows.find((x) => x.id === Number(b.closest("[data-id]").dataset.id));
+						if (r) scan({ id_product: r.id_product, id_variant: r.id_variant, id_location: r.id_location, qty: b.dataset.act === "plus" ? 1 : -1 });
+					});
+					$("s-lines").addEventListener("change", (e) => {
+						if (e.target.dataset.act !== "set") return;
+						const r = rows.find((x) => x.id === Number(e.target.closest("[data-id]").dataset.id));
+						if (r) scan({ id_product: r.id_product, id_variant: r.id_variant, id_location: r.id_location, set: Math.max(0, Number(e.target.value) || 0) });
+					});
+
+					// Камера телефона: BarcodeDetector (Chrome / Android, Safari 17+); без нього — сканер або введення
+					let stream = null;
+					let timer = null;
+					let last = { code: "", at: 0 };
+					$("s-camera").addEventListener("click", async () => {
+						if (stream) return stopCam();
+						if (!("BarcodeDetector" in window) || !navigator.mediaDevices) return gcDialog.alert(T.no_camera);
+						try {
+							const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code", "itf", "data_matrix"] });
+							stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+							const v = $("scan-video");
+							v.srcObject = stream;
+							await v.play();
+							$("s-cam-box").classList.remove("d-none");
+							$("s-cam-state").textContent = T.camera_on;
+							timer = setInterval(async () => {
+								try {
+									const codes = await det.detect(v);
+									const c = codes[0] && codes[0].rawValue;
+									if (!c || (c === last.code && Date.now() - last.at < 1500)) return;
+									last = { code: c, at: Date.now() };
+									scan({ code: c, qty: step() });
+								} catch (e) {}
+							}, 300);
+						} catch (e) {
+							stopCam();
+							gcDialog.alert(T.no_camera);
+						}
+					});
+					function stopCam() {
+						clearInterval(timer);
+						if (stream) stream.getTracks().forEach((t) => t.stop());
+						stream = null;
+						$("s-cam-box").classList.add("d-none");
+					}
+					window.addEventListener("pagehide", stopCam);
+				}
+				load();
+				// Кілька людей рахують одночасно — оновлення списку
+				setInterval(() => document.visibilityState === "visible" && load(), 10000);
+			})();
+		</script>
+	</body>
+</html>
